@@ -70,13 +70,22 @@ jobs:
       - name: Compilar APK firmado (release)
         run: npx tauri android build --apk --target aarch64
 
-      - name: Localizar el APK
+      - name: Localizar el APK firmado
         id: find
         run: |
-          APK=$(find src-tauri/gen/android -name "*.apk" | head -1)
-          if [ -z "$APK" ]; then echo "no se generó ningún APK"; exit 1; fi
+          echo "APKs generados:"
+          find src-tauri/gen/android -name "*.apk" -printf "  %p (%s bytes)\n" | sort
+          APK=$(find src-tauri/gen/android -name "*.apk" ! -name "*unsigned*" | head -1)
+          if [ -z "$APK" ]; then echo "no hay APK firmado: todos son *unsigned*"; exit 1; fi
           echo "ruta=$APK" >> "$GITHUB_OUTPUT"
-          ls -lh "$APK"
+          echo "elegido: $APK"
+
+      - name: Verificar la firma con apksigner
+        run: |
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort | tail -1)
+          echo "usando $APKSIGNER"
+          "$APKSIGNER" verify --verbose --print-certs "${{ steps.find.outputs.ruta }}"
+          "$APKSIGNER" verify "${{ steps.find.outputs.ruta }}" && echo "FIRMA VALIDA"
 
       - name: Guardar como artefacto
         uses: actions/upload-artifact@v4
