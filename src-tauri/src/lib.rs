@@ -58,6 +58,14 @@ fn save_state(
     db::save_state(&mut *conn, &state.blobs, &data).map_err(|e| e.to_string())
 }
 
+/// Sonda de diagnóstico: si el destino es Android y `cfg(mobile)` no está activo,
+/// el punto de entrada JNI no se genera y el enlazador descarta todo el crate
+/// (binario de ~1 MB, sin cadenas propias y ventana en negro).
+#[cfg(all(target_os = "android", not(mobile)))]
+compile_error!(
+    "DIAGNOSTICO: compilando para Android pero cfg(mobile) NO esta activo"
+);
+
 /// Ruta de la base y de los blobs, para diagnóstico desde la interfaz.
 #[tauri::command]
 fn storage_info(state: State<'_, Db>) -> std::result::Result<String, String> {
