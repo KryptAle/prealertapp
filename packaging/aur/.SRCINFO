@@ -1,0 +1,18 @@
+pkgbase = prealertapp-bin
+	pkgdesc = Control de prealertas y envíos por casillero
+	pkgver = 0.7.7
+	pkgrel = 1
+	url = https://github.com/KryptAle/prealertapp
+	arch = x86_64
+	license = MIT
+	depends = webkit2gtk-4.1
+	depends = gtk3
+	depends = libayatana-appindicator
+	depends = openssl
+	provides = prealertapp
+	conflicts = prealertapp
+	options = !strip
+	source = https://github.com/KryptAle/prealertapp/releases/download/v0.7.7/prealertapp-0.7.7-x86_64.tar.gz
+	sha256sums = a7e7dbe2dd2e5cc77eac12b5937bebee2c9c875cd0333c1d1905f90061d1819d
+
+pkgname = prealertapp-bin
