@@ -286,7 +286,10 @@ impl Transport for S3 {
         match status {
             200 => Ok(Some(body)),
             404 => Ok(None),
-            _ => Err(Error::Red(format!("descarga fallida ({status})"))),
+            _ => {
+                let detalle: String = String::from_utf8_lossy(&body).chars().take(300).collect();
+                Err(Error::Red(format!("descarga fallida ({status}): {detalle}")))
+            }
         }
     }
 
@@ -294,7 +297,8 @@ impl Transport for S3 {
         let query = format!("list-type=2&prefix={}", urlencode(prefix));
         let (status, body) = self.request("GET", "", &query, None)?;
         if status != 200 {
-            return Err(Error::Red(format!("listado fallido ({status})")));
+            let detalle: String = String::from_utf8_lossy(&body).chars().take(300).collect();
+            return Err(Error::Red(format!("listado fallido ({status}): {detalle}")));
         }
         // Extracción directa de <Key>…</Key>; no hace falta un parser XML.
         let text = String::from_utf8_lossy(&body);
@@ -316,10 +320,12 @@ impl Transport for S3 {
 }
 
 fn urlencode(s: &str) -> String {
+    // RFC 3986 estricto: la barra TAMBIÉN se codifica (%2F). Si no, la cadena
+    // canónica no coincide con la que recalcula el servidor y responde 403.
     let mut out = String::new();
     for b in s.bytes() {
         match b {
-            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' | b'/' => {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
                 out.push(b as char)
             }
             _ => out.push_str(&format!("%{b:02X}")),
