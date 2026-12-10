@@ -2,7 +2,7 @@
 //!
 //! Ejecutar con: cargo test --manifest-path src-tauri/Cargo.toml
 
-use prealertapp_lib::{db, model, sync};
+use prealertapp_lib::{db, model, sync, transport};
 use rusqlite::params;
 use std::path::PathBuf;
 
@@ -165,6 +165,52 @@ fn cada_equipo_estampa_su_propio_device_id() {
         del_envio.device_id, dev_a,
         "B conserva la autoría original, no la reescribe como suya"
     );
+}
+
+#[test]
+fn sincronizar_por_carpeta_converge_en_los_dos_sentidos() {
+    let mut a = setup();
+    let mut b = setup();
+    let dir = std::env::temp_dir().join(format!("prealertapp-folder-{}", uuid::Uuid::new_v4()));
+    let tr = transport::Folder::new(&dir);
+    let frase = "frase-de-prueba-larga";
+
+    db::save_state(&mut a.conn, &a.dir, &doc(vec![envio("e1", "ENV-001", "desde A")])).unwrap();
+    let subida = sync::sync_now(&tr, &mut a.conn, frase).unwrap();
+    assert!(subida.enviadas > 0);
+    assert!(subida.archivos == 0, "A no debe leerse a sí mismo");
+
+    let bajada = sync::sync_now(&tr, &mut b.conn, frase).unwrap();
+    assert!(bajada.aplicadas > 0);
+    assert_eq!(
+        db::load_state(&b.conn, &b.dir).unwrap().unwrap().envios.len(),
+        1
+    );
+
+    // B edita y publica; A debe recibir el cambio.
+    std::thread::sleep(std::time::Duration::from_millis(5));
+    let mut en_b = db::load_state(&b.conn, &b.dir).unwrap().unwrap();
+    en_b.envios[0].notas = "desde B".into();
+    db::save_state(&mut b.conn, &b.dir, &en_b).unwrap();
+    sync::sync_now(&tr, &mut b.conn, frase).unwrap();
+    sync::sync_now(&tr, &mut a.conn, frase).unwrap();
+
+    let en_a = db::load_state(&a.conn, &a.dir).unwrap().unwrap();
+    assert_eq!(en_a.envios[0].notas, "desde B");
+}
+
+#[test]
+fn una_frase_distinta_no_puede_leer_los_archivos() {
+    let mut a = setup();
+    let mut b = setup();
+    let dir = std::env::temp_dir().join(format!("prealertapp-folder2-{}", uuid::Uuid::new_v4()));
+    let tr = transport::Folder::new(&dir);
+
+    db::save_state(&mut a.conn, &a.dir, &doc(vec![envio("e1", "ENV-001", "")])).unwrap();
+    sync::sync_now(&tr, &mut a.conn, "frase-correcta-1").unwrap();
+
+    let intento = sync::sync_now(&tr, &mut b.conn, "frase-equivocada-2");
+    assert!(intento.is_err(), "con otra frase debe fallar el descifrado");
 }
 
 #[test]

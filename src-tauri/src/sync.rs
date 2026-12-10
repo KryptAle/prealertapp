@@ -234,6 +234,61 @@ pub fn decode_ops(passphrase: &str, blob: &[u8]) -> Result<Vec<RemoteOp>> {
     Ok(ops)
 }
 
+/* ---------------------------- sincronizar ----------------------------- */
+
+use crate::db;
+use crate::transport::Transport;
+use rusqlite::Connection;
+
+#[derive(Debug, Clone, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SyncReport {
+    pub enviadas: usize,
+    pub recibidas: usize,
+    pub aplicadas: usize,
+    pub omitidas: usize,
+    pub conflictos: usize,
+    pub archivos: usize,
+}
+
+/// Un ciclo completo: sube el estado propio y aplica el de los demás.
+///
+/// Cada dispositivo publica **un archivo con todas sus filas** (`ops/<id>.papp`).
+/// No es incremental todavía: el conjunto es pequeño, y enviar el estado
+/// completo —tumbas incluidas— evita tener que negociar cursores. Optimizarlo
+/// es una mejora futura, no un requisito de corrección.
+pub fn sync_now(
+    tr: &dyn Transport,
+    conn: &mut Connection,
+    passphrase: &str,
+) -> Result<SyncReport> {
+    let device = db::device_id(conn)?;
+    let propias = db::export_ops(conn, 0, 100_000)?;
+    let blob = encode_ops(passphrase, &propias)?;
+    tr.put(&format!("ops/{device}.papp"), &blob)?;
+
+    let mut report = SyncReport {
+        enviadas: propias.len(),
+        ..Default::default()
+    };
+
+    for key in tr.list("ops/")? {
+        if key.contains(&device) {
+            continue;
+        }
+        let Some(bytes) = tr.get(&key)? else { continue };
+        let remotas = decode_ops(passphrase, &bytes)?;
+        report.recibidas += remotas.len();
+        let r = db::apply_ops(conn, &remotas)?;
+        report.aplicadas += r.aplicadas;
+        report.omitidas += r.omitidas;
+        report.conflictos += r.conflictos;
+        report.archivos += 1;
+    }
+
+    Ok(report)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

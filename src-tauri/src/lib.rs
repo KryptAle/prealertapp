@@ -4,6 +4,7 @@ pub mod blobs;
 pub mod db;
 pub mod model;
 pub mod sync;
+pub mod transport;
 
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -21,6 +22,8 @@ pub enum Error {
     Imagen(String),
     #[error("cifrado: {0}")]
     Cifrado(String),
+    #[error("red: {0}")]
+    Red(String),
 }
 
 pub type Result<T> = std::result::Result<T, Error>;
