@@ -330,7 +330,7 @@ document.addEventListener('paste', async ev => {
   if (!file) return;
   ev.preventDefault();
   if (!pasteTarget){ toast('Haz clic en el recuadro de un producto y pega ahí'); return; }
-  await setImage(pasteTarget, file);
+  await setImage(key, file);
 });
 
 /* ---------------- filtering ---------------- */
@@ -878,7 +878,7 @@ $('#rows').addEventListener('click', ev => {
       pasteTarget = img.dataset.img;
       armImage();
       // En táctil no hay Ctrl+V: se abre la galería directamente.
-      if (isTouch()){ const p = document.getElementById('imgPicker'); if (p) p.click(); }
+      if (isTouch()){ const p = document.getElementById('imgPicker'); if (p){ p.dataset.key = pasteTarget; p.click(); } }
     }
     return;                                            // clics dentro del panel no colapsan
   }
@@ -901,8 +901,9 @@ function isTouch(){
   picker.addEventListener('change', async () => {
     const file = picker.files && picker.files[0];
     picker.value = '';
-    if (!file || !pasteTarget) return;
-    await setImage(pasteTarget, file);
+    const key = picker.dataset.key || pasteTarget;
+    if (!file || !key) return;
+    await setImage(key, file);
   });
 })();
 
@@ -1263,8 +1264,9 @@ function closePromptQuitar(){
 }
 
 async function cerrarVentana(win){
-  try { if (win && win.destroy){ await win.destroy(); return; } } catch (e) {}
-  await cerrarVentana(win)
+  try { if (win && typeof win.destroy === 'function'){ await win.destroy(); return; } } catch (e) { console.warn('destroy', e); }
+  try { if (win && typeof win.close === 'function'){ await win.close(); return; } } catch (e) { console.warn('close', e); }
+  closePromptQuitar();
 }
 
 function showClosePrompt(win){
@@ -1291,7 +1293,7 @@ function showClosePrompt(win){
     const t = document.getElementById('clSync');
     t.disabled = true;
     t.textContent = 'Sincronizando…';
-    try { await syncRun(); } catch (e) {}
+    try { await syncLoad(); await syncRun(); } catch (e) { console.warn('sync al cerrar', e); }
     if (!pendingSync) {
       await cerrarVentana(win)
     } else {

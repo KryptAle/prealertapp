@@ -165,7 +165,7 @@ pub fn device_id(conn: &Connection) -> Result<String> {
     Ok(v)
 }
 
-fn current_seq(conn: &Connection) -> Result<i64> {
+pub fn current_seq(conn: &Connection) -> Result<i64> {
     Ok(meta_get(conn, "seq")?
         .and_then(|s| s.parse::<i64>().ok())
         .unwrap_or(0))

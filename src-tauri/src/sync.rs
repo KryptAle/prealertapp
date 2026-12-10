@@ -266,14 +266,22 @@ pub fn sync_now(
     passphrase: &str,
 ) -> Result<SyncReport> {
     let device = db::device_id(conn)?;
-    let propias = db::export_ops(conn, 0, 100_000)?;
-    let blob = encode_ops(passphrase, &propias)?;
-    tr.put(&format!("ops/{device}.papp"), &blob)?;
+    let mut report = SyncReport::default();
 
-    let mut report = SyncReport {
-        enviadas: propias.len(),
-        ..Default::default()
-    };
+    // Solo se re-sube si hubo cambios desde la última sincronización correcta:
+    // re-cifrar y re-subir el estado entero en cada ciclo es lo que más tarda.
+    let seq_actual = db::current_seq(conn)?;
+    let ultima = db::meta_get_str(conn, "ultima_sync_seq")?
+        .and_then(|s| s.parse::<i64>().ok())
+        .unwrap_or(-1);
+
+    if seq_actual != ultima {
+        let propias = db::export_ops(conn, 0, 100_000)?;
+        let blob = encode_ops(passphrase, &propias)?;
+        tr.put(&format!("ops/{device}.papp"), &blob)?;
+        report.enviadas = propias.len();
+        db::meta_set_str(conn, "ultima_sync_seq", &seq_actual.to_string())?;
+    }
 
     for key in tr.list("ops/")? {
         if key.contains(&device) {
