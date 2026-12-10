@@ -54,8 +54,21 @@ jobs:
       - name: Inicializar proyecto Android
         run: npx tauri android init
 
-      - name: Compilar APK (debug, instalable sin firma propia)
-        run: npx tauri android build --apk --debug --target aarch64
+      - name: Instalar keystore de firma
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KS_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          if [ -z "$KS_B64" ]; then echo "falta el secreto ANDROID_KEYSTORE_BASE64"; exit 1; fi
+          echo "$KS_B64" | base64 -d > src-tauri/gen/android/app/prealertapp.jks
+          printf 'password=%s\nkeyAlias=%s\nstoreFile=prealertapp.jks\n' "$KS_PASS" "$KS_ALIAS" \
+            > src-tauri/gen/android/keystore.properties
+          ls -l src-tauri/gen/android/app/prealertapp.jks
+          echo "keystore instalado"
+
+      - name: Compilar APK firmado (release)
+        run: npx tauri android build --apk --target aarch64
 
       - name: Localizar el APK
         id: find
