@@ -8,14 +8,9 @@ pub mod transport;
 
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
-use tauri::{Emitter, Manager, State};
+use tauri::{Manager, State};
 
-/// Se activa cuando el frontend ya se hizo cargo del intento de cierre.
-/// Si nadie la activa en 20 s, la ventana se cierra igual: un fallo de la
-/// interfaz no debe dejar la app imposible de cerrar.
-static CIERRE_ATENDIDO: AtomicBool = AtomicBool::new(false);
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -199,17 +194,7 @@ async fn sync_test(app: tauri::AppHandle) -> std::result::Result<String, String>
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
-/// El frontend confirma que se ocupa del cierre: cancela el cierre forzado.
-#[tauri::command]
-fn close_cancel() {
-    CIERRE_ATENDIDO.store(true, Ordering::SeqCst);
-}
 
-/// Cierra la ventana sin volver a preguntar.
-#[tauri::command]
-fn close_now(window: tauri::Window) {
-    let _ = window.destroy();
-}
 
 pub fn run() {
     tauri::Builder::default()
@@ -239,9 +224,7 @@ pub fn run() {
             sync_set_config,
             sync_default_folder,
             sync_run,
-            sync_test,
-            close_cancel,
-            close_now
+            sync_test
         ])
         .run(tauri::generate_context!())
         .expect("error fatal al arrancar Prealertapp");
