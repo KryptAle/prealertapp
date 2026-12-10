@@ -145,6 +145,21 @@ jobs:
           "$APKSIGNER" verify --verbose --print-certs "${{ steps.find.outputs.ruta }}"
           "$APKSIGNER" verify "${{ steps.find.outputs.ruta }}" && echo "FIRMA VALIDA"
 
+      - name: Comparar la librería construida con la empaquetada
+        run: |
+          echo "=== .so compilado en target/ ==="
+          for f in $(find src-tauri/target -name 'lib*_lib.so' -path '*aarch64*' 2>/dev/null); do
+            echo "  $f  $(stat -c%s "$f") bytes"
+            echo "  marcas de mi codigo: $(strings -a "$f" | grep -c 'prealertapp.db' || true)"
+            echo "  marcas de assets:    $(strings -a "$f" | grep -c 'index.html' || true)"
+          done
+          echo "=== .so copiado a jniLibs ==="
+          for f in src-tauri/gen/android/app/src/main/jniLibs/arm64-v8a/*.so; do
+            echo "  $f  $(stat -c%s "$f") bytes"
+            echo "  marcas de mi codigo: $(strings -a "$f" | grep -c 'prealertapp.db' || true)"
+            echo "  marcas de assets:    $(strings -a "$f" | grep -c 'index.html' || true)"
+          done
+
       # Un APK sin el frontend embebido abre en negro y no da ningún error.
       # La librería con los assets ronda los 7 MB; sin ellos, 1 MB.
       - name: Control de que el frontend va dentro
