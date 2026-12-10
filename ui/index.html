@@ -398,7 +398,7 @@
      rail pasa a barra inferior. El hover no existe en táctil.            */
   @media (max-width: 780px){
     /* Android dibuja por debajo de la barra de estado: hay que reservar su alto */
-    .app{padding-top:max(env(safe-area-inset-top,0px),34px)}
+    .app{flex-direction:column;padding-top:max(env(safe-area-inset-top,0px),34px)}
     .main{order:1;flex:1;min-height:0;flex-direction:column;display:flex}
     .rail{
       order:2;width:auto;flex:0 0 auto;flex-direction:row;justify-content:space-around;

@@ -1212,6 +1212,7 @@ async function syncRunInner(silent){
   if (el) el.addEventListener('change', syncToggle);
 });
 (() => { const b = document.getElementById('sy_run'); if (b) b.addEventListener('click', syncRun); })();
+  (() => { const c = document.getElementById('sy_auto'); if (c) c.addEventListener('change', () => setAutoSync(c.checked)); })();
 
 async function syncTest(){
   const out = document.getElementById('sy_status');
