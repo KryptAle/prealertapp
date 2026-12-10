@@ -232,6 +232,11 @@ pub fn run() {
             Ok(())
         })
         .on_window_event(|window, event| {
+            // En Android el cierre lo controla el sistema (botón atrás); interceptarlo
+            // no aporta y puede dejar la actividad en un estado inválido.
+            if cfg!(target_os = "android") {
+                return;
+            }
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                 api.prevent_close();
                 let _ = window.emit("app-close-requested", ());

@@ -9,7 +9,7 @@ import path from 'node:path';
 
 const REPO = path.resolve(path.dirname(new URL(import.meta.url).pathname).replace(/^\/([A-Za-z]:)/, '$1'), '..');
 const app = fs.readFileSync(path.join(REPO, 'ui', 'app.js'), 'utf8');
-const seed = JSON.parse(fs.readFileSync(path.join(REPO, 'ui', 'seed.json'), 'utf8'));
+const seed = JSON.parse(fs.readFileSync(path.join(REPO, 'tools', 'fixtures', 'seed.json'), 'utf8'));
 
 const el = () => ({
   innerHTML: '', textContent: '', value: '', className: '', style: {}, dataset: {}, checked: false,

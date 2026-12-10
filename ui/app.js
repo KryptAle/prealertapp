@@ -1285,17 +1285,24 @@ if (TAURI && window.__TAURI__.event){
 
 async function boot(){
   try {
-    if (!SEED.envios.length){
-      const r = await fetch('./seed.json');
-      if (r.ok) SEED = await r.json();
-    }
-  } catch (e) { console.warn('seed', e); }
-  let saved = null;
-  try { saved = await STORE.load(); } catch (e) { console.warn('load', e); }
-  state = normalize(saved || JSON.parse(JSON.stringify(SEED)));
-  try { pendingSync = localStorage.getItem('prealertapp.pending') === '1'; } catch (e) {}
-  applyTheme(currentTheme());
-  updateSyncBadge();
-  render();
+    let saved = null;
+    try { saved = await STORE.load(); } catch (e) { console.warn('load', e); }
+    // Sin datos guardados se empieza vacío: la app es para datos reales.
+    state = normalize(saved || { envios: [], direcciones: [] });
+    try { pendingSync = localStorage.getItem('prealertapp.pending') === '1'; } catch (e) {}
+    applyTheme(currentTheme());
+    updateSyncBadge();
+    render();
+  } catch (e) {
+    // Si el arranque falla, la ventana quedaría en negro sin explicación.
+    try {
+      document.body.innerHTML =
+        '<div style="padding:28px;font:14px/1.6 system-ui,sans-serif">' +
+        '<h2 style="margin:0 0 10px">No se pudo iniciar la interfaz</h2>' +
+        '<p style="color:#666;margin:0 0 12px">Copia este mensaje y avísame:</p>' +
+        '<pre style="white-space:pre-wrap;background:#f4f4f6;padding:12px;border-radius:8px">' +
+        esc(String((e && e.stack) || e)) + '</pre></div>';
+    } catch (_) {}
+  }
 }
 boot();
