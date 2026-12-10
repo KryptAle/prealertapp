@@ -28,6 +28,7 @@ const ctx = {
   document: {
     querySelector: () => el(),
     querySelectorAll: () => [],
+    getElementById: () => null,
     createElement: () => el(),
     addEventListener() {},
     documentElement: { setAttribute() {}, getAttribute: () => 'dark' },
