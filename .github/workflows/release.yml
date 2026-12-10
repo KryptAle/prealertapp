@@ -65,7 +65,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           tagName: v__VERSION__
-          releaseName: 'Prealertas v__VERSION__'
+          releaseName: 'Prealertapp v__VERSION__'
           releaseBody: |
             Instaladores generados automáticamente por GitHub Actions.
 
