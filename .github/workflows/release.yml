@@ -107,6 +107,21 @@ jobs:
           ls -lh "$WORK"/*.pkg.tar.zst
           gh release upload "$TAG" "$WORK"/*.pkg.tar.zst --clobber
 
+      # El AppImage no se usa (es portable y no se integra), pero dejar
+      # targets="all" es lo que mantiene el frontend dentro del APK de Android.
+      # Se compila y se borra del release.
+      - name: Quitar AppImage del release
+        if: matrix.name == 'Linux'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          for f in $(gh release view "v$VERSION" --json assets --jq '.assets[].name' | grep -i appimage); do
+            gh release delete-asset "v$VERSION" "$f" --yes || true
+          done
+          gh release view "v$VERSION" --json assets --jq '.assets[].name'
+
       # Tarball plano (binario + .desktop + icono) para el paquete del AUR.
       - name: Tarball genérico para AUR
         if: matrix.name == 'Linux'
