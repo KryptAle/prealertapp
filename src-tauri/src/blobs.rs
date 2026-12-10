@@ -84,7 +84,7 @@ mod tests {
     use super::*;
 
     fn tmp() -> std::path::PathBuf {
-        let p = std::env::temp_dir().join(format!("prealertas-blobs-{}", uuid::Uuid::new_v4()));
+        let p = std::env::temp_dir().join(format!("prealertapp-blobs-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&p).unwrap();
         p
     }

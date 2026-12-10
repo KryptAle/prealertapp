@@ -5,7 +5,7 @@
 //!
 //! Ejecutar con: cargo test --manifest-path src-tauri/Cargo.toml
 
-use prealertas_lib::{db, model};
+use prealertapp_lib::{db, model};
 use rusqlite::params;
 use std::path::PathBuf;
 
@@ -17,7 +17,7 @@ struct Ctx {
 }
 
 fn setup() -> Ctx {
-    let dir = std::env::temp_dir().join(format!("prealertas-test-{}", uuid::Uuid::new_v4()));
+    let dir = std::env::temp_dir().join(format!("prealertapp-test-{}", uuid::Uuid::new_v4()));
     std::fs::create_dir_all(dir.join("blobs")).unwrap();
     let conn = db::open(&dir.join("test.db")).unwrap();
     db::init(&conn).unwrap();

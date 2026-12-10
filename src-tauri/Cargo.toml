@@ -1,13 +1,13 @@
 [package]
-name = "prealertas"
-version = "0.1.1"
+name = "prealertapp"
+version = "0.2.0"
 description = "Control de prealertas y envíos por casillero"
 authors = ["Alejandro Aguilera"]
 edition = "2021"
 rust-version = "1.77"
 
 [lib]
-name = "prealertas_lib"
+name = "prealertapp_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]

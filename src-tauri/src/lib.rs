@@ -59,7 +59,7 @@ pub fn run() {
             let blobs_dir = dir.join("blobs");
             std::fs::create_dir_all(&blobs_dir)?;
 
-            let conn = db::open(&dir.join("prealertas.db"))?;
+            let conn = db::open(&dir.join("prealertapp.db"))?;
             db::init(&conn)?;
             db::device_id(&conn)?;
 
@@ -76,5 +76,5 @@ pub fn run() {
             storage_info
         ])
         .run(tauri::generate_context!())
-        .expect("error fatal al arrancar Prealertas");
+        .expect("error fatal al arrancar Prealertapp");
 }

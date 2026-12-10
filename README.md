@@ -1,4 +1,4 @@
-# Prealertas
+# Prealertapp
 
 Control de prealertas y envíos por casillero (Zoom, Wedenvíos, LibertyExpress,
 One Way Cargo) para compras internacionales enviadas a Venezuela.
@@ -17,10 +17,10 @@ Los instaladores se compilan solos en GitHub Actions, no hace falta Rust para
 usar la app:
 
 1. Entra en **Releases** (columna derecha del repositorio) o en
-   `https://github.com/KryptAle/prealertas/releases`.
+   `https://github.com/KryptAle/prealertapp/releases`.
 2. Descarga:
-   - **Windows:** `Prealertas_*_x64-setup.exe`
-   - **Linux:** `Prealertas_*_amd64.AppImage` (dale permiso de ejecución con
+   - **Windows:** `Prealertapp_*_x64-setup.exe`
+   - **Linux:** `Prealertapp_*_amd64.AppImage` (dale permiso de ejecución con
      `chmod +x` antes de abrirlo)
 
 Para publicar una versión nueva basta con empujar una etiqueta:
@@ -72,11 +72,11 @@ Primera ejecución: si la base está vacía, la app carga `ui/seed.json`
 
 | Sistema | Ruta |
 |---|---|
-| Windows | `%APPDATA%\com.kryptale.prealertas\` |
-| Linux | `~/.local/share/com.kryptale.prealertas/` |
+| Windows | `%APPDATA%\com.kryptale.prealertapp\` |
+| Linux | `~/.local/share/com.kryptale.prealertapp/` |
 | Android | datos privados de la app |
 
-Dentro: `prealertas.db` (+ WAL) y `blobs/<sha256>.bin`.
+Dentro: `prealertapp.db` (+ WAL) y `blobs/<sha256>.bin`.
 
 ## Los dos identificadores
 

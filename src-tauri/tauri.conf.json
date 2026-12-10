@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Prealertas",
-  "version": "0.1.1",
-  "identifier": "com.kryptale.prealertas",
+  "productName": "Prealertapp",
+  "version": "0.2.0",
+  "identifier": "com.kryptale.prealertapp",
   "build": {
     "frontendDist": "../ui"
   },
@@ -11,7 +11,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "Prealertas",
+        "title": "Prealertapp",
         "width": 1320,
         "height": 860,
         "minWidth": 980,

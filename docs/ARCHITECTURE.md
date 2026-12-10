@@ -16,7 +16,7 @@ servicio de almacenamiento desaparece, se sigue trabajando igual.
 │   ├── db.rs     SQLite + huellas + tumbas     │
 │   └── blobs.rs  imágenes por SHA-256          │
 ├──────────────────────────────────────────────┤
-│ Disco: prealertas.db (WAL) + blobs/*.bin      │
+│ Disco: prealertapp.db (WAL) + blobs/*.bin     │
 └──────────────────────────────────────────────┘
 ```
 

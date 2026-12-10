@@ -159,7 +159,7 @@ let index = html
   .replace(blocks[0][0], '<script src="./boot-theme.js"></script>')
   .replace(blocks[1][0], '<script src="./app.js"></script>')
   .replace('<title>Prealertas · control de envíos</title>',
-           '<meta http-equiv="Content-Security-Policy" content="default-src \'self\'; img-src \'self\' data:; style-src \'self\' \'unsafe-inline\'; script-src \'self\'">\n<title>Prealertas · control de envíos</title>');
+           '<meta http-equiv="Content-Security-Policy" content="default-src \'self\'; img-src \'self\' data:; style-src \'self\' \'unsafe-inline\'; script-src \'self\'">\n<title>Prealertapp · control de envíos</title>');
 
 /* ---------- 4. semilla en el modelo nuevo ---------- */
 const dirMatch = app.match(/const DIR_SEED = (\[[\s\S]*?\n\]);/);
