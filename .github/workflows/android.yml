@@ -74,8 +74,37 @@ jobs:
           echo "=== líneas de firma en app/build.gradle.kts ==="
           grep -n -i "signing\|keystore\|storeFile\|storePassword\|keyAlias\|keyPassword\|buildTypes" \
             src-tauri/gen/android/app/build.gradle.kts || echo "(sin coincidencias)"
-          echo "=== contexto ==="
-          sed -n '1,60p' src-tauri/gen/android/app/build.gradle.kts
+
+      # La plantilla de Tauri solo trae "buildTypes", sin signingConfigs: hay que
+      # añadirlo para que Gradle firme el release con nuestro keystore.
+      - name: Inyectar configuración de firma en Gradle
+        run: |
+          cat >> src-tauri/gen/android/app/build.gradle.kts <<'KOTLIN'
+
+          // === Firma de release (añadido por la CI) ===
+          android {
+              signingConfigs {
+                  create("release") {
+                      val ksFile = rootProject.file("keystore.properties")
+                      val props = java.util.Properties()
+                      if (ksFile.exists()) {
+                          props.load(java.io.FileInputStream(ksFile))
+                      }
+                      storeFile = file(props.getProperty("storeFile"))
+                      storePassword = props.getProperty("password")
+                      keyAlias = props.getProperty("keyAlias")
+                      keyPassword = props.getProperty("password")
+                  }
+              }
+              buildTypes {
+                  getByName("release") {
+                      signingConfig = signingConfigs.getByName("release")
+                  }
+              }
+          }
+          KOTLIN
+          echo "=== bloque de firma añadido ==="
+          tail -24 src-tauri/gen/android/app/build.gradle.kts
 
       - name: Compilar APK firmado (release)
         run: npx tauri android build --apk --target aarch64
