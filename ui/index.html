@@ -92,7 +92,8 @@
 
   /* ---------------- tabs + filtros ---------------- */
   .bar-card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden;margin-bottom:0}
-  .tabs{display:flex;align-items:center;gap:26px;padding:0 22px;border-bottom:1px solid var(--line);overflow-x:auto}
+  .tabs{display:flex;align-items:center;gap:26px;padding:0 22px;border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none;-ms-overflow-style:none}
+  .tabs::-webkit-scrollbar{display:none;height:0}
   .tab{border:0;background:transparent;padding:15px 0 13px;cursor:pointer;white-space:nowrap;font-size:14px;font-weight:600;color:var(--muted);display:flex;align-items:center;gap:7px;border-bottom:2px solid transparent;margin-bottom:-1px;transition:.15s}
   .tab:hover{color:var(--ink)}
   .tab.on{color:var(--ink);border-bottom-color:var(--ink)}
@@ -268,6 +269,7 @@
   .inp{height:36px;padding:0 10px;border-radius:9px;border:1px solid var(--line);background:var(--card);min-width:260px;outline:none;transition:.15s}
   .inp:focus{border-color:#C7CBD3;box-shadow:0 0 0 3px #EDEEF1}
   .inp.sel{min-width:200px;cursor:pointer}
+  .chk-big{width:20px;height:20px;accent-color:var(--blue);cursor:pointer}
 
   /* --- estado de guardado / sincronización en la cabecera --- */
   .syncbtn{gap:7px;padding:0 12px;font-weight:600}
@@ -378,14 +380,26 @@
   html[data-theme="dark"] .toast{background:#E7EBF3;color:#0B0F17}
   html[data-theme="dark"] .dir-row input:hover{background:#121A28;border-color:var(--line)}
   html[data-theme="dark"] .dir-row input:focus{background:#121A28;border-color:#3B4763;box-shadow:0 0 0 3px rgba(99,102,241,.18)}
+  /* Borde del color del estado (el tono manda sobre hover y abierto) */
+  .row-card.tone-blue{border:2px solid var(--blue)}
+  .row-card.tone-amber{border:2px solid var(--amber)}
+  .row-card.tone-green{border:2px solid var(--green)}
+  .row-card.tone-red{border:2px solid var(--red)}
+  .row-card.tone-gray{border:2px solid var(--gray)}
   html[data-theme="dark"] .row-card.open{border-color:#3B3F6B}
+  html[data-theme="dark"] .row-card.tone-blue{border-color:#5B8DEF}
+  html[data-theme="dark"] .row-card.tone-amber{border-color:#D29922}
+  html[data-theme="dark"] .row-card.tone-green{border-color:#3FB950}
+  html[data-theme="dark"] .row-card.tone-red{border-color:#F85149}
+  html[data-theme="dark"] .row-card.tone-gray{border-color:#6E7681}
 
   /* ================= MÓVIL / TABLET ESTRECHA ================= */
   /* La tabla de 1080 px no se "achica": se convierte en tarjetas y el
      rail pasa a barra inferior. El hover no existe en táctil.            */
   @media (max-width: 780px){
-    .app{flex-direction:column}
-    .main{order:1;flex:1;min-height:0}
+    /* Android dibuja por debajo de la barra de estado: hay que reservar su alto */
+    .app{padding-top:max(env(safe-area-inset-top,0px),34px)}
+    .main{order:1;flex:1;min-height:0;flex-direction:column;display:flex}
     .rail{
       order:2;width:auto;flex:0 0 auto;flex-direction:row;justify-content:space-around;
       align-items:center;padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px));gap:4px;
@@ -395,9 +409,13 @@
     .rail-item{flex:1;width:auto;padding:8px 2px 6px;font-size:9.5px;border-radius:10px}
     .rail-item svg{width:17px;height:17px}
 
-    .page-head{padding:14px 14px 10px;gap:8px}
-    .page-head h1{font-size:22px}
-    .head-spacer{display:none}
+    .page-head{padding:10px 14px 10px;gap:8px;flex-wrap:wrap;row-gap:10px}
+    .page-head h1{font-size:20px;flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    #exportBtn{display:none}
+    #syncQuickLabel{display:none}
+    .syncbtn{padding:0 11px}
+    .search-mini kbd{display:none}
+    #newBtn{order:10;flex:1 1 100%;justify-content:center}
     .search-mini{order:9;flex:1 1 100%;max-width:none;min-width:0}
     .page-head .btn{height:34px;padding:0 11px;font-size:13px}
     .page-head .btn.icon{width:34px}
@@ -609,6 +627,10 @@
         <div class="aj-row">
           <div class="txt"><b>Frase secreta</b><span>La misma en todos los equipos. Sin ella no se pueden leer los archivos.</span></div>
           <input id="sy_frase" class="inp" type="password" placeholder="mínimo 8 caracteres">
+        </div>
+        <div class="aj-row">
+          <div class="txt"><b>Sincronización automática</b><span>Al abrir la app y cada 5 minutos mientras esté en uso.</span></div>
+          <input type="checkbox" id="sy_auto" class="chk-big">
         </div>
         <div class="aj-row">
           <div class="txt"><b id="sy_status">Sin sincronizar todavía</b><span>Sube tu estado y aplica el de los demás equipos.</span></div>

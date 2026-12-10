@@ -440,7 +440,7 @@ function rowHtml(e){
   const diasB = dEsp !== null ? (dEsp + ' d') : (dCas !== null ? (dCas + ' d') : '—');
   const diasL = dEsp !== null ? 'esperando' : (dCas !== null ? 'al casillero' : '');
 
-  return `<div class="row-card ${isOpen?'open':''}" data-id="${esc(e.id)}">
+  return `<div class="row-card tone-${tone} ${isOpen?'open':''}" data-id="${esc(e.id)}">
     <div class="row-main">
       <div class="c-chk"><input type="checkbox" data-chk="${esc(e.id)}" ${isChk?'checked':''}></div>
       <div class="c-typ"><div class="type ${tone}">${TYPE_ICON}</div></div>
@@ -1149,6 +1149,8 @@ async function syncLoad(){
       el.value = f === 'carpeta' ? carpeta : (cfg[f] || '');
     }
     syncToggle();
+    const chk = document.getElementById('sy_auto');
+    if (chk) chk.checked = autoSync;
   } catch (e) { console.warn('sync_get_config', e); }
 }
 
@@ -1170,7 +1172,7 @@ async function syncSave(){
   return true;
 }
 
-async function syncRun(){
+async function syncRunInner(silent){
   const btn = document.getElementById('sy_run');
   const out = document.getElementById('sy_status');
   if (!TAURI){ toast('La sincronización solo funciona en la app instalada'); return; }
@@ -1195,11 +1197,11 @@ async function syncRun(){
         ? ` · imágenes +${r.imagenesSubidas}/-${r.imagenesBajadas}` : '';
       out.textContent = `Enviadas ${r.enviadas} · aplicadas ${r.aplicadas} · omitidas ${r.omitidas}${img}`;
     }
-    toast('Sincronizado');
+    if (!silent) toast('Sincronizado');
     render();
   } catch (e) {
     if (out) out.textContent = 'Error: ' + e;
-    toast('Falló la sincronización');
+    if (!silent) toast('Falló la sincronización');
   } finally {
     if (btn) btn.disabled = false;
   }
@@ -1283,6 +1285,39 @@ if (TAURI && window.__TAURI__.event){
   });
 }
 
+/* --------------------- sincronización automática --------------------- */
+let syncing = false;
+let autoSync = true;
+let autoTimer = null;
+const AUTO_MS = 5 * 60 * 1000;
+
+async function syncRun(opts){
+  const silent = !!(opts && opts.silent);
+  if (syncing) return;            // no encadenar sincronizaciones
+  syncing = true;
+  try { await syncRunInner(silent); }
+  finally { syncing = false; }
+}
+
+function scheduleAutoSync(){
+  clearInterval(autoTimer);
+  if (!autoSync || !TAURI) return;
+  autoTimer = setInterval(() => { syncRun({ silent: true }); }, AUTO_MS);
+}
+
+function setAutoSync(on){
+  autoSync = !!on;
+  try { localStorage.setItem('prealertapp.auto', autoSync ? '1' : '0'); } catch (e) {}
+  scheduleAutoSync();
+}
+
+// Al volver a la app (Android) conviene refrescar sin esperar al intervalo.
+if (typeof document !== 'undefined'){
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && autoSync && TAURI) syncRun({ silent: true });
+  });
+}
+
 async function boot(){
   try {
     let saved = null;
@@ -1293,6 +1328,12 @@ async function boot(){
     applyTheme(currentTheme());
     updateSyncBadge();
     render();
+    // Cargar la configuración aunque el usuario no abra Ajustes: la sincronización
+    // automática necesita la frase y el destino ya mismo.
+    try { autoSync = localStorage.getItem('prealertapp.auto') !== '0'; } catch (e) {}
+    await syncLoad();
+    scheduleAutoSync();
+    if (autoSync) setTimeout(() => { syncRun({ silent: true }); }, 1500);
   } catch (e) {
     // Si el arranque falla, la ventana quedaría en negro sin explicación.
     try {
