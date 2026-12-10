@@ -153,46 +153,9 @@ const STORE = {
 };
 
 let saveTimer = null;
-let dirty = false;        // cambios en pantalla que aún no están en disco
-let pendingSync = false;  // guardado en disco pero no subido a la nube
-let lastSync = '';
-
 function save(){
-  dirty = true;
-  updateSyncBadge();
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(async () => {
-    await STORE.save(state);
-    dirty = false;
-    pendingSync = true;
-    try { localStorage.setItem('prealertapp.pending', '1'); } catch (e) {}
-    updateSyncBadge();
-  }, 200);
-}
-
-async function flushSave(){
-  clearTimeout(saveTimer);
-  await STORE.save(state);
-  dirty = false;
-  pendingSync = true;
-  try { localStorage.setItem('prealertapp.pending', '1'); } catch (e) {}
-  updateSyncBadge();
-}
-
-function syncState(){
-  if (dirty) return { k: 'dirty', txt: 'Guardar y sincronizar' };
-  if (pendingSync) return { k: 'pending', txt: 'Sincronizar cambios' };
-  if (lastSync) return { k: 'ok', txt: 'Al día' };
-  return { k: 'idle', txt: 'Sincronizar' };
-}
-
-function updateSyncBadge(){
-  const b = document.getElementById('syncQuick');
-  const l = document.getElementById('syncQuickLabel');
-  if (!b || !l) return;
-  const s = syncState();
-  l.textContent = s.txt;
-  b.dataset.sync = s.k;
+  saveTimer = setTimeout(() => { STORE.save(state); }, 200);
 }
 
 /* ---------------- helpers ---------------- */
@@ -1177,24 +1140,11 @@ async function syncRun(){
   const frase = (document.getElementById('sy_frase') || {}).value || '';
   if (frase.trim().length < 8){ toast('La frase debe tener al menos 8 caracteres'); return; }
   await syncSave();
-  await flushSave();
   if (btn) btn.disabled = true;
   if (out) out.textContent = 'Sincronizando…';
   try {
     const r = await TAURI.invoke('sync_run');
-    // Recargar desde la base: si no, la lista seguiría mostrando el estado
-    // anterior y lo sincronizado no aparecería hasta reiniciar.
-    const fresh = await STORE.load();
-    if (fresh) state = normalize(fresh);
-    pendingSync = false;
-    lastSync = new Date().toISOString();
-    try { localStorage.removeItem('prealertapp.pending'); } catch (e) {}
-    updateSyncBadge();
-    if (out) {
-      const img = (r.imagenesSubidas || r.imagenesBajadas)
-        ? ` · imágenes +${r.imagenesSubidas}/-${r.imagenesBajadas}` : '';
-      out.textContent = `Enviadas ${r.enviadas} · aplicadas ${r.aplicadas} · omitidas ${r.omitidas}${img}`;
-    }
+    if (out) out.textContent = `Enviadas ${r.enviadas} · recibidas ${r.recibidas} · aplicadas ${r.aplicadas} · omitidas ${r.omitidas}`;
     toast('Sincronizado');
     render();
   } catch (e) {
@@ -1230,79 +1180,18 @@ async function syncTest(){
   }
 }
 (() => { const b = document.getElementById('sy_test'); if (b) b.addEventListener('click', syncTest); })();
-(() => { const b = document.getElementById('syncQuick'); if (b) b.addEventListener('click', syncRun); })();
-
-/* --------------------------- cierre con aviso --------------------------- */
-function closePromptQuitar(){
-  const old = document.getElementById('closeOverlay');
-  if (old) old.remove();
-}
-
-function showClosePrompt(){
-  closePromptQuitar();
-  const div = document.createElement('div');
-  div.id = 'closeOverlay';
-  div.className = 'overlay';
-  div.innerHTML = `
-    <div class="modal">
-      <h3>Hay cambios sin sincronizar</h3>
-      <p>Están guardados en este equipo, pero no en la nube: el otro dispositivo no los verá hasta que sincronices. ¿Qué prefieres?</p>
-      <div class="modal-actions">
-        <button class="btn" id="clCancel">Cancelar</button>
-        <button class="btn" id="clAnyway">Salir sin sincronizar</button>
-        <button class="btn dark" id="clSync">Sincronizar y salir</button>
-      </div>
-    </div>`;
-  document.body.appendChild(div);
-  document.getElementById('clCancel').onclick = () => closePromptQuitar();
-  document.getElementById('clAnyway').onclick = async () => {
-    try { await TAURI.invoke('close_now'); } catch (e) { closePromptQuitar(); }
-  };
-  document.getElementById('clSync').onclick = async () => {
-    const t = document.getElementById('clSync');
-    t.disabled = true;
-    t.textContent = 'Sincronizando…';
-    try { await syncRun(); } catch (e) {}
-    if (!pendingSync) {
-      try { await TAURI.invoke('close_now'); } catch (e) { closePromptQuitar(); }
-    } else {
-      t.disabled = false;
-      t.textContent = 'Sincronizar y salir';
-    }
-  };
-}
-
-if (TAURI && window.__TAURI__.event){
-  window.__TAURI__.event.listen('app-close-requested', async () => {
-    try { await TAURI.invoke('close_cancel'); } catch (e) {}
-    if (!dirty && !pendingSync){
-      try { await TAURI.invoke('close_now'); } catch (e) {}
-      return;
-    }
-    showClosePrompt();
-  });
-}
 
 async function boot(){
   try {
-    let saved = null;
-    try { saved = await STORE.load(); } catch (e) { console.warn('load', e); }
-    // Sin datos guardados se empieza vacío: la app es para datos reales.
-    state = normalize(saved || { envios: [], direcciones: [] });
-    try { pendingSync = localStorage.getItem('prealertapp.pending') === '1'; } catch (e) {}
-    applyTheme(currentTheme());
-    updateSyncBadge();
-    render();
-  } catch (e) {
-    // Si el arranque falla, la ventana quedaría en negro sin explicación.
-    try {
-      document.body.innerHTML =
-        '<div style="padding:28px;font:14px/1.6 system-ui,sans-serif">' +
-        '<h2 style="margin:0 0 10px">No se pudo iniciar la interfaz</h2>' +
-        '<p style="color:#666;margin:0 0 12px">Copia este mensaje y avísame:</p>' +
-        '<pre style="white-space:pre-wrap;background:#f4f4f6;padding:12px;border-radius:8px">' +
-        esc(String((e && e.stack) || e)) + '</pre></div>';
-    } catch (_) {}
-  }
+    if (!SEED.envios.length){
+      const r = await fetch('./seed.json');
+      if (r.ok) SEED = await r.json();
+    }
+  } catch (e) { console.warn('seed', e); }
+  let saved = null;
+  try { saved = await STORE.load(); } catch (e) { console.warn('load', e); }
+  state = normalize(saved || JSON.parse(JSON.stringify(SEED)));
+  applyTheme(currentTheme());
+  render();
 }
 boot();

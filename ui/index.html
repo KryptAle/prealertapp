@@ -269,27 +269,6 @@
   .inp:focus{border-color:#C7CBD3;box-shadow:0 0 0 3px #EDEEF1}
   .inp.sel{min-width:200px;cursor:pointer}
 
-  /* --- estado de guardado / sincronización en la cabecera --- */
-  .syncbtn{gap:7px;padding:0 12px;font-weight:600}
-  .syncbtn .dot{width:8px;height:8px;border-radius:50%;background:#C2C7D0;transition:.2s}
-  .syncbtn[data-sync="dirty"] .dot{background:#F0A202}
-  .syncbtn[data-sync="pending"] .dot{background:#4C6FFF}
-  .syncbtn[data-sync="ok"] .dot{background:#20A464}
-  .syncbtn[data-sync="dirty"]{border-color:#E9C46A;background:#FFF9EC}
-  .syncbtn[data-sync="pending"]{border-color:#B9C6FF;background:#F2F5FF}
-
-  /* --- diálogo de cierre --- */
-  .overlay{position:fixed;inset:0;background:rgba(12,16,24,.42);display:flex;align-items:center;
-    justify-content:center;z-index:80;padding:20px;backdrop-filter:blur(2px)}
-  .modal{background:var(--card);border-radius:16px;max-width:430px;width:100%;padding:22px;
-    box-shadow:0 24px 60px rgba(10,14,22,.32)}
-  .modal h3{margin:0 0 8px;font-size:16.5px}
-  .modal p{margin:0 0 18px;font-size:13.5px;color:var(--muted);line-height:1.55}
-  .modal-actions{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
-  html[data-theme="dark"] .overlay{background:rgba(0,0,0,.6)}
-  html[data-theme="dark"] .syncbtn[data-sync="dirty"]{background:#2A2415;border-color:#5C4B1E}
-  html[data-theme="dark"] .syncbtn[data-sync="pending"]{background:#141B2E;border-color:#33406B}
-
   .toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(12px);background:#111827;color:#fff;padding:9px 16px;border-radius:10px;font-size:13px;opacity:0;pointer-events:none;transition:.25s;z-index:80;box-shadow:0 8px 24px rgba(0,0,0,.22)}
   .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 
@@ -492,9 +471,6 @@
     <div class="page-head">
       <h1 id="pageTitle">Envíos</h1>
       <div class="head-spacer"></div>
-      <button class="btn syncbtn" id="syncQuick" title="Guardar y sincronizar con tus otros equipos">
-        <span class="dot"></span><span id="syncQuickLabel">Sincronizar</span>
-      </button>
       <div class="search-mini" id="searchMini">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
         <input id="q" type="search" placeholder="Buscar por tracking, casillero, tienda o producto…" autocomplete="off">
