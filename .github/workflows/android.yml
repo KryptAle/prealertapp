@@ -67,6 +67,16 @@ jobs:
           ls -l src-tauri/gen/android/app/prealertapp.jks
           echo "keystore instalado"
 
+      - name: Diagnosticar configuración de firma
+        run: |
+          echo "=== keystore.properties ==="
+          cat src-tauri/gen/android/keystore.properties || echo "(no existe)"
+          echo "=== líneas de firma en app/build.gradle.kts ==="
+          grep -n -i "signing\|keystore\|storeFile\|storePassword\|keyAlias\|keyPassword\|buildTypes" \
+            src-tauri/gen/android/app/build.gradle.kts || echo "(sin coincidencias)"
+          echo "=== contexto ==="
+          sed -n '1,60p' src-tauri/gen/android/app/build.gradle.kts
+
       - name: Compilar APK firmado (release)
         run: npx tauri android build --apk --target aarch64
 
