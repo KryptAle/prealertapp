@@ -58,14 +58,6 @@ fn save_state(
     db::save_state(&mut *conn, &state.blobs, &data).map_err(|e| e.to_string())
 }
 
-/// Sonda de diagnóstico: si el destino es Android y `cfg(mobile)` no está activo,
-/// el punto de entrada JNI no se genera y el enlazador descarta todo el crate
-/// (binario de ~1 MB, sin cadenas propias y ventana en negro).
-#[cfg(all(target_os = "android", not(mobile)))]
-compile_error!(
-    "DIAGNOSTICO: compilando para Android pero cfg(mobile) NO esta activo"
-);
-
 /// Ruta de la base y de los blobs, para diagnóstico desde la interfaz.
 #[tauri::command]
 fn storage_info(state: State<'_, Db>) -> std::result::Result<String, String> {
@@ -238,25 +230,6 @@ pub fn run() {
             });
 
             Ok(())
-        })
-        .on_window_event(|window, event| {
-            // En Android el cierre lo controla el sistema (botón atrás); interceptarlo
-            // no aporta y puede dejar la actividad en un estado inválido.
-            if cfg!(target_os = "android") {
-                return;
-            }
-            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
-                api.prevent_close();
-                let _ = window.emit("app-close-requested", ());
-                let w = window.clone();
-                std::thread::spawn(move || {
-                    std::thread::sleep(std::time::Duration::from_secs(20));
-                    if CIERRE_ATENDIDO.swap(false, Ordering::SeqCst) {
-                        return;
-                    }
-                    let _ = w.destroy();
-                });
-            }
         })
         .invoke_handler(tauri::generate_handler![
             load_state,
