@@ -406,21 +406,22 @@ function rowHtml(e){
   return `<div class="row-card ${isOpen?'open':''}" data-id="${esc(e.id)}">
     <div class="row-main">
       <div class="c-chk"><input type="checkbox" data-chk="${esc(e.id)}" ${isChk?'checked':''}></div>
-      <div><div class="type ${tone}">${TYPE_ICON}</div></div>
+      <div class="c-typ"><div class="type ${tone}">${TYPE_ICON}</div></div>
       <div class="ord">
         <b>${esc(e.code || e.id)}</b>
         <span>${fmtDate(e.fechaPedido)}</span>
         ${e.tracking ? preBadge(e) : ''}
       </div>
-      <div>${e.tracking
+      <div class="c-trk">${e.tracking
         ? `<span class="trk" title="${esc(e.tracking)}">${esc(e.tracking)}</span>`
         : `<span class="trk none">sin tracking</span>`}${e.tipo && e.tipo !== 'Sin definir'
-        ? `<span class="tipo">${TIPO_ICONS[e.tipo] || ''}${esc(e.tipo)}</span>` : ''}</div>      <div class="cell clamp2" title="${esc(e.casillero||'Sin registrar')}">${esc(e.casillero || 'Sin registrar')}</div>
-      <div class="cell" title="${esc(e.tienda||'Sin registrar')}">${esc(e.tienda || 'Sin registrar')}</div>
-      <div><span class="pill ${tone}" data-cell="estado">${esc(st)}</span></div>
-      <div class="pkg"><b data-cell="prods">${prods} producto${prods===1?'':'s'}</b><span data-cell="valor">${fmtUsd(valorEnvio(e))}</span></div>
-      <div class="dias"><b data-cell="dias">${diasB}</b><span>${diasL}</span></div>
-      <div><button class="expbtn" data-exp="${esc(e.id)}" title="Ver detalle">
+        ? `<span class="tipo">${TIPO_ICONS[e.tipo] || ''}${esc(e.tipo)}</span>` : ''}</div>
+      <div class="cell clamp2 c-cas" title="${esc(e.casillero||'Sin registrar')}">${esc(e.casillero || 'Sin registrar')}</div>
+      <div class="cell c-tie" title="${esc(e.tienda||'Sin registrar')}">${esc(e.tienda || 'Sin registrar')}</div>
+      <div class="c-est"><span class="pill ${tone}" data-cell="estado">${esc(st)}</span></div>
+      <div class="pkg c-paq"><b data-cell="prods">${prods} producto${prods===1?'':'s'}</b><span data-cell="valor">${fmtUsd(valorEnvio(e))}</span></div>
+      <div class="dias c-dia"><b data-cell="dias">${diasB}</b><span>${diasL}</span></div>
+      <div class="c-exp"><button class="expbtn" data-exp="${esc(e.id)}" title="Ver detalle">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg>
       </button></div>
     </div>
