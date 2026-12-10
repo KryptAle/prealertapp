@@ -114,8 +114,19 @@ jobs:
           echo "=== bloque de firma añadido ==="
           tail -26 "$GRADLE"
 
+      - name: Diagnóstico de assets
+        run: |
+          echo "=== directorio de trabajo ==="; pwd
+          echo "=== contenido de ui/ ==="; ls -la ui/ || echo "NO EXISTE ui/"
+          echo "=== configuracion resuelta ==="
+          node -e "const c=require('./src-tauri/tauri.conf.json'); console.log('frontendDist:', c.build.frontendDist); console.log('targets:', c.bundle.targets)"
+          node -e "const p=require('path'); const c=require('./src-tauri/tauri.conf.json'); const d=p.resolve('src-tauri', c.build.frontendDist); console.log('ruta absoluta:', d); console.log('existe:', require('fs').existsSync(d)); console.log(require('fs').readdirSync(d).slice(0,10))"
+          echo "=== versiones ==="
+          npx tauri --version
+          npx tauri info 2>&1 | head -40 || true
+
       - name: Compilar APK firmado (release)
-        run: npx tauri android build --apk --target aarch64
+        run: npx tauri android build --apk --target aarch64 --verbose 2>&1 | tee /tmp/tauri-build.log
 
       - name: Localizar el APK firmado
         id: find
