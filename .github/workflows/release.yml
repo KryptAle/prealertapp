@@ -1,0 +1,79 @@
+name: Release
+
+# Se dispara al empujar una etiqueta vX.Y.Z (o a mano desde Actions).
+# Compila en los runners de GitHub y adjunta los instaladores a un Release,
+# para poder descargarlos sin tener Rust instalado en ninguna máquina.
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows
+            platform: windows-latest
+            args: ''
+          - name: Linux
+            platform: ubuntu-22.04
+            args: ''
+
+    runs-on: ${{ matrix.platform }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Dependencias del sistema (Linux)
+        if: matrix.platform == 'ubuntu-22.04'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            libappindicator3-dev \
+            librsvg2-dev \
+            patchelf \
+            build-essential \
+            libssl-dev
+
+      - name: Rust estable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Caché de compilación
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+
+      - name: Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Dependencias del CLI de Tauri
+        run: npm install
+
+      - name: Compilar y publicar release
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: v__VERSION__
+          releaseName: 'Prealertas v__VERSION__'
+          releaseBody: |
+            Instaladores generados automáticamente por GitHub Actions.
+
+            - **Windows:** `Prealertas_*_x64-setup.exe` (o `.msi`)
+            - **Linux:** `Prealertas_*_amd64.AppImage` (o `.deb`)
+
+            Al abrirlo por primera vez, la app carga los datos de ejemplo
+            incluidos (`ui/seed.json`) y a partir de ahí guarda en SQLite local.
+          releaseDraft: false
+          prerelease: false
+          args: ${{ matrix.args }}

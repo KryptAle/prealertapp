@@ -11,6 +11,30 @@ interfaz web propia sobre **Tauri 2** con núcleo en **Rust** y **SQLite** local
 
 ---
 
+## Descargar
+
+Los instaladores se compilan solos en GitHub Actions, no hace falta Rust para
+usar la app:
+
+1. Entra en **Releases** (columna derecha del repositorio) o en
+   `https://github.com/KryptAle/prealertas/releases`.
+2. Descarga:
+   - **Windows:** `Prealertas_*_x64-setup.exe`
+   - **Linux:** `Prealertas_*_amd64.AppImage` (dale permiso de ejecución con
+     `chmod +x` antes de abrirlo)
+
+Para publicar una versión nueva basta con empujar una etiqueta:
+
+```bash
+git tag v0.1.1
+git push origin v0.1.1
+```
+
+El flujo `.github/workflows/release.yml` compila y adjunta los instaladores; el
+flujo `ci.yml` corre las pruebas de Rust y la de humo del frontend en cada push.
+
+---
+
 ## Lo que ya está
 
 | Pieza | Estado |
