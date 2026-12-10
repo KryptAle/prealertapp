@@ -874,7 +874,12 @@ $('#rows').addEventListener('click', ev => {
   const panel = ev.target.closest('.row-panel');
   if (panel){
     const img = ev.target.closest('[data-img]');
-    if (img){ pasteTarget = img.dataset.img; armImage(); }
+    if (img){
+      pasteTarget = img.dataset.img;
+      armImage();
+      // En táctil no hay Ctrl+V: se abre la galería directamente.
+      if (isTouch()){ const p = document.getElementById('imgPicker'); if (p) p.click(); }
+    }
     return;                                            // clics dentro del panel no colapsan
   }
   const card = ev.target.closest('.row-card');
@@ -884,6 +889,22 @@ $('#rows').addEventListener('click', ev => {
 function armImage(){
   document.querySelectorAll('.pthumb').forEach(el => el.classList.toggle('armed', el.dataset.img === pasteTarget));
 }
+
+function isTouch(){
+  try { return window.matchMedia('(hover: none)').matches; } catch (e) { return false; }
+}
+
+// Galería del dispositivo: la única forma de poner una foto en Android.
+(() => {
+  const picker = document.getElementById('imgPicker');
+  if (!picker) return;
+  picker.addEventListener('change', async () => {
+    const file = picker.files && picker.files[0];
+    picker.value = '';
+    if (!file || !pasteTarget) return;
+    await setImage(pasteTarget, file);
+  });
+})();
 
 /* vista previa de las imágenes del paquete al pasar el mouse */
 let hpTimer = null, hpId = null;
@@ -1241,7 +1262,12 @@ function closePromptQuitar(){
   if (old) old.remove();
 }
 
-function showClosePrompt(){
+async function cerrarVentana(win){
+  try { if (win && win.destroy){ await win.destroy(); return; } } catch (e) {}
+  await cerrarVentana(win)
+}
+
+function showClosePrompt(win){
   closePromptQuitar();
   const div = document.createElement('div');
   div.id = 'closeOverlay';
@@ -1259,7 +1285,7 @@ function showClosePrompt(){
   document.body.appendChild(div);
   document.getElementById('clCancel').onclick = () => closePromptQuitar();
   document.getElementById('clAnyway').onclick = async () => {
-    try { await TAURI.invoke('close_now'); } catch (e) { closePromptQuitar(); }
+    await cerrarVentana(win)
   };
   document.getElementById('clSync').onclick = async () => {
     const t = document.getElementById('clSync');
@@ -1267,7 +1293,7 @@ function showClosePrompt(){
     t.textContent = 'Sincronizando…';
     try { await syncRun(); } catch (e) {}
     if (!pendingSync) {
-      try { await TAURI.invoke('close_now'); } catch (e) { closePromptQuitar(); }
+      await cerrarVentana(win)
     } else {
       t.disabled = false;
       t.textContent = 'Sincronizar y salir';
@@ -1275,15 +1301,19 @@ function showClosePrompt(){
   };
 }
 
-if (TAURI && window.__TAURI__.event){
-  window.__TAURI__.event.listen('app-close-requested', async () => {
-    try { await TAURI.invoke('close_cancel'); } catch (e) {}
-    if (!dirty && !pendingSync){
-      try { await TAURI.invoke('close_now'); } catch (e) {}
-      return;
-    }
-    showClosePrompt();
-  });
+// Aviso al cerrar, sin Rust: se intercepta el cierre desde la API de ventana y
+// solo en escritorio (en Android el cierre lo controla el sistema).
+if (TAURI && window.__TAURI__.window && !/Android/i.test(navigator.userAgent)){
+  (async () => {
+    try {
+      const win = window.__TAURI__.window.getCurrentWindow();
+      await win.onCloseRequested(async (event) => {
+        if (!dirty && !pendingSync) return;   // nada pendiente: cierra sin preguntar
+        event.preventDefault();
+        showClosePrompt(win);
+      });
+    } catch (e) { console.warn('aviso de cierre no disponible', e); }
+  })();
 }
 
 /* --------------------- sincronización automática --------------------- */
@@ -1334,7 +1364,7 @@ async function boot(){
     try { autoSync = localStorage.getItem('prealertapp.auto') !== '0'; } catch (e) {}
     await syncLoad();
     scheduleAutoSync();
-    if (autoSync) setTimeout(() => { syncRun({ silent: true }); }, 1500);
+    if (autoSync) setTimeout(() => { syncRun({ silent: true }); }, 500);
   } catch (e) {
     // Si el arranque falla, la ventana quedaría en negro sin explicación.
     try {
