@@ -151,13 +151,10 @@ pub fn device_id(conn: &Connection) -> Result<String> {
     Ok(v)
 }
 
-fn next_seq(conn: &Connection) -> Result<i64> {
-    let current: i64 = meta_get(conn, "seq")?
+fn current_seq(conn: &Connection) -> Result<i64> {
+    Ok(meta_get(conn, "seq")?
         .and_then(|s| s.parse::<i64>().ok())
-        .unwrap_or(0);
-    let next = current + 1;
-    meta_set(conn, "seq", &next.to_string())?;
-    Ok(next)
+        .unwrap_or(0))
 }
 
 /* ------------------------------------------------------------ huellas */
@@ -219,7 +216,11 @@ fn fila_fingerprint(f: &Fila) -> String {
 pub fn save_state(conn: &mut Connection, blobs_dir: &Path, doc: &AppStateDoc) -> Result<SaveReport> {
     let _device = device_id(conn)?;
     let tx = conn.transaction()?;
-    let seq = next_seq(&tx)?;
+    // La secuencia se calcula como “siguiente”, pero solo se persiste si el
+    // guardado registró algún cambio real: un guardado idéntico no debe
+    // consumir un número ni hacer creer a la sincronización que hubo edición.
+    let current = current_seq(&tx)?;
+    let seq = current + 1;
     let now = Utc::now().to_rfc3339_opts(SecondsFormat::Millis, true);
     let mut cambios = 0usize;
 
@@ -472,10 +473,13 @@ pub fn save_state(conn: &mut Connection, blobs_dir: &Path, doc: &AppStateDoc) ->
     }
 
     meta_set(&tx, "initialized", "1")?;
+    if cambios > 0 {
+        meta_set(&tx, "seq", &seq.to_string())?;
+    }
     tx.commit()?;
 
     Ok(SaveReport {
-        seq,
+        seq: if cambios > 0 { seq } else { current },
         cambios,
         envios: doc.envios.len(),
         productos: doc.envios.iter().map(|e| e.productos.len()).sum(),
