@@ -79,21 +79,30 @@ jobs:
       # añadirlo para que Gradle firme el release con nuestro keystore.
       - name: Inyectar configuración de firma en Gradle
         run: |
-          cat >> src-tauri/gen/android/app/build.gradle.kts <<'KOTLIN'
+          GRADLE=src-tauri/gen/android/app/build.gradle.kts
+          # La plantilla importa Properties pero no FileInputStream
+          if ! grep -q "import java.io.FileInputStream" "$GRADLE"; then
+            { echo "import java.io.FileInputStream"; cat "$GRADLE"; } > "$GRADLE.tmp"
+            mv "$GRADLE.tmp" "$GRADLE"
+          fi
+          # Las propiedades se leen FUERA del bloque android: dentro, "java"
+          # se resuelve como la extensión JavaPluginExtension y "java.util" falla.
+          cat >> "$GRADLE" <<'KOTLIN'
 
           // === Firma de release (añadido por la CI) ===
+          val ksProps = Properties()
+          val ksFile = rootProject.file("keystore.properties")
+          if (ksFile.exists()) {
+              FileInputStream(ksFile).use { ksProps.load(it) }
+          }
+
           android {
               signingConfigs {
                   create("release") {
-                      val ksFile = rootProject.file("keystore.properties")
-                      val props = java.util.Properties()
-                      if (ksFile.exists()) {
-                          props.load(java.io.FileInputStream(ksFile))
-                      }
-                      storeFile = file(props.getProperty("storeFile"))
-                      storePassword = props.getProperty("password")
-                      keyAlias = props.getProperty("keyAlias")
-                      keyPassword = props.getProperty("password")
+                      storeFile = file(ksProps.getProperty("storeFile"))
+                      storePassword = ksProps.getProperty("password")
+                      keyAlias = ksProps.getProperty("keyAlias")
+                      keyPassword = ksProps.getProperty("password")
                   }
               }
               buildTypes {
@@ -104,7 +113,7 @@ jobs:
           }
           KOTLIN
           echo "=== bloque de firma añadido ==="
-          tail -24 src-tauri/gen/android/app/build.gradle.kts
+          tail -26 "$GRADLE"
 
       - name: Compilar APK firmado (release)
         run: npx tauri android build --apk --target aarch64
