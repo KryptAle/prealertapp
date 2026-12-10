@@ -133,7 +133,10 @@ fn signing_key(secret: &str, date: &str, region: &str, service: &str) -> Vec<u8>
 }
 
 /// Firma SigV4 para una petición con cuerpo conocido.
-/// Devuelve la cabecera `Authorization` completa.
+///
+/// `extra` son cabeceras adicionales que deben firmarse (por ejemplo `range`);
+/// se ordenan alfabéticamente como exige el estándar.
+#[allow(clippy::too_many_arguments)]
 pub fn sign_v4(
     method: &str,
     host: &str,
@@ -144,14 +147,33 @@ pub fn sign_v4(
     region: &str,
     access_key: &str,
     secret_key: &str,
+    extra: &[(&str, &str)],
 ) -> String {
     let date = &amz_date[..8];
     let service = "s3";
 
-    let canonical_headers = format!(
-        "host:{host}\nx-amz-content-sha256:{payload_hash}\nx-amz-date:{amz_date}\n"
-    );
-    let signed_headers = "host;x-amz-content-sha256;x-amz-date";
+    let mut headers: Vec<(String, String)> = vec![
+        ("host".to_string(), host.to_string()),
+        (
+            "x-amz-content-sha256".to_string(),
+            payload_hash.to_string(),
+        ),
+        ("x-amz-date".to_string(), amz_date.to_string()),
+    ];
+    for (k, v) in extra {
+        headers.push((k.to_lowercase(), v.trim().to_string()));
+    }
+    headers.sort_by(|a, b| a.0.cmp(&b.0));
+
+    let canonical_headers: String = headers
+        .iter()
+        .map(|(k, v)| format!("{k}:{v}\n"))
+        .collect();
+    let signed_headers = headers
+        .iter()
+        .map(|(k, _)| k.as_str())
+        .collect::<Vec<_>>()
+        .join(";");
 
     let canonical_request = format!(
         "{method}\n{path}\n{query}\n{canonical_headers}\n{signed_headers}\n{payload_hash}"
@@ -199,6 +221,7 @@ impl S3 {
             &self.region,
             &self.access_key,
             &self.secret_key,
+            &[],
         );
 
         let url = if query.is_empty() {
@@ -344,7 +367,7 @@ mod tests {
 
     #[test]
     fn la_firma_sigv4_coincide_con_el_ejemplo_de_aws() {
-        // Ejemplo oficial: GET /test.txt en examplebucket, us-east-1.
+        // Ejemplo oficial "GET Object": GET /test.txt con Range: bytes=0-9.
         let firma = sign_v4(
             "GET",
             "examplebucket.s3.amazonaws.com",
@@ -355,17 +378,19 @@ mod tests {
             "us-east-1",
             "AKIAIOSFODNN7EXAMPLE",
             "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
+            &[("range", "bytes=0-9")],
         );
         assert!(
             firma.contains("Signature=f0e8bdb87c964420e857bd35b5d6ed310bd44f0170aba48dd91039c6036bdb41"),
             "firma obtenida: {firma}"
         );
+        assert!(firma.contains("SignedHeaders=host;range;x-amz-content-sha256;x-amz-date"));
     }
 
     #[test]
     fn la_firma_es_reproducible() {
-        let a = sign_v4("GET", "h", "/p", "", EMPTY_SHA, "20130524T000000Z", "auto", "k", "s");
-        let b = sign_v4("GET", "h", "/p", "", EMPTY_SHA, "20130524T000000Z", "auto", "k", "s");
+        let a = sign_v4("GET", "h", "/p", "", EMPTY_SHA, "20130524T000000Z", "auto", "k", "s", &[]);
+        let b = sign_v4("GET", "h", "/p", "", EMPTY_SHA, "20130524T000000Z", "auto", "k", "s", &[]);
         assert_eq!(a, b);
     }
 }
