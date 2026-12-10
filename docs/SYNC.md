@@ -1,5 +1,21 @@
 # Sincronización (fase 3) — diseño
 
+## Estado
+
+| Pieza | Estado |
+|---|---|
+| Formato de operación (`RemoteOp`) y cargas por entidad | **Hecho** |
+| Regla de fusión `(updated_at, device_id)` | **Hecho** |
+| Exportación por cursor (`export_ops`) | **Hecho** |
+| Aplicación idempotente con tumbas (`apply_ops`) | **Hecho** |
+| Sobre cifrado XChaCha20-Poly1305 + Argon2id | **Hecho** |
+| Transporte S3 (subir/bajar) | Pendiente (3b) |
+| Pantalla de sincronización en Ajustes | Pendiente (3b) |
+
+Probado en `src-tauri/tests/sync.rs`: dos bases, exportar en una y aplicar en
+la otra; idempotencia; propagación de borrados; cifrado ida y vuelta; autoría
+preservada; cursor que evita reenviar todo.
+
 Todavía no implementada. Este documento fija las decisiones para no tener que
 rehacer la base.
 

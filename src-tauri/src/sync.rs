@@ -1,0 +1,302 @@
+//! Fase 3 — piezas de sincronización.
+//!
+//! Este módulo contiene lo que **no** depende de la red:
+//! - el formato de una operación remota (`RemoteOp`) y sus cargas por entidad;
+//! - la regla de fusión (quién gana entre dos versiones del mismo registro);
+//! - el sobre cifrado del archivo de operaciones.
+//!
+//! El transporte (subir/bajar a un bucket S3) se construye sobre esto.
+
+use crate::{Error, Result};
+use argon2::Argon2;
+use chacha20poly1305::aead::{Aead, AeadCore, KeyInit, OsRng};
+use chacha20poly1305::{Key, XChaCha20Poly1305, XNonce};
+use serde::{Deserialize, Serialize};
+
+/// Entidades sincronizables. Cada una vive en su propia tabla.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Entity {
+    Envio,
+    Producto,
+    Direccion,
+    Fila,
+}
+
+impl Entity {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Entity::Envio => "envio",
+            Entity::Producto => "producto",
+            Entity::Direccion => "direccion",
+            Entity::Fila => "fila",
+        }
+    }
+
+    pub fn parse(s: &str) -> Option<Entity> {
+        match s {
+            "envio" => Some(Entity::Envio),
+            "producto" => Some(Entity::Producto),
+            "direccion" => Some(Entity::Direccion),
+            "fila" => Some(Entity::Fila),
+            _ => None,
+        }
+    }
+}
+
+/// Una fila versionada tal como viaja entre dispositivos.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RemoteOp {
+    pub entity: Entity,
+    pub id: String,
+    pub updated_at: String,
+    pub updated_seq: i64,
+    /// Desempate determinista cuando dos equipos escriben en el mismo milisegundo.
+    pub device_id: String,
+    pub deleted: bool,
+    pub data: serde_json::Value,
+}
+
+/* ------------------------------- cargas ------------------------------- */
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct EnvioRow {
+    pub id: String,
+    pub code: String,
+    pub tracking: String,
+    pub casillero: String,
+    pub tienda: String,
+    pub tipo: String,
+    pub fecha_pedido: String,
+    pub fecha_casillero: String,
+    pub fecha_envio: String,
+    pub fecha_entrega: String,
+    pub peso: Option<f64>,
+    pub costo_usd: Option<f64>,
+    pub tasa_bcv: Option<f64>,
+    pub tasa_usdt: Option<f64>,
+    pub notas: String,
+    pub prealertado: bool,
+    pub prealerta_fecha: String,
+    pub fingerprint: String,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct ProductoRow {
+    pub id: String,
+    pub envio_id: String,
+    pub nombre: String,
+    pub valor: Option<f64>,
+    pub cant: Option<f64>,
+    pub orden: i64,
+    pub imagen_hash: Option<String>,
+    pub fingerprint: String,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct DireccionRow {
+    pub id: String,
+    pub nombre: String,
+    pub subtitulo: String,
+    pub orden: i64,
+    pub fingerprint: String,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct FilaRow {
+    pub id: String,
+    pub dir_id: String,
+    pub k: String,
+    pub v: String,
+    pub orden: i64,
+    pub fingerprint: String,
+}
+
+/* ------------------------------- fusión ------------------------------- */
+
+/// ¿Gana la versión remota sobre la local?
+///
+/// Regla: gana `(updated_at, device_id)` mayor en orden lexicográfico. El
+/// `updated_seq` **no** se compara entre equipos: es un contador por
+/// dispositivo y solo sirve como cursor de lectura.
+///
+/// Con un reloj de pared desfasado el desempate puede elegir mal; por eso
+/// `apply_ops` devuelve los conflictos para poder revisarlos.
+pub fn remote_wins(remote_at: &str, remote_dev: &str, local_at: Option<&str>, local_dev: Option<&str>) -> bool {
+    match local_at {
+        None => true,
+        Some(la) => {
+            let ld = local_dev.unwrap_or("");
+            (remote_at, remote_dev) > (la, ld)
+        }
+    }
+}
+
+/// Resultado de aplicar operaciones remotas.
+#[derive(Debug, Clone, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MergeReport {
+    pub aplicadas: usize,
+    pub omitidas: usize,
+    pub conflictos: usize,
+    pub desconocidas: usize,
+}
+
+/* ------------------------------- cifrado ------------------------------ */
+
+const MAGIC: &[u8; 5] = b"PAPP1";
+const SALT_LEN: usize = 16;
+const NONCE_LEN: usize = 24;
+
+fn derive_key(passphrase: &str, salt: &[u8]) -> Result<[u8; 32]> {
+    let mut key = [0u8; 32];
+    Argon2::default()
+        .hash_password_into(passphrase.as_bytes(), salt, &mut key)
+        .map_err(|e| Error::Cifrado(format!("derivación de llave: {e}")))?;
+    Ok(key)
+}
+
+/// Cifra un bloque de bytes con una frase.
+///
+/// Formato: `PAPP1` | salt(16) | nonce(24) | ciphertext+tag
+pub fn encrypt(passphrase: &str, plain: &[u8]) -> Result<Vec<u8>> {
+    if passphrase.trim().len() < 8 {
+        return Err(Error::Cifrado(
+            "la frase debe tener al menos 8 caracteres".into(),
+        ));
+    }
+    let mut salt = [0u8; SALT_LEN];
+    {
+        use rand::RngCore;
+        rand::rngs::OsRng.fill_bytes(&mut salt);
+    }
+    let key = derive_key(passphrase, &salt)?;
+    let cipher = XChaCha20Poly1305::new(Key::from_slice(&key));
+    let nonce = XChaCha20Poly1305::generate_nonce(&mut OsRng);
+    let ciphertext = cipher
+        .encrypt(&nonce, plain)
+        .map_err(|e| Error::Cifrado(format!("cifrado: {e}")))?;
+
+    let mut out = Vec::with_capacity(MAGIC.len() + SALT_LEN + NONCE_LEN + ciphertext.len());
+    out.extend_from_slice(MAGIC);
+    out.extend_from_slice(&salt);
+    out.extend_from_slice(&nonce);
+    out.extend_from_slice(&ciphertext);
+    Ok(out)
+}
+
+/// Descifra lo producido por [`encrypt`].
+pub fn decrypt(passphrase: &str, blob: &[u8]) -> Result<Vec<u8>> {
+    let head = MAGIC.len() + SALT_LEN + NONCE_LEN;
+    if blob.len() <= head || &blob[..MAGIC.len()] != MAGIC {
+        return Err(Error::Cifrado("el archivo no es un sobre válido".into()));
+    }
+    let salt = &blob[MAGIC.len()..MAGIC.len() + SALT_LEN];
+    let nonce_start = MAGIC.len() + SALT_LEN;
+    let nonce = &blob[nonce_start..nonce_start + NONCE_LEN];
+    let ciphertext = &blob[head..];
+
+    let key = derive_key(passphrase, salt)?;
+    let cipher = XChaCha20Poly1305::new(Key::from_slice(&key));
+    cipher
+        .decrypt(XNonce::from_slice(nonce), ciphertext)
+        .map_err(|_| Error::Cifrado("frase incorrecta o archivo alterado".into()))
+}
+
+/// Exporta operaciones a JSON Lines (una por línea) y las cifra.
+pub fn encode_ops(passphrase: &str, ops: &[RemoteOp]) -> Result<Vec<u8>> {
+    let mut plain = String::new();
+    for op in ops {
+        plain.push_str(&serde_json::to_string(op)?);
+        plain.push('\n');
+    }
+    encrypt(passphrase, plain.as_bytes())
+}
+
+/// Descifra y reconstruye las operaciones.
+pub fn decode_ops(passphrase: &str, blob: &[u8]) -> Result<Vec<RemoteOp>> {
+    let plain = decrypt(passphrase, blob)?;
+    let text = String::from_utf8(plain)
+        .map_err(|e| Error::Cifrado(format!("contenido no es UTF-8: {e}")))?;
+    let mut ops = Vec::new();
+    for line in text.lines() {
+        let line = line.trim();
+        if line.is_empty() {
+            continue;
+        }
+        ops.push(serde_json::from_str(line)?);
+    }
+    Ok(ops)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn op(id: &str) -> RemoteOp {
+        RemoteOp {
+            entity: Entity::Envio,
+            id: id.into(),
+            updated_at: "2026-01-01T00:00:00.000Z".into(),
+            updated_seq: 1,
+            device_id: "dev-a".into(),
+            deleted: false,
+            data: serde_json::json!({"id": id, "code": "ENV-001"}),
+        }
+    }
+
+    #[test]
+    fn el_cifrado_ida_y_vuelta_conserva_las_operaciones() {
+        let ops = vec![op("a"), op("b")];
+        let blob = encode_ops("frase-secreta", &ops).unwrap();
+        assert!(blob.starts_with(b"PAPP1"));
+        let back = decode_ops("frase-secreta", &blob).unwrap();
+        assert_eq!(back.len(), 2);
+        assert_eq!(back[1].id, "b");
+        assert_eq!(back[0].entity, Entity::Envio);
+    }
+
+    #[test]
+    fn una_frase_incorrecta_no_abre_el_sobre() {
+        let blob = encode_ops("frase-secreta", &[op("a")]).unwrap();
+        assert!(decode_ops("otra-frase", &blob).is_err());
+    }
+
+    #[test]
+    fn un_archivo_alterado_falla() {
+        let mut blob = encode_ops("frase-secreta", &[op("a")]).unwrap();
+        let last = blob.len() - 1;
+        blob[last] ^= 0xff;
+        assert!(decode_ops("frase-secreta", &blob).is_err());
+    }
+
+    #[test]
+    fn dos_cifrados_del_mismo_texto_dan_bytes_distintos() {
+        let a = encrypt("frase-secreta", b"hola").unwrap();
+        let b = encrypt("frase-secreta", b"hola").unwrap();
+        assert_ne!(a, b, "el salt y el nonce deben ser aleatorios");
+    }
+
+    #[test]
+    fn la_frase_corta_se_rechaza() {
+        assert!(encrypt("corta", b"x").is_err());
+    }
+
+    #[test]
+    fn la_regla_de_fusion_es_determinista() {
+        // sin versión local gana el remoto
+        assert!(remote_wins("2026-01-01T00:00:00Z", "a", None, None));
+        // más reciente gana
+        assert!(remote_wins("2026-01-02T00:00:00Z", "a", Some("2026-01-01T00:00:00Z"), Some("b")));
+        // más antiguo pierde
+        assert!(!remote_wins("2025-12-31T00:00:00Z", "a", Some("2026-01-01T00:00:00Z"), Some("b")));
+        // empate de fecha: desempata el id de dispositivo
+        assert!(remote_wins("2026-01-01T00:00:00Z", "b", Some("2026-01-01T00:00:00Z"), Some("a")));
+        assert!(!remote_wins("2026-01-01T00:00:00Z", "a", Some("2026-01-01T00:00:00Z"), Some("b")));
+    }
+}

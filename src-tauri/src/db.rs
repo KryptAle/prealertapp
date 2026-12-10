@@ -11,6 +11,9 @@
 
 use crate::blobs;
 use crate::model::{AppStateDoc, Direccion, Envio, Fila, Producto};
+use crate::sync::{
+    self, DireccionRow, Entity, EnvioRow, FilaRow, MergeReport, ProductoRow, RemoteOp,
+};
 use crate::{Result};
 use chrono::{SecondsFormat, Utc};
 use rusqlite::{params, Connection, OptionalExtension};
@@ -118,6 +121,17 @@ pub fn open(path: &Path) -> Result<Connection> {
 
 pub fn init(conn: &Connection) -> Result<()> {
     conn.execute_batch(SCHEMA)?;
+    migrate(conn)?;
+    Ok(())
+}
+
+/// Añade columnas nuevas a bases creadas por versiones anteriores.
+/// `ALTER TABLE` falla si la columna ya existe; ese caso se ignora.
+fn migrate(conn: &Connection) -> Result<()> {
+    for table in ["envios", "productos", "direcciones", "direccion_filas"] {
+        let sql = format!("ALTER TABLE {table} ADD COLUMN device_id TEXT NOT NULL DEFAULT ''");
+        let _ = conn.execute(&sql, []);
+    }
     Ok(())
 }
 
@@ -214,7 +228,7 @@ fn fila_fingerprint(f: &Fila) -> String {
 /* ------------------------------------------------------------- guardar */
 
 pub fn save_state(conn: &mut Connection, blobs_dir: &Path, doc: &AppStateDoc) -> Result<SaveReport> {
-    let _device = device_id(conn)?;
+    let device = device_id(conn)?;
     let tx = conn.transaction()?;
     // La secuencia se calcula como “siguiente”, pero solo se persiste si el
     // guardado registró algún cambio real: un guardado idéntico no debe
@@ -472,6 +486,14 @@ pub fn save_state(conn: &mut Connection, blobs_dir: &Path, doc: &AppStateDoc) ->
         }
     }
 
+    // Marca de dispositivo para las filas escritas en este guardado.
+    for table in ["envios", "productos", "direcciones", "direccion_filas"] {
+        tx.execute(
+            &format!("UPDATE {table} SET device_id = ?1 WHERE updated_seq = ?2 AND device_id = ''"),
+            params![device, seq],
+        )?;
+    }
+
     meta_set(&tx, "initialized", "1")?;
     if cambios > 0 {
         meta_set(&tx, "seq", &seq.to_string())?;
@@ -645,4 +667,263 @@ pub fn load_state(conn: &Connection, blobs_dir: &Path) -> Result<Option<AppState
         envios,
         direcciones,
     }))
+}
+
+/* ======================= fase 3: interoperabilidad ======================= */
+
+/// `(updated_at, device_id)` de una fila local, si existe.
+fn local_version(conn: &Connection, table: &str, id: &str) -> Result<Option<(String, String)>> {
+    let sql = format!("SELECT updated_at, device_id FROM {table} WHERE id = ?1");
+    let row = conn
+        .query_row(&sql, params![id], |r| {
+            Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))
+        })
+        .optional()?;
+    Ok(row)
+}
+
+/// Filas modificadas después de `after_seq`, listas para enviar a otro equipo.
+///
+/// Incluye las tumbas: sin ellas, borrar en un equipo no borraría nada en el otro.
+pub fn export_ops(conn: &Connection, after_seq: i64, limit: usize) -> Result<Vec<RemoteOp>> {
+    let lim = limit as i64;
+    let mut ops: Vec<RemoteOp> = Vec::new();
+
+    {
+        let mut stmt = conn.prepare(
+            "SELECT id, code, tracking, casillero, tienda, tipo, fecha_pedido, fecha_casillero,
+                    fecha_envio, fecha_entrega, peso, costo_usd, tasa_bcv, tasa_usdt, notas,
+                    prealertado, prealerta_fecha, fingerprint, updated_at, updated_seq,
+                    device_id, deleted
+             FROM envios WHERE updated_seq > ?1 ORDER BY updated_seq LIMIT ?2",
+        )?;
+        let rows = stmt.query_map(params![after_seq, lim], |r| {
+            let data = EnvioRow {
+                id: r.get(0)?,
+                code: r.get(1)?,
+                tracking: r.get(2)?,
+                casillero: r.get(3)?,
+                tienda: r.get(4)?,
+                tipo: r.get(5)?,
+                fecha_pedido: r.get(6)?,
+                fecha_casillero: r.get(7)?,
+                fecha_envio: r.get(8)?,
+                fecha_entrega: r.get(9)?,
+                peso: r.get(10)?,
+                costo_usd: r.get(11)?,
+                tasa_bcv: r.get(12)?,
+                tasa_usdt: r.get(13)?,
+                notas: r.get(14)?,
+                prealertado: r.get::<_, i64>(15)? != 0,
+                prealerta_fecha: r.get(16)?,
+                fingerprint: r.get(17)?,
+            };
+            Ok(RemoteOp {
+                entity: Entity::Envio,
+                id: data.id.clone(),
+                updated_at: r.get(18)?,
+                updated_seq: r.get(19)?,
+                device_id: r.get(20)?,
+                deleted: r.get::<_, i64>(21)? != 0,
+                data: serde_json::to_value(data).unwrap_or(serde_json::Value::Null),
+            })
+        })?;
+        for row in rows {
+            ops.push(row?);
+        }
+    }
+
+    {
+        let mut stmt = conn.prepare(
+            "SELECT id, envio_id, nombre, valor, cant, orden, imagen_hash, fingerprint,
+                    updated_at, updated_seq, device_id, deleted
+             FROM productos WHERE updated_seq > ?1 ORDER BY updated_seq LIMIT ?2",
+        )?;
+        let rows = stmt.query_map(params![after_seq, lim], |r| {
+            let data = ProductoRow {
+                id: r.get(0)?,
+                envio_id: r.get(1)?,
+                nombre: r.get(2)?,
+                valor: r.get(3)?,
+                cant: r.get(4)?,
+                orden: r.get(5)?,
+                imagen_hash: r.get(6)?,
+                fingerprint: r.get(7)?,
+            };
+            Ok(RemoteOp {
+                entity: Entity::Producto,
+                id: data.id.clone(),
+                updated_at: r.get(8)?,
+                updated_seq: r.get(9)?,
+                device_id: r.get(10)?,
+                deleted: r.get::<_, i64>(11)? != 0,
+                data: serde_json::to_value(data).unwrap_or(serde_json::Value::Null),
+            })
+        })?;
+        for row in rows {
+            ops.push(row?);
+        }
+    }
+
+    {
+        let mut stmt = conn.prepare(
+            "SELECT id, nombre, subtitulo, orden, fingerprint, updated_at, updated_seq,
+                    device_id, deleted
+             FROM direcciones WHERE updated_seq > ?1 ORDER BY updated_seq LIMIT ?2",
+        )?;
+        let rows = stmt.query_map(params![after_seq, lim], |r| {
+            let data = DireccionRow {
+                id: r.get(0)?,
+                nombre: r.get(1)?,
+                subtitulo: r.get(2)?,
+                orden: r.get(3)?,
+                fingerprint: r.get(4)?,
+            };
+            Ok(RemoteOp {
+                entity: Entity::Direccion,
+                id: data.id.clone(),
+                updated_at: r.get(5)?,
+                updated_seq: r.get(6)?,
+                device_id: r.get(7)?,
+                deleted: r.get::<_, i64>(8)? != 0,
+                data: serde_json::to_value(data).unwrap_or(serde_json::Value::Null),
+            })
+        })?;
+        for row in rows {
+            ops.push(row?);
+        }
+    }
+
+    {
+        let mut stmt = conn.prepare(
+            "SELECT id, dir_id, k, v, orden, fingerprint, updated_at, updated_seq,
+                    device_id, deleted
+             FROM direccion_filas WHERE updated_seq > ?1 ORDER BY updated_seq LIMIT ?2",
+        )?;
+        let rows = stmt.query_map(params![after_seq, lim], |r| {
+            let data = FilaRow {
+                id: r.get(0)?,
+                dir_id: r.get(1)?,
+                k: r.get(2)?,
+                v: r.get(3)?,
+                orden: r.get(4)?,
+                fingerprint: r.get(5)?,
+            };
+            Ok(RemoteOp {
+                entity: Entity::Fila,
+                id: data.id.clone(),
+                updated_at: r.get(6)?,
+                updated_seq: r.get(7)?,
+                device_id: r.get(8)?,
+                deleted: r.get::<_, i64>(9)? != 0,
+                data: serde_json::to_value(data).unwrap_or(serde_json::Value::Null),
+            })
+        })?;
+        for row in rows {
+            ops.push(row?);
+        }
+    }
+
+    Ok(ops)
+}
+
+/// Aplica operaciones venidas de otro equipo, resolviendo conflictos por
+/// `(updated_at, device_id)`. Es idempotente: aplicar dos veces lo mismo no
+/// cambia nada.
+pub fn apply_ops(conn: &mut Connection, ops: &[RemoteOp]) -> Result<MergeReport> {
+    let tx = conn.transaction()?;
+    let mut report = MergeReport::default();
+
+    for op in ops {
+        let table = match op.entity {
+            Entity::Envio => "envios",
+            Entity::Producto => "productos",
+            Entity::Direccion => "direcciones",
+            Entity::Fila => "direccion_filas",
+        };
+
+        if op.id.is_empty() {
+            report.desconocidas += 1;
+            continue;
+        }
+
+        let local = local_version(&tx, table, &op.id)?;
+        if let Some((lat, ldev)) = &local {
+            if !sync::remote_wins(&op.updated_at, &op.device_id, Some(lat), Some(ldev)) {
+                report.omitidas += 1;
+                continue;
+            }
+            report.conflictos += 1;
+        }
+
+        match op.entity {
+            Entity::Envio => {
+                let d: EnvioRow = serde_json::from_value(op.data.clone())?;
+                tx.execute(
+                    "INSERT OR REPLACE INTO envios
+                     (id, code, tracking, casillero, tienda, tipo, fecha_pedido, fecha_casillero,
+                      fecha_envio, fecha_entrega, peso, costo_usd, tasa_bcv, tasa_usdt, notas,
+                      prealertado, prealerta_fecha, fingerprint, updated_at, updated_seq,
+                      device_id, deleted)
+                     VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19,?20,?21,?22)",
+                    params![
+                        d.id, d.code, d.tracking, d.casillero, d.tienda, d.tipo,
+                        d.fecha_pedido, d.fecha_casillero, d.fecha_envio, d.fecha_entrega,
+                        d.peso, d.costo_usd, d.tasa_bcv, d.tasa_usdt, d.notas,
+                        i64::from(d.prealertado), d.prealerta_fecha, d.fingerprint,
+                        op.updated_at, op.updated_seq, op.device_id,
+                        i64::from(op.deleted)
+                    ],
+                )?;
+            }
+            Entity::Producto => {
+                let d: ProductoRow = serde_json::from_value(op.data.clone())?;
+                tx.execute(
+                    "INSERT OR REPLACE INTO productos
+                     (id, envio_id, nombre, valor, cant, orden, imagen_hash, fingerprint,
+                      updated_at, updated_seq, device_id, deleted)
+                     VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12)",
+                    params![
+                        d.id, d.envio_id, d.nombre, d.valor, d.cant, d.orden, d.imagen_hash,
+                        d.fingerprint, op.updated_at, op.updated_seq, op.device_id,
+                        i64::from(op.deleted)
+                    ],
+                )?;
+            }
+            Entity::Direccion => {
+                let d: DireccionRow = serde_json::from_value(op.data.clone())?;
+                tx.execute(
+                    "INSERT OR REPLACE INTO direcciones
+                     (id, nombre, subtitulo, orden, fingerprint, updated_at, updated_seq,
+                      device_id, deleted)
+                     VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9)",
+                    params![
+                        d.id, d.nombre, d.subtitulo, d.orden, d.fingerprint,
+                        op.updated_at, op.updated_seq, op.device_id, i64::from(op.deleted)
+                    ],
+                )?;
+            }
+            Entity::Fila => {
+                let d: FilaRow = serde_json::from_value(op.data.clone())?;
+                tx.execute(
+                    "INSERT OR REPLACE INTO direccion_filas
+                     (id, dir_id, k, v, orden, fingerprint, updated_at, updated_seq,
+                      device_id, deleted)
+                     VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10)",
+                    params![
+                        d.id, d.dir_id, d.k, d.v, d.orden, d.fingerprint,
+                        op.updated_at, op.updated_seq, op.device_id, i64::from(op.deleted)
+                    ],
+                )?;
+            }
+        }
+
+        report.aplicadas += 1;
+    }
+
+    if report.aplicadas > 0 {
+        meta_set(&tx, "initialized", "1")?;
+    }
+    tx.commit()?;
+    Ok(report)
 }

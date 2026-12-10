@@ -3,6 +3,7 @@
 pub mod blobs;
 pub mod db;
 pub mod model;
+pub mod sync;
 
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -18,6 +19,8 @@ pub enum Error {
     Json(#[from] serde_json::Error),
     #[error("imagen: {0}")]
     Imagen(String),
+    #[error("cifrado: {0}")]
+    Cifrado(String),
 }
 
 pub type Result<T> = std::result::Result<T, Error>;
