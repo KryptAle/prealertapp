@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=Prealertapp
+Comment=Control de prealertas y envíos por casillero
+Exec=prealertapp
+Icon=prealertapp
+Terminal=false
+Type=Application
+Categories=Office;Finance;
+StartupWMClass=prealertapp

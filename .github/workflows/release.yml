@@ -77,3 +77,32 @@ jobs:
           releaseDraft: false
           prerelease: false
           args: ${{ matrix.args }}
+
+      # CachyOS/Arch no usa deb ni rpm: se empaqueta el mismo binario con
+      # makepkg dentro de un contenedor Arch. Si esto falla, el release de
+      # escritorio sigue siendo válido (continue-on-error).
+      - name: Paquete para Arch (pacman)
+        if: matrix.name == 'Linux'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          VERSION=$(node -p "require('./package.json').version")
+          TAG="v$VERSION"
+          WORK="$(pwd)/dist-arch"
+          mkdir -p "$WORK"
+          cp src-tauri/target/release/prealertapp "$WORK/"
+          cp packaging/arch/PKGBUILD "$WORK/"
+          cp packaging/arch/prealertapp.desktop "$WORK/"
+          cp src-tauri/icons/icon.png "$WORK/"
+          sed -i "s/^pkgver=.*/pkgver=$VERSION/" "$WORK/PKGBUILD"
+          docker run --rm -v "$WORK:/build" -w /build archlinux:latest bash -c '
+            set -e
+            pacman -Sy --noconfirm base-devel >/dev/null
+            useradd -m builder || true
+            chown -R builder /build
+            su builder -c "cd /build && makepkg -f --nodeps --noconfirm"
+          '
+          ls -lh "$WORK"/*.pkg.tar.zst
+          gh release upload "$TAG" "$WORK"/*.pkg.tar.zst --clobber

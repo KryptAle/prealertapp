@@ -1,0 +1,29 @@
+# PKGBUILD para CachyOS / Arch Linux.
+#
+# Empaqueta el binario ya compilado (no recompila): es el mismo ejecutable que
+# produce la CI en Ubuntu, y Arch aporta webkit2gtk en tiempo de ejecución.
+#
+# Uso manual en Arch:  makepkg -si
+# La CI lo genera igual y lo adjunta al release como .pkg.tar.zst
+
+pkgname=prealertapp-bin
+pkgver=0.5.2
+pkgrel=1
+pkgdesc="Control de prealertas y envíos por casillero"
+arch=('x86_64')
+url="https://github.com/KryptAle/prealertapp"
+license=('MIT')
+depends=('webkit2gtk-4.1' 'gtk3' 'libayatana-appindicator' 'openssl')
+options=('!strip')
+source=()
+sha256sums=()
+
+package() {
+  install -Dm755 "$startdir/prealertapp" "$pkgdir/usr/bin/prealertapp"
+  install -Dm644 "$startdir/prealertapp.desktop" \
+    "$pkgdir/usr/share/applications/prealertapp.desktop"
+  if [ -f "$startdir/icon.png" ]; then
+    install -Dm644 "$startdir/icon.png" \
+      "$pkgdir/usr/share/icons/hicolor/512x512/apps/prealertapp.png"
+  fi
+}
