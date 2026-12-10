@@ -30,11 +30,10 @@ jobs:
         with:
           targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
 
-      - name: Caché de compilación
-        uses: swatinem/rust-cache@v2
-        with:
-          workspaces: src-tauri -> target
-
+      # Sin caché de Rust a propósito: desde la 0.5.2 las compilaciones
+      # reutilizaban un binario en el que el frontend no quedaba embebido y el
+      # APK abría en negro. Compilar limpio tarda unos minutos más y elimina
+      # esa variable. Ver el control de tamaño más abajo.
       - name: Node
         uses: actions/setup-node@v4
         with:
@@ -134,6 +133,20 @@ jobs:
           echo "usando $APKSIGNER"
           "$APKSIGNER" verify --verbose --print-certs "${{ steps.find.outputs.ruta }}"
           "$APKSIGNER" verify "${{ steps.find.outputs.ruta }}" && echo "FIRMA VALIDA"
+
+      # Un APK sin el frontend embebido abre en negro y no da ningún error.
+      # La librería con los assets ronda los 7 MB; sin ellos, 1 MB.
+      - name: Control de que el frontend va dentro
+        run: |
+          APK="${{ steps.find.outputs.ruta }}"
+          SO=$(unzip -l "$APK" | grep libprealertapp_lib.so | awk '{print $1}' | head -1)
+          echo "libprealertapp_lib.so sin comprimir: $SO bytes"
+          if [ -z "$SO" ] || [ "$SO" -lt 3000000 ]; then
+            echo "ERROR: la librería no lleva el frontend embebido ($SO bytes)."
+            echo "El APK abriría en negro; no se publica."
+            exit 1
+          fi
+          echo "OK: el frontend va dentro"
 
       - name: Guardar como artefacto
         uses: actions/upload-artifact@v4
