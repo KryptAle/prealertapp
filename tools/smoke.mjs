@@ -35,7 +35,7 @@ const ctx = {
     body: el()
   },
   localStorage: {
-    getItem: (k) => (k in store ? store[k] : null),
+    getItem: (k) => (k in store ? store[k] : (k === 'prealertapp.v1' ? JSON.stringify(seed) : null)),
     setItem: (k, v) => { store[k] = String(v); },
     removeItem: (k) => { delete store[k]; }
   },
