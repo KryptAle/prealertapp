@@ -106,3 +106,22 @@ jobs:
           '
           ls -lh "$WORK"/*.pkg.tar.zst
           gh release upload "$TAG" "$WORK"/*.pkg.tar.zst --clobber
+
+      # Tarball plano (binario + .desktop + icono) para el paquete del AUR.
+      - name: Tarball genérico para AUR
+        if: matrix.name == 'Linux'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          VERSION=$(node -p "require('./package.json').version")
+          TAG="v$VERSION"
+          PKG="prealertapp-$VERSION-x86_64"
+          rm -rf "$PKG" && mkdir -p "$PKG"
+          cp src-tauri/target/release/prealertapp "$PKG/"
+          cp packaging/arch/prealertapp.desktop "$PKG/"
+          cp src-tauri/icons/icon.png "$PKG/"
+          tar czf "$PKG.tar.gz" "$PKG"
+          ls -lh "$PKG.tar.gz"
+          gh release upload "$TAG" "$PKG.tar.gz" --clobber

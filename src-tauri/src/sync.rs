@@ -249,6 +249,8 @@ pub struct SyncReport {
     pub omitidas: usize,
     pub conflictos: usize,
     pub archivos: usize,
+    pub imagenes_subidas: usize,
+    pub imagenes_bajadas: usize,
 }
 
 /// Un ciclo completo: sube el estado propio y aplica el de los demás.
@@ -260,6 +262,7 @@ pub struct SyncReport {
 pub fn sync_now(
     tr: &dyn Transport,
     conn: &mut Connection,
+    blobs_dir: &std::path::Path,
     passphrase: &str,
 ) -> Result<SyncReport> {
     let device = db::device_id(conn)?;
@@ -284,6 +287,37 @@ pub fn sync_now(
         report.omitidas += r.omitidas;
         report.conflictos += r.conflictos;
         report.archivos += 1;
+    }
+
+    // Las imágenes viajan aparte y sin cifrar: su nombre ES su hash, así que no
+    // hay conflicto posible y dos equipos nunca escriben el mismo contenido.
+    let locales = crate::blobs::list_hashes(blobs_dir)?;
+    let remotas = tr.list("blobs/")?;
+
+    for hash in &locales {
+        let clave = format!("blobs/{hash}.bin");
+        if !remotas.iter().any(|k| k == &clave) {
+            if let Ok(bytes) = crate::blobs::read_raw(blobs_dir, hash) {
+                tr.put(&clave, &bytes)?;
+                report.imagenes_subidas += 1;
+            }
+        }
+    }
+
+    for clave in &remotas {
+        let Some(hash) = clave
+            .strip_prefix("blobs/")
+            .and_then(|s| s.strip_suffix(".bin"))
+        else {
+            continue;
+        };
+        if locales.iter().any(|h| h == hash) {
+            continue;
+        }
+        if let Some(bytes) = tr.get(clave)? {
+            crate::blobs::write_raw(blobs_dir, hash, &bytes)?;
+            report.imagenes_bajadas += 1;
+        }
     }
 
     Ok(report)

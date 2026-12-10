@@ -176,11 +176,11 @@ fn sincronizar_por_carpeta_converge_en_los_dos_sentidos() {
     let frase = "frase-de-prueba-larga";
 
     db::save_state(&mut a.conn, &a.dir, &doc(vec![envio("e1", "ENV-001", "desde A")])).unwrap();
-    let subida = sync::sync_now(&tr, &mut a.conn, frase).unwrap();
+    let subida = sync::sync_now(&tr, &mut a.conn, &a.dir, frase).unwrap();
     assert!(subida.enviadas > 0);
     assert!(subida.archivos == 0, "A no debe leerse a sí mismo");
 
-    let bajada = sync::sync_now(&tr, &mut b.conn, frase).unwrap();
+    let bajada = sync::sync_now(&tr, &mut b.conn, &b.dir, frase).unwrap();
     assert!(bajada.aplicadas > 0);
     assert_eq!(
         db::load_state(&b.conn, &b.dir).unwrap().unwrap().envios.len(),
@@ -192,8 +192,8 @@ fn sincronizar_por_carpeta_converge_en_los_dos_sentidos() {
     let mut en_b = db::load_state(&b.conn, &b.dir).unwrap().unwrap();
     en_b.envios[0].notas = "desde B".into();
     db::save_state(&mut b.conn, &b.dir, &en_b).unwrap();
-    sync::sync_now(&tr, &mut b.conn, frase).unwrap();
-    sync::sync_now(&tr, &mut a.conn, frase).unwrap();
+    sync::sync_now(&tr, &mut b.conn, &b.dir, frase).unwrap();
+    sync::sync_now(&tr, &mut a.conn, &a.dir, frase).unwrap();
 
     let en_a = db::load_state(&a.conn, &a.dir).unwrap().unwrap();
     assert_eq!(en_a.envios[0].notas, "desde B");
@@ -207,9 +207,9 @@ fn una_frase_distinta_no_puede_leer_los_archivos() {
     let tr = transport::Folder::new(&dir);
 
     db::save_state(&mut a.conn, &a.dir, &doc(vec![envio("e1", "ENV-001", "")])).unwrap();
-    sync::sync_now(&tr, &mut a.conn, "frase-correcta-1").unwrap();
+    sync::sync_now(&tr, &mut a.conn, &a.dir, "frase-correcta-1").unwrap();
 
-    let intento = sync::sync_now(&tr, &mut b.conn, "frase-equivocada-2");
+    let intento = sync::sync_now(&tr, &mut b.conn, &b.dir, "frase-equivocada-2");
     assert!(intento.is_err(), "con otra frase debe fallar el descifrado");
 }
 

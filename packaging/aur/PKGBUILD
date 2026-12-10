@@ -1,0 +1,23 @@
+# Mantenedor: Alejandro Aguilera <KryptAle@users.noreply.github.com>
+pkgname=prealertapp-bin
+pkgver=0.6.0
+pkgrel=1
+pkgdesc="Control de prealertas y envíos por casillero"
+arch=('x86_64')
+url="https://github.com/KryptAle/prealertapp"
+license=('MIT')
+depends=('webkit2gtk-4.1' 'gtk3' 'libayatana-appindicator' 'openssl')
+provides=('prealertapp')
+conflicts=('prealertapp')
+options=('!strip')
+source=("$url/releases/download/v$pkgver/prealertapp-$pkgver-x86_64.tar.gz")
+sha256sums=('SKIP')
+
+package() {
+  install -Dm755 "$srcdir/prealertapp-$pkgver-x86_64/prealertapp" \
+    "$pkgdir/usr/bin/prealertapp"
+  install -Dm644 "$srcdir/prealertapp-$pkgver-x86_64/prealertapp.desktop" \
+    "$pkgdir/usr/share/applications/prealertapp.desktop"
+  install -Dm644 "$srcdir/prealertapp-$pkgver-x86_64/icon.png" \
+    "$pkgdir/usr/share/icons/hicolor/512x512/apps/prealertapp.png"
+}

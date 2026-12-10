@@ -8,8 +8,14 @@ pub mod transport;
 
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
-use tauri::{Manager, State};
+use tauri::{Emitter, Manager, State};
+
+/// Se activa cuando el frontend ya se hizo cargo del intento de cierre.
+/// Si nadie la activa en 20 s, la ventana se cierra igual: un fallo de la
+/// interfaz no debe dejar la app imposible de cerrar.
+static CIERRE_ATENDIDO: AtomicBool = AtomicBool::new(false);
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -166,7 +172,7 @@ async fn sync_run(app: tauri::AppHandle) -> std::result::Result<sync::SyncReport
 
         let tr = build_transport(&cfg, &app).map_err(|e| e.to_string())?;
         let mut conn = db.conn.lock().map_err(|e| e.to_string())?;
-        sync::sync_now(tr.as_ref(), &mut conn, &cfg.frase).map_err(|e| e.to_string())
+        sync::sync_now(tr.as_ref(), &mut conn, &db.blobs, &cfg.frase).map_err(|e| e.to_string())
     })
     .await
     .map_err(|e| format!("tarea de sincronización: {e}"))?
@@ -193,6 +199,18 @@ async fn sync_test(app: tauri::AppHandle) -> std::result::Result<String, String>
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
+/// El frontend confirma que se ocupa del cierre: cancela el cierre forzado.
+#[tauri::command]
+fn close_cancel() {
+    CIERRE_ATENDIDO.store(true, Ordering::SeqCst);
+}
+
+/// Cierra la ventana sin volver a preguntar.
+#[tauri::command]
+fn close_now(window: tauri::Window) {
+    let _ = window.destroy();
+}
+
 pub fn run() {
     tauri::Builder::default()
         .setup(|app| {
@@ -213,6 +231,20 @@ pub fn run() {
 
             Ok(())
         })
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                api.prevent_close();
+                let _ = window.emit("app-close-requested", ());
+                let w = window.clone();
+                std::thread::spawn(move || {
+                    std::thread::sleep(std::time::Duration::from_secs(20));
+                    if CIERRE_ATENDIDO.swap(false, Ordering::SeqCst) {
+                        return;
+                    }
+                    let _ = w.destroy();
+                });
+            }
+        })
         .invoke_handler(tauri::generate_handler![
             load_state,
             save_state,
@@ -221,7 +253,9 @@ pub fn run() {
             sync_set_config,
             sync_default_folder,
             sync_run,
-            sync_test
+            sync_test,
+            close_cancel,
+            close_now
         ])
         .run(tauri::generate_context!())
         .expect("error fatal al arrancar Prealertapp");

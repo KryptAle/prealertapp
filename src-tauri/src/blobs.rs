@@ -79,6 +79,46 @@ pub fn is_data_url(s: &str) -> bool {
     s.starts_with("data:")
 }
 
+/// Ruta del archivo de un blob por su hash.
+pub fn path_for(dir: &Path, hash: &str) -> std::path::PathBuf {
+    dir.join(format!("{hash}.bin"))
+}
+
+/// Escribe bytes crudos con el hash indicado (al bajar imágenes de la nube).
+pub fn write_raw(dir: &Path, hash: &str, bytes: &[u8]) -> Result<()> {
+    std::fs::create_dir_all(dir)?;
+    let final_path = path_for(dir, hash);
+    if final_path.exists() {
+        return Ok(());
+    }
+    let tmp = dir.join(format!("{hash}.tmp"));
+    std::fs::write(&tmp, bytes)?;
+    std::fs::rename(&tmp, &final_path)?;
+    Ok(())
+}
+
+/// Lee los bytes de un blob local.
+pub fn read_raw(dir: &Path, hash: &str) -> Result<Vec<u8>> {
+    Ok(std::fs::read(path_for(dir, hash))?)
+}
+
+/// Hashes de los blobs presentes en disco.
+pub fn list_hashes(dir: &Path) -> Result<Vec<String>> {
+    if !dir.exists() {
+        return Ok(Vec::new());
+    }
+    let mut out = Vec::new();
+    for entry in std::fs::read_dir(dir)? {
+        let entry = entry?;
+        let name = entry.file_name().to_string_lossy().to_string();
+        if let Some(hash) = name.strip_suffix(".bin") {
+            out.push(hash.to_string());
+        }
+    }
+    out.sort();
+    Ok(out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
