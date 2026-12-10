@@ -1,6 +1,6 @@
 [package]
 name = "prealertapp"
-version = "0.7.5"
+version = "0.7.6"
 description = "Control de prealertas y envíos por casillero"
 authors = ["Alejandro Aguilera"]
 edition = "2021"

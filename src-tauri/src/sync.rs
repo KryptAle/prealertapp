@@ -287,6 +287,18 @@ pub fn sync_now(
         if key.contains(&device) {
             continue;
         }
+        // Si el archivo del otro equipo no cambió de tamaño, no hace falta bajarlo
+        // ni descifrarlo: es una petición menos por cada ciclo de sincronización.
+        let marca = format!("sync_size_{}", key.replace(['/', '.'], "_"));
+        let tam = tr.size(&key).unwrap_or(None);
+        let guardado = db::meta_get_str(conn, &marca)?
+            .and_then(|s| s.parse::<u64>().ok());
+        if let (Some(t), Some(g)) = (tam, guardado) {
+            if t == g {
+                continue;
+            }
+        }
+
         let Some(bytes) = tr.get(&key)? else { continue };
         let remotas = decode_ops(passphrase, &bytes)?;
         report.recibidas += remotas.len();
@@ -295,6 +307,9 @@ pub fn sync_now(
         report.omitidas += r.omitidas;
         report.conflictos += r.conflictos;
         report.archivos += 1;
+        if let Some(t) = tam {
+            db::meta_set_str(conn, &marca, &t.to_string())?;
+        }
     }
 
     // Las imágenes viajan aparte: el nombre del archivo ES su hash, así que no

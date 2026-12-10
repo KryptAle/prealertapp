@@ -22,6 +22,11 @@ pub trait Transport {
     fn get(&self, key: &str) -> Result<Option<Vec<u8>>>;
     /// Lista las claves que empiezan por `prefix`.
     fn list(&self, prefix: &str) -> Result<Vec<String>>;
+    /// Tamaño en bytes, si se puede saber sin descargar el objeto.
+    /// Es lo que permite saltarse descargas de archivos que no cambiaron.
+    fn size(&self, _key: &str) -> Result<Option<u64>> {
+        Ok(None)
+    }
 }
 
 fn hex(bytes: &[u8]) -> String {
@@ -98,6 +103,10 @@ impl Transport for Folder {
         }
         out.sort();
         Ok(out)
+    }
+
+    fn size(&self, key: &str) -> Result<Option<u64>> {
+        Ok(std::fs::metadata(self.path_of(key)).ok().map(|m| m.len()))
     }
 }
 
@@ -268,7 +277,55 @@ impl S3 {
     }
 }
 
+impl S3 {
+    fn head_size(&self, key: &str) -> Result<Option<u64>> {
+        let host = self
+            .endpoint
+            .trim_start_matches("https://")
+            .trim_start_matches("http://")
+            .trim_end_matches('/')
+            .to_string();
+        let path = format!("/{}/{}", self.bucket, key);
+        let (amz_date, _) = now_amz();
+        let auth = sign_v4(
+            "HEAD",
+            &host,
+            &path,
+            "",
+            EMPTY_SHA,
+            &amz_date,
+            &self.region,
+            &self.access_key,
+            &self.secret_key,
+            &[],
+        );
+        let url = format!("{}{}", self.endpoint.trim_end_matches('/'), path);
+        let agent = ureq::AgentBuilder::new()
+            .timeout_connect(std::time::Duration::from_secs(8))
+            .timeout_read(std::time::Duration::from_secs(15))
+            .build();
+        let resp = agent
+            .request("HEAD", &url)
+            .set("x-amz-content-sha256", EMPTY_SHA)
+            .set("x-amz-date", &amz_date)
+            .set("authorization", &auth)
+            .call();
+        match resp {
+            Ok(r) => Ok(r
+                .header("content-length")
+                .and_then(|v| v.parse::<u64>().ok())),
+            Err(ureq::Error::Status(404, _)) => Ok(None),
+            Err(ureq::Error::Status(code, _)) => Err(Error::Red(format!("consulta fallida ({code})"))),
+            Err(e) => Err(Error::Red(format!("conexión: {e}"))),
+        }
+    }
+}
+
 impl Transport for S3 {
+    fn size(&self, key: &str) -> Result<Option<u64>> {
+        self.head_size(key)
+    }
+
     fn put(&self, key: &str, bytes: &[u8]) -> Result<()> {
         let (status, body) = self.request("PUT", key, "", Some(bytes))?;
         if (200..300).contains(&status) {
