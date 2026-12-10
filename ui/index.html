@@ -264,6 +264,10 @@
   .aj-row:last-child{border-bottom:0}
   .aj-row .txt b{display:block;font-size:13.5px;font-weight:650}
   .aj-row .txt span{display:block;font-size:12.5px;color:var(--muted);margin-top:2px}
+  .aj-row .txt span code{font:600 11.5px ui-monospace,Consolas,monospace;background:var(--panel-bg);padding:1px 5px;border-radius:5px}
+  .inp{height:36px;padding:0 10px;border-radius:9px;border:1px solid var(--line);background:var(--card);min-width:260px;outline:none;transition:.15s}
+  .inp:focus{border-color:#C7CBD3;box-shadow:0 0 0 3px #EDEEF1}
+  .inp.sel{min-width:200px;cursor:pointer}
 
   .toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(12px);background:#111827;color:#fff;padding:9px 16px;border-radius:10px;font-size:13px;opacity:0;pointer-events:none;transition:.25s;z-index:80;box-shadow:0 8px 24px rgba(0,0,0,.22)}
   .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
@@ -545,6 +549,52 @@
           <button class="btn danger" id="resetBtn">Restablecer</button>
         </div>
       </div>
+      <div class="aj-card" id="syncCard">
+        <div class="sec-h"><h4>Sincronización</h4></div>
+        <div class="aj-row">
+          <div class="txt"><b>Transporte</b><span>Carpeta compartida o almacenamiento S3 (Cloudflare R2, Backblaze B2, MinIO).</span></div>
+          <select id="sy_transporte" class="inp sel">
+            <option value="s3">S3 (R2 / B2 / MinIO)</option>
+            <option value="carpeta">Carpeta</option>
+          </select>
+        </div>
+        <div class="aj-row" data-carpeta>
+          <div class="txt"><b>Carpeta</b><span>Ruta local replicada por Syncthing o una USB.</span></div>
+          <input id="sy_carpeta" class="inp" placeholder="Ruta de la carpeta">
+        </div>
+        <div class="aj-row" data-s3>
+          <div class="txt"><b>Endpoint</b><span>https://ACCOUNT_ID.r2.cloudflarestorage.com</span></div>
+          <input id="sy_endpoint" class="inp" placeholder="https://…r2.cloudflarestorage.com" spellcheck="false">
+        </div>
+        <div class="aj-row" data-s3>
+          <div class="txt"><b>Bucket</b><span>Nombre del bucket, por ejemplo prealertapp.</span></div>
+          <input id="sy_bucket" class="inp" placeholder="prealertapp" spellcheck="false">
+        </div>
+        <div class="aj-row" data-s3>
+          <div class="txt"><b>Región</b><span>R2 usa <code>auto</code>.</span></div>
+          <input id="sy_region" class="inp" placeholder="auto" spellcheck="false">
+        </div>
+        <div class="aj-row" data-s3>
+          <div class="txt"><b>Access Key ID</b><span>Token de API de R2 con permiso Object Read &amp; Write.</span></div>
+          <input id="sy_accessKey" class="inp" placeholder="Access Key ID" spellcheck="false">
+        </div>
+        <div class="aj-row" data-s3>
+          <div class="txt"><b>Secret Access Key</b><span>Se muestra una sola vez al crear el token.</span></div>
+          <input id="sy_secretKey" class="inp" type="password" placeholder="Secret Access Key">
+        </div>
+        <div class="aj-row">
+          <div class="txt"><b>Frase secreta</b><span>La misma en todos los equipos. Sin ella no se pueden leer los archivos.</span></div>
+          <input id="sy_frase" class="inp" type="password" placeholder="mínimo 8 caracteres">
+        </div>
+        <div class="aj-row">
+          <div class="txt"><b id="sy_status">Sin sincronizar todavía</b><span>Sube tu estado y aplica el de los demás equipos.</span></div>
+          <div style="display:flex;gap:8px">
+            <button class="btn" id="sy_test">Probar conexión</button>
+            <button class="btn dark" id="sy_run">Sincronizar ahora</button>
+          </div>
+        </div>
+      </div>
+
       <div class="aj-card">
         <div class="aj-row">
           <div class="txt"><b>Datos guardados en este navegador</b><span id="ajInfo">—</span></div>

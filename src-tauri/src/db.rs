@@ -671,6 +671,15 @@ pub fn load_state(conn: &Connection, blobs_dir: &Path) -> Result<Option<AppState
 
 /* ======================= fase 3: interoperabilidad ======================= */
 
+/// Lee una clave de `meta`. La tabla no se sincroniza: es estado del equipo.
+pub fn meta_get_str(conn: &Connection, key: &str) -> Result<Option<String>> {
+    meta_get(conn, key)
+}
+
+pub fn meta_set_str(conn: &Connection, key: &str, value: &str) -> Result<()> {
+    meta_set(conn, key, value)
+}
+
 /// `(updated_at, device_id)` de una fila local, si existe.
 fn local_version(conn: &Connection, table: &str, id: &str) -> Result<Option<(String, String)>> {
     let sql = format!("SELECT updated_at, device_id FROM {table} WHERE id = ?1");

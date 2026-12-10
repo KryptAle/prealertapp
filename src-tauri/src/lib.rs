@@ -6,6 +6,7 @@ pub mod model;
 pub mod sync;
 pub mod transport;
 
+use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 use std::sync::Mutex;
 use tauri::{Manager, State};
@@ -24,6 +25,8 @@ pub enum Error {
     Cifrado(String),
     #[error("red: {0}")]
     Red(String),
+    #[error("{0}")]
+    App(String),
 }
 
 pub type Result<T> = std::result::Result<T, Error>;
@@ -55,6 +58,140 @@ fn storage_info(state: State<'_, Db>) -> std::result::Result<String, String> {
     Ok(state.blobs.to_string_lossy().to_string())
 }
 
+/* --------------------------- configuración de sync --------------------------- */
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct SyncConfig {
+    /// "carpeta" o "s3"
+    pub transporte: String,
+    pub carpeta: String,
+    pub endpoint: String,
+    pub bucket: String,
+    pub region: String,
+    pub access_key: String,
+    pub secret_key: String,
+    pub frase: String,
+}
+
+fn read_config(conn: &rusqlite::Connection) -> Result<SyncConfig> {
+    match db::meta_get_str(conn, "sync_config")? {
+        Some(raw) => Ok(serde_json::from_str(&raw)?),
+        None => Ok(SyncConfig {
+            transporte: "s3".into(),
+            region: "auto".into(),
+            bucket: "prealertapp".into(),
+            ..Default::default()
+        }),
+    }
+}
+
+fn write_config(conn: &rusqlite::Connection, cfg: &SyncConfig) -> Result<()> {
+    db::meta_set_str(conn, "sync_config", &serde_json::to_string(cfg)?)
+}
+
+fn build_transport(
+    cfg: &SyncConfig,
+    app: &tauri::AppHandle,
+) -> Result<Box<dyn transport::Transport>> {
+    if cfg.transporte.eq_ignore_ascii_case("s3") {
+        if cfg.endpoint.trim().is_empty() || cfg.access_key.trim().is_empty() {
+            return Err(Error::Red(
+                "faltan el endpoint o las credenciales de S3".into(),
+            ));
+        }
+        let endpoint = if cfg.endpoint.starts_with("http") {
+            cfg.endpoint.trim().to_string()
+        } else {
+            format!("https://{}", cfg.endpoint.trim())
+        };
+        Ok(Box::new(transport::S3 {
+            endpoint,
+            bucket: cfg.bucket.trim().to_string(),
+            region: if cfg.region.trim().is_empty() {
+                "auto".into()
+            } else {
+                cfg.region.trim().to_string()
+            },
+            access_key: cfg.access_key.trim().to_string(),
+            secret_key: cfg.secret_key.trim().to_string(),
+        }))
+    } else {
+        let base = if cfg.carpeta.trim().is_empty() {
+            let dir = app
+                .path()
+                .app_data_dir()
+                .map_err(|e| Error::App(e.to_string()))?;
+            std::fs::create_dir_all(&dir)?;
+            transport::default_folder(&dir)
+        } else {
+            std::path::PathBuf::from(cfg.carpeta.trim())
+        };
+        Ok(Box::new(transport::Folder::new(base)))
+    }
+}
+
+#[tauri::command]
+fn sync_get_config(state: State<'_, Db>) -> std::result::Result<SyncConfig, String> {
+    let conn = state.conn.lock().map_err(|e| e.to_string())?;
+    read_config(&conn).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn sync_set_config(state: State<'_, Db>, cfg: SyncConfig) -> std::result::Result<(), String> {
+    let conn = state.conn.lock().map_err(|e| e.to_string())?;
+    write_config(&conn, &cfg).map_err(|e| e.to_string())
+}
+
+/// Ruta por defecto de la carpeta de sincronización, para mostrarla en la UI.
+#[tauri::command]
+fn sync_default_folder(app: tauri::AppHandle) -> std::result::Result<String, String> {
+    let dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    Ok(transport::default_folder(&dir).to_string_lossy().to_string())
+}
+
+#[tauri::command]
+async fn sync_run(app: tauri::AppHandle) -> std::result::Result<sync::SyncReport, String> {
+    tauri::async_runtime::spawn_blocking(move || -> std::result::Result<sync::SyncReport, String> {
+        let db = app.state::<Db>();
+
+        let cfg = {
+            let conn = db.conn.lock().map_err(|e| e.to_string())?;
+            read_config(&conn).map_err(|e| e.to_string())?
+        };
+
+        if cfg.frase.trim().len() < 8 {
+            return Err("define una frase de al menos 8 caracteres".into());
+        }
+
+        let tr = build_transport(&cfg, &app).map_err(|e| e.to_string())?;
+        let mut conn = db.conn.lock().map_err(|e| e.to_string())?;
+        sync::sync_now(tr.as_ref(), &mut conn, &cfg.frase).map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| format!("tarea de sincronización: {e}"))?
+}
+
+/// Comprueba que las credenciales alcanzan el destino, sin tocar los datos.
+#[tauri::command]
+async fn sync_test(app: tauri::AppHandle) -> std::result::Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || -> std::result::Result<String, String> {
+        let db = app.state::<Db>();
+        let cfg = {
+            let conn = db.conn.lock().map_err(|e| e.to_string())?;
+            read_config(&conn).map_err(|e| e.to_string())?
+        };
+        let tr = build_transport(&cfg, &app).map_err(|e| e.to_string())?;
+        let claves = tr.list("ops/").map_err(|e| e.to_string())?;
+        Ok(format!(
+            "Conexión correcta · {} archivo(s) de sincronización en el destino",
+            claves.len()
+        ))
+    })
+    .await
+    .map_err(|e| format!("tarea de prueba: {e}"))?
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -79,7 +216,12 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             load_state,
             save_state,
-            storage_info
+            storage_info,
+            sync_get_config,
+            sync_set_config,
+            sync_default_folder,
+            sync_run,
+            sync_test
         ])
         .run(tauri::generate_context!())
         .expect("error fatal al arrancar Prealertapp");

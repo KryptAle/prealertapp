@@ -642,6 +642,7 @@ function renderAjustes(){
   const preal = state.envios.filter(e => e.prealertado).length;
   $('#ajCount').textContent = state.envios.length + ' envíos';
   $('#ajInfo').textContent = `${state.envios.length} envíos · ${prods} productos · ${conImg} con imagen · ${preal} prealertados. Guardado en este navegador.`;
+  syncLoad();
 }
 
 function copyText(txt, msg){
@@ -1095,6 +1096,90 @@ document.addEventListener('keydown', ev => {
     ev.preventDefault(); $('#q').focus(); $('#q').select();
   }
 });
+
+/* ------------------------------ sincronización ------------------------------ */
+const SYNC_FIELDS = ['transporte','carpeta','endpoint','bucket','region','accessKey','secretKey','frase'];
+
+async function syncLoad(){
+  if (!TAURI) return;
+  try {
+    const cfg = await TAURI.invoke('sync_get_config');
+    let carpeta = cfg.carpeta || '';
+    if (!carpeta) { try { carpeta = await TAURI.invoke('sync_default_folder'); } catch (e) {} }
+    for (const f of SYNC_FIELDS){
+      const el = document.getElementById('sy_' + f);
+      if (!el) continue;
+      el.value = f === 'carpeta' ? carpeta : (cfg[f] || '');
+    }
+    syncToggle();
+  } catch (e) { console.warn('sync_get_config', e); }
+}
+
+function syncToggle(){
+  const sel = document.getElementById('sy_transporte');
+  const esS3 = sel && sel.value === 's3';
+  document.querySelectorAll('[data-s3]').forEach(el => { el.style.display = esS3 ? '' : 'none'; });
+  document.querySelectorAll('[data-carpeta]').forEach(el => { el.style.display = esS3 ? 'none' : ''; });
+}
+
+async function syncSave(){
+  if (!TAURI) return false;
+  const cfg = {};
+  for (const f of SYNC_FIELDS){
+    const el = document.getElementById('sy_' + f);
+    cfg[f] = el ? el.value : '';
+  }
+  await TAURI.invoke('sync_set_config', { cfg });
+  return true;
+}
+
+async function syncRun(){
+  const btn = document.getElementById('sy_run');
+  const out = document.getElementById('sy_status');
+  if (!TAURI){ toast('La sincronización solo funciona en la app instalada'); return; }
+  const frase = (document.getElementById('sy_frase') || {}).value || '';
+  if (frase.trim().length < 8){ toast('La frase debe tener al menos 8 caracteres'); return; }
+  await syncSave();
+  if (btn) btn.disabled = true;
+  if (out) out.textContent = 'Sincronizando…';
+  try {
+    const r = await TAURI.invoke('sync_run');
+    if (out) out.textContent = `Enviadas ${r.enviadas} · recibidas ${r.recibidas} · aplicadas ${r.aplicadas} · omitidas ${r.omitidas}`;
+    toast('Sincronizado');
+    render();
+  } catch (e) {
+    if (out) out.textContent = 'Error: ' + e;
+    toast('Falló la sincronización');
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+['sy_transporte'].forEach(id => {
+  const el = document.getElementById(id);
+  if (el) el.addEventListener('change', syncToggle);
+});
+(() => { const b = document.getElementById('sy_run'); if (b) b.addEventListener('click', syncRun); })();
+
+async function syncTest(){
+  const out = document.getElementById('sy_status');
+  const btn = document.getElementById('sy_test');
+  if (!TAURI){ toast('Solo funciona en la app instalada'); return; }
+  await syncSave();
+  if (btn) btn.disabled = true;
+  if (out) out.textContent = 'Probando conexión…';
+  try {
+    const msg = await TAURI.invoke('sync_test');
+    if (out) out.textContent = msg;
+    toast('Conexión correcta');
+  } catch (e) {
+    if (out) out.textContent = 'Error: ' + e;
+    toast('No se pudo conectar');
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+(() => { const b = document.getElementById('sy_test'); if (b) b.addEventListener('click', syncTest); })();
 
 async function boot(){
   try {
