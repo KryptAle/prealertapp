@@ -1,0 +1,2881 @@
+{
+ "version": 1,
+ "envios": [
+  {
+   "id": "3f43be87-5aa0-48bf-a56e-e6a4ead24c37",
+   "code": "ENV-001",
+   "tracking": "",
+   "casillero": "",
+   "tienda": "Tienda A",
+   "tipo": "Aéreo",
+   "fechaPedido": "2026-12-05",
+   "fechaCasillero": "",
+   "fechaEnvio": "2026-12-09",
+   "fechaEntrega": "2026-12-11",
+   "peso": 0.5,
+   "costoUsd": 5,
+   "tasaBcv": 36.5,
+   "tasaUsdt": 38.2,
+   "notas": "",
+   "prealertado": false,
+   "prealertaFecha": "",
+   "productos": [
+    {
+     "id": "849cc6ba-31ad-4eca-b5d9-e60378514e82",
+     "nombre": "Producto 1",
+     "valor": 9.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "4d3cd26d-16ae-4abb-8d3c-225b11872ab0",
+     "nombre": "Producto 2",
+     "valor": 24.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "fd5c5fc9-5d96-4b24-9940-ac1bd0d06b2f",
+     "nombre": "Producto 3",
+     "valor": 39.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "9cfb067f-a2b4-4244-931c-2dd770013c41",
+     "nombre": "Producto 4",
+     "valor": 54.99,
+     "cant": 1,
+     "imagen": ""
+    }
+   ]
+  },
+  {
+   "id": "0f79e0ab-c1d9-4b2a-8e43-7b193174c59b",
+   "code": "ENV-002",
+   "tracking": "TRK100013",
+   "casillero": "Casillero Dos",
+   "tienda": "Tienda B",
+   "tipo": "Marítimo",
+   "fechaPedido": "2026-12-03",
+   "fechaCasillero": "2026-12-05",
+   "fechaEnvio": "",
+   "fechaEntrega": "",
+   "peso": 0.9,
+   "costoUsd": 8.5,
+   "tasaBcv": 36.5,
+   "tasaUsdt": 38.2,
+   "notas": "",
+   "prealertado": true,
+   "prealertaFecha": "2026-12-03",
+   "productos": [
+    {
+     "id": "2bc585c6-4b35-4ae9-bc5d-2f1258bd342b",
+     "nombre": "Producto 1",
+     "valor": 9.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "0ee11e14-565f-49ed-809c-e96c59a381c7",
+     "nombre": "Producto 2",
+     "valor": 24.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "6091610c-410e-4cd9-b7cc-2c0fb58af72e",
+     "nombre": "Producto 3",
+     "valor": 39.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "1457a507-1d2e-4fac-ad3b-b4ec5fef9fde",
+     "nombre": "Producto 4",
+     "valor": 54.99,
+     "cant": 1,
+     "imagen": ""
+    }
+   ]
+  },
+  {
+   "id": "52851fcb-eec8-4ffd-bfad-e2391b526159",
+   "code": "ENV-003",
+   "tracking": "TRK100026",
+   "casillero": "Casillero Tres",
+   "tienda": "Tienda C",
+   "tipo": "Sin definir",
+   "fechaPedido": "2026-12-01",
+   "fechaCasillero": "2026-12-03",
+   "fechaEnvio": "2026-12-05",
+   "fechaEntrega": "",
+   "peso": 1.3,
+   "costoUsd": 12,
+   "tasaBcv": 36.5,
+   "tasaUsdt": 38.2,
+   "notas": "",
+   "prealertado": true,
+   "prealertaFecha": "2026-12-01",
+   "productos": [
+    {
+     "id": "011ab6a0-ed77-47d3-b461-1f3dfdc36678",
+     "nombre": "Producto 1",
+     "valor": 9.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "a5d7448e-9242-41a9-9ea0-044fdbd7eab5",
+     "nombre": "Producto 2",
+     "valor": 24.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "177a7540-4caf-411a-98e7-a759d3c4cc7f",
+     "nombre": "Producto 3",
+     "valor": 39.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "2132e6e6-c007-4adf-a8c9-f83e9fccd75a",
+     "nombre": "Producto 4",
+     "valor": 54.99,
+     "cant": 1,
+     "imagen": ""
+    }
+   ]
+  },
+  {
+   "id": "e4842c39-ccf6-43fa-b0b8-e0bfb51daa7e",
+   "code": "ENV-004",
+   "tracking": "TRK100039",
+   "casillero": "",
+   "tienda": "Tienda D",
+   "tipo": "Aéreo",
+   "fechaPedido": "2026-11-29",
+   "fechaCasillero": "",
+   "fechaEnvio": "",
+   "fechaEntrega": "",
+   "peso": 1.7,
+   "costoUsd": 15.5,
+   "tasaBcv": 36.5,
+   "tasaUsdt": 38.2,
+   "notas": "",
+   "prealertado": true,
+   "prealertaFecha": "2026-11-29",
+   "productos": [
+    {
+     "id": "7983bdf6-38bd-49fe-8777-9cbb0a56b8ea",
+     "nombre": "Producto 1",
+     "valor": 9.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "ca11dcf4-6daa-4518-ac0d-18b51f14d1b2",
+     "nombre": "Producto 2",
+     "valor": 24.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "25e892e4-e85a-4d3b-906a-af80a57dd89f",
+     "nombre": "Producto 3",
+     "valor": 39.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "1e5a1d37-3ebf-4aae-8378-39f795633fcd",
+     "nombre": "Producto 4",
+     "valor": 54.99,
+     "cant": 1,
+     "imagen": ""
+    }
+   ]
+  },
+  {
+   "id": "9bb8ba12-6893-4a14-bec5-f4cd739dd3b2",
+   "code": "ENV-005",
+   "tracking": "TRK100052",
+   "casillero": "Casillero Dos",
+   "tienda": "Tienda E",
+   "tipo": "Marítimo",
+   "fechaPedido": "2026-11-27",
+   "fechaCasillero": "2026-11-29",
+   "fechaEnvio": "2026-12-01",
+   "fechaEntrega": "",
+   "peso": 2.1,
+   "costoUsd": 19,
+   "tasaBcv": 36.5,
+   "tasaUsdt": 38.2,
+   "notas": "",
+   "prealertado": false,
+   "prealertaFecha": "",
+   "productos": [
+    {
+     "id": "8df6c00a-4e44-4676-98eb-15c70666b1b3",
+     "nombre": "Producto 1",
+     "valor": 9.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "ec98973b-31fa-470f-bbf7-422dd3d9de9e",
+     "nombre": "Producto 2",
+     "valor": 24.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "83c5c9a8-a4bf-44d3-bf4b-56ae73023d4f",
+     "nombre": "Producto 3",
+     "valor": 39.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "f8c79c04-3367-4b09-9f23-2b68cfd9766b",
+     "nombre": "Producto 4",
+     "valor": 54.99,
+     "cant": 1,
+     "imagen": ""
+    }
+   ]
+  },
+  {
+   "id": "698a34c9-cfe8-4284-8470-1766be306fc5",
+   "code": "ENV-006",
+   "tracking": "TRK100065",
+   "casillero": "Casillero Tres",
+   "tienda": "Tienda A",
+   "tipo": "Sin definir",
+   "fechaPedido": "2026-11-25",
+   "fechaCasillero": "2026-11-27",
+   "fechaEnvio": "",
+   "fechaEntrega": "",
+   "peso": 2.5,
+   "costoUsd": 22.5,
+   "tasaBcv": 36.5,
+   "tasaUsdt": 38.2,
+   "notas": "",
+   "prealertado": true,
+   "prealertaFecha": "2026-11-25",
+   "productos": [
+    {
+     "id": "f32344c8-b267-47f6-9ede-5a9e61ddc231",
+     "nombre": "Producto 1",
+     "valor": 9.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "bf47daa1-d941-4260-85e1-6325a2e9efd1",
+     "nombre": "Producto 2",
+     "valor": 24.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "766df120-1c9c-4d8b-b122-abb90354d6f4",
+     "nombre": "Producto 3",
+     "valor": 39.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "8393b3f6-bfb5-459a-acb6-e93b668524d1",
+     "nombre": "Producto 4",
+     "valor": 54.99,
+     "cant": 1,
+     "imagen": ""
+    }
+   ]
+  },
+  {
+   "id": "8bd7d898-44be-4ce2-8a49-63b3e9ef0b67",
+   "code": "ENV-007",
+   "tracking": "TRK100078",
+   "casillero": "",
+   "tienda": "Tienda B",
+   "tipo": "Aéreo",
+   "fechaPedido": "2026-11-23",
+   "fechaCasillero": "",
+   "fechaEnvio": "2026-11-27",
+   "fechaEntrega": "2026-11-29",
+   "peso": 2.9,
+   "costoUsd": 26,
+   "tasaBcv": 36.5,
+   "tasaUsdt": 38.2,
+   "notas": "",
+   "prealertado": true,
+   "prealertaFecha": "2026-11-23",
+   "productos": [
+    {
+     "id": "d3eae171-d3b7-4e6e-af5a-4ac7ca22f1e3",
+     "nombre": "Producto 1",
+     "valor": 9.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "e547c053-375e-41db-80b2-a314eb284150",
+     "nombre": "Producto 2",
+     "valor": 24.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "b83047aa-6d0e-41de-b8fa-1a05b166db7c",
+     "nombre": "Producto 3",
+     "valor": 39.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "0359949b-f72b-4605-9044-8fe0dffdd11a",
+     "nombre": "Producto 4",
+     "valor": 54.99,
+     "cant": 1,
+     "imagen": ""
+    }
+   ]
+  },
+  {
+   "id": "a5ab7be4-2e57-497f-9d94-580d3870ab77",
+   "code": "ENV-008",
+   "tracking": "TRK100091",
+   "casillero": "Casillero Dos",
+   "tienda": "Tienda C",
+   "tipo": "Marítimo",
+   "fechaPedido": "2026-11-21",
+   "fechaCasillero": "2026-11-23",
+   "fechaEnvio": "",
+   "fechaEntrega": "",
+   "peso": 0.5,
+   "costoUsd": 29.5,
+   "tasaBcv": 36.5,
+   "tasaUsdt": 38.2,
+   "notas": "",
+   "prealertado": true,
+   "prealertaFecha": "2026-11-21",
+   "productos": [
+    {
+     "id": "8dd33b6c-f8c5-42b5-8194-e2449b52c5d7",
+     "nombre": "Producto 1",
+     "valor": 9.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "8b0bf538-d510-44ab-a33d-773a57d67ccd",
+     "nombre": "Producto 2",
+     "valor": 24.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "ed925913-e715-4e83-9aa7-c288d4ee7097",
+     "nombre": "Producto 3",
+     "valor": 39.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "1c57c2c2-9886-4b75-a780-085a753d102c",
+     "nombre": "Producto 4",
+     "valor": 54.99,
+     "cant": 1,
+     "imagen": ""
+    }
+   ]
+  },
+  {
+   "id": "49c70cad-a353-4bd7-8ee7-8cbc31f84d1b",
+   "code": "ENV-009",
+   "tracking": "TRK100104",
+   "casillero": "Casillero Tres",
+   "tienda": "Tienda D",
+   "tipo": "Sin definir",
+   "fechaPedido": "2026-11-19",
+   "fechaCasillero": "2026-11-21",
+   "fechaEnvio": "2026-11-23",
+   "fechaEntrega": "",
+   "peso": 0.9,
+   "costoUsd": 33,
+   "tasaBcv": 36.5,
+   "tasaUsdt": 38.2,
+   "notas": "",
+   "prealertado": false,
+   "prealertaFecha": "",
+   "productos": [
+    {
+     "id": "7a61b7a0-b95e-485c-8f62-c9cf346a1eae",
+     "nombre": "Producto 1",
+     "valor": 9.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "e930fe1d-7a29-43ef-b989-9d71ccebbeae",
+     "nombre": "Producto 2",
+     "valor": 24.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "5b8f85c1-dfe3-4345-aa4b-2702ffb4b237",
+     "nombre": "Producto 3",
+     "valor": 39.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "ef156a49-928f-46db-8462-ad2f8e6dd666",
+     "nombre": "Producto 4",
+     "valor": 54.99,
+     "cant": 1,
+     "imagen": ""
+    }
+   ]
+  },
+  {
+   "id": "8ce582bf-a15a-45ed-8fbc-8d24d6005d59",
+   "code": "ENV-010",
+   "tracking": "",
+   "casillero": "",
+   "tienda": "Tienda E",
+   "tipo": "Aéreo",
+   "fechaPedido": "2026-11-17",
+   "fechaCasillero": "",
+   "fechaEnvio": "",
+   "fechaEntrega": "",
+   "peso": 1.3,
+   "costoUsd": 36.5,
+   "tasaBcv": 36.5,
+   "tasaUsdt": 38.2,
+   "notas": "",
+   "prealertado": false,
+   "prealertaFecha": "2026-11-17",
+   "productos": [
+    {
+     "id": "d9da7619-963f-4b29-adbb-7ec699773274",
+     "nombre": "Producto 1",
+     "valor": 9.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "668e36e2-1186-4b01-af91-c57d8d204169",
+     "nombre": "Producto 2",
+     "valor": 24.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "a154e941-06d0-4410-9870-8c2eb1158063",
+     "nombre": "Producto 3",
+     "valor": 39.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "9fe57b32-a58e-4e3f-9910-05539d102f14",
+     "nombre": "Producto 4",
+     "valor": 54.99,
+     "cant": 1,
+     "imagen": ""
+    }
+   ]
+  },
+  {
+   "id": "d907603e-2445-4b99-b6ec-238a48265c40",
+   "code": "ENV-011",
+   "tracking": "TRK100130",
+   "casillero": "Casillero Dos",
+   "tienda": "Tienda A",
+   "tipo": "Marítimo",
+   "fechaPedido": "2026-11-15",
+   "fechaCasillero": "2026-11-17",
+   "fechaEnvio": "2026-11-19",
+   "fechaEntrega": "",
+   "peso": 1.7,
+   "costoUsd": 40,
+   "tasaBcv": 36.5,
+   "tasaUsdt": 38.2,
+   "notas": "",
+   "prealertado": true,
+   "prealertaFecha": "2026-11-15",
+   "productos": [
+    {
+     "id": "0fa3393a-91d7-4d65-ba4e-013a08529850",
+     "nombre": "Producto 1",
+     "valor": 9.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "212d5e6b-e846-4377-83ad-419414c113be",
+     "nombre": "Producto 2",
+     "valor": 24.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "d1e8fc07-c7aa-4c21-aec4-301a1f89155a",
+     "nombre": "Producto 3",
+     "valor": 39.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "bfdfd7ae-8b6f-4d0e-bfbb-94318a879333",
+     "nombre": "Producto 4",
+     "valor": 54.99,
+     "cant": 1,
+     "imagen": ""
+    }
+   ]
+  },
+  {
+   "id": "fd4d0969-89f9-4f3a-9cf3-0fba6f8f4807",
+   "code": "ENV-012",
+   "tracking": "TRK100143",
+   "casillero": "Casillero Tres",
+   "tienda": "Tienda B",
+   "tipo": "Sin definir",
+   "fechaPedido": "2026-11-13",
+   "fechaCasillero": "2026-11-15",
+   "fechaEnvio": "",
+   "fechaEntrega": "",
+   "peso": 2.1,
+   "costoUsd": 5,
+   "tasaBcv": 36.5,
+   "tasaUsdt": 38.2,
+   "notas": "",
+   "prealertado": true,
+   "prealertaFecha": "2026-11-13",
+   "productos": [
+    {
+     "id": "d29241f9-afbc-4aeb-8d3f-cd8282cb4e0e",
+     "nombre": "Producto 1",
+     "valor": 9.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "6f781037-a7b7-44f4-8421-6335814bc9a0",
+     "nombre": "Producto 2",
+     "valor": 24.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "5732d989-4f6a-48fc-b55c-eef26969d53a",
+     "nombre": "Producto 3",
+     "valor": 39.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "a2446399-8cc4-43c7-b2c1-19a296dec1e7",
+     "nombre": "Producto 4",
+     "valor": 54.99,
+     "cant": 1,
+     "imagen": ""
+    }
+   ]
+  },
+  {
+   "id": "f73fe1a0-e5db-4b69-8d19-b2b43eab3d09",
+   "code": "ENV-013",
+   "tracking": "TRK100156",
+   "casillero": "",
+   "tienda": "Tienda C",
+   "tipo": "Aéreo",
+   "fechaPedido": "2026-11-11",
+   "fechaCasillero": "",
+   "fechaEnvio": "2026-11-15",
+   "fechaEntrega": "2026-11-17",
+   "peso": 2.5,
+   "costoUsd": 8.5,
+   "tasaBcv": 36.5,
+   "tasaUsdt": 38.2,
+   "notas": "",
+   "prealertado": false,
+   "prealertaFecha": "",
+   "productos": [
+    {
+     "id": "b3acdc02-10cb-490f-a402-2225428bec6b",
+     "nombre": "Producto 1",
+     "valor": 9.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "92888feb-6bea-452f-ae8e-9ced7ffeb947",
+     "nombre": "Producto 2",
+     "valor": 24.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "4388413e-fc5c-4560-a5e8-50167d36def0",
+     "nombre": "Producto 3",
+     "valor": 39.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "e9842693-3891-41c1-9cd3-32ea09ad4eb8",
+     "nombre": "Producto 4",
+     "valor": 54.99,
+     "cant": 1,
+     "imagen": ""
+    }
+   ]
+  },
+  {
+   "id": "c53cdf30-c897-4ada-814f-78a5b45c6be4",
+   "code": "ENV-014",
+   "tracking": "TRK100169",
+   "casillero": "Casillero Dos",
+   "tienda": "Tienda D",
+   "tipo": "Marítimo",
+   "fechaPedido": "2026-11-09",
+   "fechaCasillero": "2026-11-11",
+   "fechaEnvio": "",
+   "fechaEntrega": "",
+   "peso": 2.9,
+   "costoUsd": 12,
+   "tasaBcv": 36.5,
+   "tasaUsdt": 38.2,
+   "notas": "",
+   "prealertado": true,
+   "prealertaFecha": "2026-11-09",
+   "productos": [
+    {
+     "id": "0422a71f-7858-4643-a937-6e4334934a34",
+     "nombre": "Producto 1",
+     "valor": 9.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "7f76a9f0-e35e-4a6d-8887-7633f04783e2",
+     "nombre": "Producto 2",
+     "valor": 24.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "3283a667-e4de-40bc-b5d9-68f570805c32",
+     "nombre": "Producto 3",
+     "valor": 39.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "cff8066a-6da5-4de6-8d88-8376f9626a99",
+     "nombre": "Producto 4",
+     "valor": 54.99,
+     "cant": 1,
+     "imagen": ""
+    }
+   ]
+  },
+  {
+   "id": "ce93703b-308f-449f-84af-e61d3f310c5b",
+   "code": "ENV-015",
+   "tracking": "TRK100182",
+   "casillero": "Casillero Tres",
+   "tienda": "Tienda E",
+   "tipo": "Sin definir",
+   "fechaPedido": "2026-11-07",
+   "fechaCasillero": "2026-11-09",
+   "fechaEnvio": "2026-11-11",
+   "fechaEntrega": "",
+   "peso": 0.5,
+   "costoUsd": 15.5,
+   "tasaBcv": 36.5,
+   "tasaUsdt": 38.2,
+   "notas": "",
+   "prealertado": true,
+   "prealertaFecha": "2026-11-07",
+   "productos": [
+    {
+     "id": "381643a1-8ef8-40f2-9f21-c402cc8ef497",
+     "nombre": "Producto 1",
+     "valor": 9.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "d837774b-7b58-4bd5-82ad-164bde9ec41c",
+     "nombre": "Producto 2",
+     "valor": 24.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "4147d803-e71b-450d-b123-b51eba8182e1",
+     "nombre": "Producto 3",
+     "valor": 39.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "df36f037-506f-419d-8cad-1a14fc534ab1",
+     "nombre": "Producto 4",
+     "valor": 54.99,
+     "cant": 1,
+     "imagen": ""
+    }
+   ]
+  },
+  {
+   "id": "bbaac7a5-e014-48ea-beaf-7fd183770095",
+   "code": "ENV-016",
+   "tracking": "TRK100195",
+   "casillero": "",
+   "tienda": "Tienda A",
+   "tipo": "Aéreo",
+   "fechaPedido": "2026-11-05",
+   "fechaCasillero": "",
+   "fechaEnvio": "",
+   "fechaEntrega": "",
+   "peso": 0.9,
+   "costoUsd": 19,
+   "tasaBcv": 36.5,
+   "tasaUsdt": 38.2,
+   "notas": "",
+   "prealertado": true,
+   "prealertaFecha": "2026-11-05",
+   "productos": [
+    {
+     "id": "c77d7074-9857-410d-a3ec-2bb88361b8a4",
+     "nombre": "Producto 1",
+     "valor": 9.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "251627f3-1c15-4c5f-b58f-fc764427a6c1",
+     "nombre": "Producto 2",
+     "valor": 24.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "25fc5f8c-497a-4ac2-8f61-d351c7cc8dc4",
+     "nombre": "Producto 3",
+     "valor": 39.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "09e8cb80-a9ab-45bd-9008-3938c358a7d5",
+     "nombre": "Producto 4",
+     "valor": 54.99,
+     "cant": 1,
+     "imagen": ""
+    }
+   ]
+  },
+  {
+   "id": "c6b6728a-9544-4d0a-8e67-9dc9feb68997",
+   "code": "ENV-017",
+   "tracking": "TRK100208",
+   "casillero": "Casillero Dos",
+   "tienda": "Tienda B",
+   "tipo": "Marítimo",
+   "fechaPedido": "2026-11-03",
+   "fechaCasillero": "2026-11-05",
+   "fechaEnvio": "2026-11-07",
+   "fechaEntrega": "",
+   "peso": 1.3,
+   "costoUsd": 22.5,
+   "tasaBcv": 36.5,
+   "tasaUsdt": 38.2,
+   "notas": "",
+   "prealertado": false,
+   "prealertaFecha": "",
+   "productos": [
+    {
+     "id": "1c2ce3eb-b02e-486a-aca9-1e9eda97c74d",
+     "nombre": "Producto 1",
+     "valor": 9.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "58e2bfd6-a2cd-4875-bf5a-5dbfc7e1f075",
+     "nombre": "Producto 2",
+     "valor": 24.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "ca54940f-1744-4c08-a6a7-deb328fee2fc",
+     "nombre": "Producto 3",
+     "valor": 39.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "f48e417a-d378-4cee-95bb-1de861d7a057",
+     "nombre": "Producto 4",
+     "valor": 54.99,
+     "cant": 1,
+     "imagen": ""
+    }
+   ]
+  },
+  {
+   "id": "65ffb0bd-04d3-41cc-897e-0e97693edb49",
+   "code": "ENV-018",
+   "tracking": "TRK100221",
+   "casillero": "Casillero Tres",
+   "tienda": "Tienda C",
+   "tipo": "Sin definir",
+   "fechaPedido": "2026-11-01",
+   "fechaCasillero": "2026-11-03",
+   "fechaEnvio": "",
+   "fechaEntrega": "",
+   "peso": 1.7,
+   "costoUsd": 26,
+   "tasaBcv": 36.5,
+   "tasaUsdt": 38.2,
+   "notas": "",
+   "prealertado": true,
+   "prealertaFecha": "2026-11-01",
+   "productos": [
+    {
+     "id": "d91ed3a7-2efd-41ae-b4d7-0188a1308d63",
+     "nombre": "Producto 1",
+     "valor": 9.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "699927a6-2e3a-4faf-b121-9810910a9444",
+     "nombre": "Producto 2",
+     "valor": 24.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "9f78a8f0-44aa-41c4-b517-c59050c00bf7",
+     "nombre": "Producto 3",
+     "valor": 39.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "8b3c56e5-1aed-4387-8a68-38e3a0c5111b",
+     "nombre": "Producto 4",
+     "valor": 54.99,
+     "cant": 1,
+     "imagen": ""
+    }
+   ]
+  },
+  {
+   "id": "dd7eaca8-42be-4a67-97bf-d6cc959cd1c7",
+   "code": "ENV-019",
+   "tracking": "",
+   "casillero": "",
+   "tienda": "Tienda D",
+   "tipo": "Aéreo",
+   "fechaPedido": "2026-10-30",
+   "fechaCasillero": "",
+   "fechaEnvio": "2026-11-03",
+   "fechaEntrega": "2026-11-05",
+   "peso": 2.1,
+   "costoUsd": 29.5,
+   "tasaBcv": 36.5,
+   "tasaUsdt": 38.2,
+   "notas": "",
+   "prealertado": false,
+   "prealertaFecha": "2026-10-30",
+   "productos": [
+    {
+     "id": "92e7dcd5-f245-4b9e-8bb0-687266e8b26f",
+     "nombre": "Producto 1",
+     "valor": 9.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "8e1c4a30-8cbd-4f44-bf21-e7cbafb7e8f9",
+     "nombre": "Producto 2",
+     "valor": 24.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "7b4fe709-68a2-45c5-a556-df6d0f7a5beb",
+     "nombre": "Producto 3",
+     "valor": 39.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "bce4112c-4fe5-464b-ae39-e2d6a4d7ea19",
+     "nombre": "Producto 4",
+     "valor": 54.99,
+     "cant": 1,
+     "imagen": ""
+    }
+   ]
+  },
+  {
+   "id": "6ddbef36-dbe7-456b-b30a-88b18c6c10a3",
+   "code": "ENV-020",
+   "tracking": "TRK100247",
+   "casillero": "Casillero Dos",
+   "tienda": "Tienda E",
+   "tipo": "Marítimo",
+   "fechaPedido": "2026-10-28",
+   "fechaCasillero": "2026-10-30",
+   "fechaEnvio": "",
+   "fechaEntrega": "",
+   "peso": 2.5,
+   "costoUsd": 33,
+   "tasaBcv": 36.5,
+   "tasaUsdt": 38.2,
+   "notas": "",
+   "prealertado": true,
+   "prealertaFecha": "2026-10-28",
+   "productos": [
+    {
+     "id": "3e4e1f02-4a35-4594-8523-31b5d2d8300f",
+     "nombre": "Producto 1",
+     "valor": 9.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "e961320a-c208-4240-b855-3c5946f7e317",
+     "nombre": "Producto 2",
+     "valor": 24.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "7229427d-6ee7-4393-b35f-8d37a4488837",
+     "nombre": "Producto 3",
+     "valor": 39.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "0d7c8bfb-824b-4a82-a860-dc1497012a80",
+     "nombre": "Producto 4",
+     "valor": 54.99,
+     "cant": 1,
+     "imagen": ""
+    }
+   ]
+  },
+  {
+   "id": "ba045fdc-5f0a-42eb-892c-2f12dc0dac35",
+   "code": "ENV-021",
+   "tracking": "TRK100260",
+   "casillero": "Casillero Tres",
+   "tienda": "Tienda A",
+   "tipo": "Sin definir",
+   "fechaPedido": "2026-10-26",
+   "fechaCasillero": "2026-10-28",
+   "fechaEnvio": "2026-10-30",
+   "fechaEntrega": "",
+   "peso": 2.9,
+   "costoUsd": 36.5,
+   "tasaBcv": 36.5,
+   "tasaUsdt": 38.2,
+   "notas": "",
+   "prealertado": false,
+   "prealertaFecha": "",
+   "productos": [
+    {
+     "id": "ab36cb2a-da98-4c8d-a068-198e1ad9d79a",
+     "nombre": "Producto 1",
+     "valor": 9.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "9033546e-1fae-49ee-9c82-42325776b3ff",
+     "nombre": "Producto 2",
+     "valor": 24.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "7fecbb0a-8503-4456-9500-45fbc263e827",
+     "nombre": "Producto 3",
+     "valor": 39.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "b34bedf0-2dc2-46bb-a864-cb7703ab26b6",
+     "nombre": "Producto 4",
+     "valor": 54.99,
+     "cant": 1,
+     "imagen": ""
+    }
+   ]
+  },
+  {
+   "id": "b0f903d8-379f-4993-b60b-83fe529ae773",
+   "code": "ENV-022",
+   "tracking": "TRK100273",
+   "casillero": "",
+   "tienda": "Tienda B",
+   "tipo": "Aéreo",
+   "fechaPedido": "2026-10-24",
+   "fechaCasillero": "",
+   "fechaEnvio": "",
+   "fechaEntrega": "",
+   "peso": 0.5,
+   "costoUsd": 40,
+   "tasaBcv": 36.5,
+   "tasaUsdt": 38.2,
+   "notas": "",
+   "prealertado": true,
+   "prealertaFecha": "2026-10-24",
+   "productos": [
+    {
+     "id": "dd7ffcd8-374c-41f3-aae9-9011e4e4da78",
+     "nombre": "Producto 1",
+     "valor": 9.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "4721439f-2138-4395-955f-f0751c1ace45",
+     "nombre": "Producto 2",
+     "valor": 24.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "64a30e5d-3b58-48dc-b58e-fc43b1ee8140",
+     "nombre": "Producto 3",
+     "valor": 39.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "7aa886f7-3d52-42a0-b9ed-422bec25af9f",
+     "nombre": "Producto 4",
+     "valor": 54.99,
+     "cant": 1,
+     "imagen": ""
+    }
+   ]
+  },
+  {
+   "id": "b3145464-1666-4120-a1bf-8d17d202d977",
+   "code": "ENV-023",
+   "tracking": "TRK100286",
+   "casillero": "Casillero Dos",
+   "tienda": "Tienda C",
+   "tipo": "Marítimo",
+   "fechaPedido": "2026-10-22",
+   "fechaCasillero": "2026-10-24",
+   "fechaEnvio": "2026-10-26",
+   "fechaEntrega": "",
+   "peso": 0.9,
+   "costoUsd": 5,
+   "tasaBcv": 36.5,
+   "tasaUsdt": 38.2,
+   "notas": "",
+   "prealertado": true,
+   "prealertaFecha": "2026-10-22",
+   "productos": [
+    {
+     "id": "4460b8b7-1c6c-4d45-82d6-14bc83fe56d9",
+     "nombre": "Producto 1",
+     "valor": 9.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "519c284d-dcf7-4705-9470-90ad7a66bcfd",
+     "nombre": "Producto 2",
+     "valor": 24.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "7163e9e7-09b7-4194-a8c0-4e2563137a4a",
+     "nombre": "Producto 3",
+     "valor": 39.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "354d46c9-dec1-4f75-ab5b-ee845ad921ab",
+     "nombre": "Producto 4",
+     "valor": 54.99,
+     "cant": 1,
+     "imagen": ""
+    }
+   ]
+  },
+  {
+   "id": "12951a5f-4888-48f1-b591-9ea518cfb534",
+   "code": "ENV-024",
+   "tracking": "TRK100299",
+   "casillero": "Casillero Tres",
+   "tienda": "Tienda D",
+   "tipo": "Sin definir",
+   "fechaPedido": "2026-10-20",
+   "fechaCasillero": "2026-10-22",
+   "fechaEnvio": "",
+   "fechaEntrega": "",
+   "peso": 1.3,
+   "costoUsd": 8.5,
+   "tasaBcv": 36.5,
+   "tasaUsdt": 38.2,
+   "notas": "",
+   "prealertado": true,
+   "prealertaFecha": "2026-10-20",
+   "productos": [
+    {
+     "id": "4afda240-71bf-46b4-9b29-7f004909affd",
+     "nombre": "Producto 1",
+     "valor": 9.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "a3bb2f34-f43c-475f-b1b4-5b052872d50d",
+     "nombre": "Producto 2",
+     "valor": 24.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "ef927f51-7e90-4bda-a8db-4d5225e5d0ac",
+     "nombre": "Producto 3",
+     "valor": 39.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "8e49c40a-ea7d-4675-9688-c97523bd3850",
+     "nombre": "Producto 4",
+     "valor": 54.99,
+     "cant": 1,
+     "imagen": ""
+    }
+   ]
+  },
+  {
+   "id": "17f7d67d-6d28-4114-8a7b-7ccafc997ee2",
+   "code": "ENV-025",
+   "tracking": "TRK100312",
+   "casillero": "",
+   "tienda": "Tienda E",
+   "tipo": "Aéreo",
+   "fechaPedido": "2026-10-18",
+   "fechaCasillero": "",
+   "fechaEnvio": "2026-10-22",
+   "fechaEntrega": "2026-10-24",
+   "peso": 1.7,
+   "costoUsd": 12,
+   "tasaBcv": 36.5,
+   "tasaUsdt": 38.2,
+   "notas": "",
+   "prealertado": false,
+   "prealertaFecha": "",
+   "productos": [
+    {
+     "id": "af2f3b01-3a11-49aa-984f-960529e5445a",
+     "nombre": "Producto 1",
+     "valor": 9.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "c91678a4-f14b-475e-86b6-95ace2e8e98b",
+     "nombre": "Producto 2",
+     "valor": 24.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "dbbd70a0-5150-45e3-b1b6-1c7bbcf2f30f",
+     "nombre": "Producto 3",
+     "valor": 39.99,
+     "cant": 1,
+     "imagen": ""
+    }
+   ]
+  },
+  {
+   "id": "b53aee2a-00c3-4f33-b8b5-005220eb96f3",
+   "code": "ENV-026",
+   "tracking": "TRK100325",
+   "casillero": "Casillero Dos",
+   "tienda": "Tienda A",
+   "tipo": "Marítimo",
+   "fechaPedido": "2026-10-16",
+   "fechaCasillero": "2026-10-18",
+   "fechaEnvio": "",
+   "fechaEntrega": "",
+   "peso": 2.1,
+   "costoUsd": 15.5,
+   "tasaBcv": 36.5,
+   "tasaUsdt": 38.2,
+   "notas": "",
+   "prealertado": true,
+   "prealertaFecha": "2026-10-16",
+   "productos": [
+    {
+     "id": "035cb3ec-327b-4e3f-8a6a-b25175d1778b",
+     "nombre": "Producto 1",
+     "valor": 9.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "fdfb272d-a44a-4bb0-ae67-7d4925149969",
+     "nombre": "Producto 2",
+     "valor": 24.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "4a87767a-6239-4c3d-a29d-098913558162",
+     "nombre": "Producto 3",
+     "valor": 39.99,
+     "cant": 1,
+     "imagen": ""
+    }
+   ]
+  },
+  {
+   "id": "a0f88191-6ec1-4382-b463-66058e66f256",
+   "code": "ENV-027",
+   "tracking": "TRK100338",
+   "casillero": "Casillero Tres",
+   "tienda": "Tienda B",
+   "tipo": "Sin definir",
+   "fechaPedido": "2026-10-14",
+   "fechaCasillero": "2026-10-16",
+   "fechaEnvio": "2026-10-18",
+   "fechaEntrega": "",
+   "peso": 2.5,
+   "costoUsd": 19,
+   "tasaBcv": 36.5,
+   "tasaUsdt": 38.2,
+   "notas": "",
+   "prealertado": true,
+   "prealertaFecha": "2026-10-14",
+   "productos": [
+    {
+     "id": "393a4254-1188-42ab-a8d0-e660631efd51",
+     "nombre": "Producto 1",
+     "valor": 9.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "a572bd7c-1cca-4b76-a764-cb3f053bb419",
+     "nombre": "Producto 2",
+     "valor": 24.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "8f24e2d7-ecfd-4e9f-a6a4-0285461fbb7f",
+     "nombre": "Producto 3",
+     "valor": 39.99,
+     "cant": 1,
+     "imagen": ""
+    }
+   ]
+  },
+  {
+   "id": "59c6c05d-a237-4944-a359-b113ae260bd7",
+   "code": "ENV-028",
+   "tracking": "",
+   "casillero": "",
+   "tienda": "Tienda C",
+   "tipo": "Aéreo",
+   "fechaPedido": "2026-10-12",
+   "fechaCasillero": "",
+   "fechaEnvio": "",
+   "fechaEntrega": "",
+   "peso": 2.9,
+   "costoUsd": 22.5,
+   "tasaBcv": 36.5,
+   "tasaUsdt": 38.2,
+   "notas": "",
+   "prealertado": false,
+   "prealertaFecha": "2026-10-12",
+   "productos": [
+    {
+     "id": "c5e88340-1c83-4239-937d-9011a4fe0d4a",
+     "nombre": "Producto 1",
+     "valor": 9.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "bfc7ebb9-89f1-48bc-9010-c298cfc8229e",
+     "nombre": "Producto 2",
+     "valor": 24.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "d84489d9-e407-4c7a-b3e0-faf5e3ff889f",
+     "nombre": "Producto 3",
+     "valor": 39.99,
+     "cant": 1,
+     "imagen": ""
+    }
+   ]
+  },
+  {
+   "id": "c1a7f70a-2242-41e3-887b-084578a7fab5",
+   "code": "ENV-029",
+   "tracking": "TRK100364",
+   "casillero": "Casillero Dos",
+   "tienda": "Tienda D",
+   "tipo": "Marítimo",
+   "fechaPedido": "2026-10-10",
+   "fechaCasillero": "2026-10-12",
+   "fechaEnvio": "2026-10-14",
+   "fechaEntrega": "",
+   "peso": 0.5,
+   "costoUsd": 26,
+   "tasaBcv": 36.5,
+   "tasaUsdt": 38.2,
+   "notas": "",
+   "prealertado": false,
+   "prealertaFecha": "",
+   "productos": [
+    {
+     "id": "f60e8129-8964-4956-9e3e-1d5bc27b93a9",
+     "nombre": "Producto 1",
+     "valor": 9.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "a1fbf2b9-b318-41ca-bd25-923dbc35da70",
+     "nombre": "Producto 2",
+     "valor": 24.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "bad0d521-0d7f-45e7-9762-f3082c19debd",
+     "nombre": "Producto 3",
+     "valor": 39.99,
+     "cant": 1,
+     "imagen": ""
+    }
+   ]
+  },
+  {
+   "id": "f2b6a7a5-a063-4be1-bd16-96508bb8cc95",
+   "code": "ENV-030",
+   "tracking": "TRK100377",
+   "casillero": "Casillero Tres",
+   "tienda": "Tienda E",
+   "tipo": "Sin definir",
+   "fechaPedido": "2026-10-08",
+   "fechaCasillero": "2026-10-10",
+   "fechaEnvio": "",
+   "fechaEntrega": "",
+   "peso": 0.9,
+   "costoUsd": 29.5,
+   "tasaBcv": 36.5,
+   "tasaUsdt": 38.2,
+   "notas": "",
+   "prealertado": true,
+   "prealertaFecha": "2026-10-08",
+   "productos": [
+    {
+     "id": "f0dfc781-bf4d-4b9c-a2f6-c5920307088f",
+     "nombre": "Producto 1",
+     "valor": 9.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "551d8fac-c0d5-46ea-afcf-5db825501dba",
+     "nombre": "Producto 2",
+     "valor": 24.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "5102591a-5b56-442d-bb75-516f7a643f5f",
+     "nombre": "Producto 3",
+     "valor": 39.99,
+     "cant": 1,
+     "imagen": ""
+    }
+   ]
+  },
+  {
+   "id": "e78b6304-1910-4233-885a-72319ca3d6ef",
+   "code": "ENV-031",
+   "tracking": "TRK100390",
+   "casillero": "",
+   "tienda": "Tienda A",
+   "tipo": "Aéreo",
+   "fechaPedido": "2026-10-06",
+   "fechaCasillero": "",
+   "fechaEnvio": "2026-10-10",
+   "fechaEntrega": "2026-10-12",
+   "peso": 1.3,
+   "costoUsd": 33,
+   "tasaBcv": 36.5,
+   "tasaUsdt": 38.2,
+   "notas": "",
+   "prealertado": true,
+   "prealertaFecha": "2026-10-06",
+   "productos": [
+    {
+     "id": "ca66c2ad-18ec-4f94-adfe-2382186b60dd",
+     "nombre": "Producto 1",
+     "valor": 9.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "826fc7fa-b51f-44f5-9f75-4b1b9b33944f",
+     "nombre": "Producto 2",
+     "valor": 24.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "aa58426c-4267-4e9c-b61a-27347b0ff67d",
+     "nombre": "Producto 3",
+     "valor": 39.99,
+     "cant": 1,
+     "imagen": ""
+    }
+   ]
+  },
+  {
+   "id": "faa35300-d9e7-4bcf-9165-b4428a1b66bd",
+   "code": "ENV-032",
+   "tracking": "TRK100403",
+   "casillero": "Casillero Dos",
+   "tienda": "Tienda B",
+   "tipo": "Marítimo",
+   "fechaPedido": "2026-10-04",
+   "fechaCasillero": "2026-10-06",
+   "fechaEnvio": "",
+   "fechaEntrega": "",
+   "peso": 1.7,
+   "costoUsd": 36.5,
+   "tasaBcv": 36.5,
+   "tasaUsdt": 38.2,
+   "notas": "",
+   "prealertado": true,
+   "prealertaFecha": "2026-10-04",
+   "productos": [
+    {
+     "id": "40b35412-6960-4e9e-9e04-014fd2ad12f2",
+     "nombre": "Producto 1",
+     "valor": 9.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "a5ed5b82-d908-42d2-a616-1842e0dd3feb",
+     "nombre": "Producto 2",
+     "valor": 24.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "5b30595e-81d3-4275-9abf-7ff37ba02a53",
+     "nombre": "Producto 3",
+     "valor": 39.99,
+     "cant": 1,
+     "imagen": ""
+    }
+   ]
+  },
+  {
+   "id": "bffd86b9-a373-404c-80df-c73c78cfddd1",
+   "code": "ENV-033",
+   "tracking": "TRK100416",
+   "casillero": "Casillero Tres",
+   "tienda": "Tienda C",
+   "tipo": "Sin definir",
+   "fechaPedido": "2026-10-02",
+   "fechaCasillero": "2026-10-04",
+   "fechaEnvio": "2026-10-06",
+   "fechaEntrega": "",
+   "peso": 2.1,
+   "costoUsd": 40,
+   "tasaBcv": 36.5,
+   "tasaUsdt": 38.2,
+   "notas": "",
+   "prealertado": false,
+   "prealertaFecha": "",
+   "productos": [
+    {
+     "id": "ff61ab7d-e8f8-4c3f-b339-13aa093e0a4f",
+     "nombre": "Producto 1",
+     "valor": 9.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "46b091e3-3e50-491f-b9b0-1f504f6e7860",
+     "nombre": "Producto 2",
+     "valor": 24.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "2b599530-9256-4286-9172-163fd44ddac4",
+     "nombre": "Producto 3",
+     "valor": 39.99,
+     "cant": 1,
+     "imagen": ""
+    }
+   ]
+  },
+  {
+   "id": "fb70a365-567b-487b-bb70-df0ecb2042d4",
+   "code": "ENV-034",
+   "tracking": "TRK100429",
+   "casillero": "",
+   "tienda": "Tienda D",
+   "tipo": "Aéreo",
+   "fechaPedido": "2026-09-30",
+   "fechaCasillero": "",
+   "fechaEnvio": "",
+   "fechaEntrega": "",
+   "peso": 2.5,
+   "costoUsd": 5,
+   "tasaBcv": 36.5,
+   "tasaUsdt": 38.2,
+   "notas": "",
+   "prealertado": true,
+   "prealertaFecha": "2026-09-30",
+   "productos": [
+    {
+     "id": "67b289ec-2691-4f38-b4fb-ca1007331439",
+     "nombre": "Producto 1",
+     "valor": 9.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "731bae8e-978a-414d-a861-5fb06e6e66d3",
+     "nombre": "Producto 2",
+     "valor": 24.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "2fc16d2c-f373-42fc-aa9a-1deb7d7aeb6c",
+     "nombre": "Producto 3",
+     "valor": 39.99,
+     "cant": 1,
+     "imagen": ""
+    }
+   ]
+  },
+  {
+   "id": "c71d1045-2620-4612-b679-56ce09f4677c",
+   "code": "ENV-035",
+   "tracking": "TRK100442",
+   "casillero": "Casillero Dos",
+   "tienda": "Tienda E",
+   "tipo": "Marítimo",
+   "fechaPedido": "2026-09-28",
+   "fechaCasillero": "2026-09-30",
+   "fechaEnvio": "2026-10-02",
+   "fechaEntrega": "",
+   "peso": 2.9,
+   "costoUsd": 8.5,
+   "tasaBcv": 36.5,
+   "tasaUsdt": 38.2,
+   "notas": "",
+   "prealertado": true,
+   "prealertaFecha": "2026-09-28",
+   "productos": [
+    {
+     "id": "e9a47a83-4687-4926-928b-0d78828d3856",
+     "nombre": "Producto 1",
+     "valor": 9.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "5b6aa94f-8829-4a9e-84ae-aaffeba952cc",
+     "nombre": "Producto 2",
+     "valor": 24.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "0e4e48dc-1f0c-4e2b-8627-ff21763d76d3",
+     "nombre": "Producto 3",
+     "valor": 39.99,
+     "cant": 1,
+     "imagen": ""
+    }
+   ]
+  },
+  {
+   "id": "39fbc1c6-0256-4855-9add-e36f652d5f2a",
+   "code": "ENV-036",
+   "tracking": "TRK100455",
+   "casillero": "Casillero Tres",
+   "tienda": "Tienda A",
+   "tipo": "Sin definir",
+   "fechaPedido": "2026-09-26",
+   "fechaCasillero": "2026-09-28",
+   "fechaEnvio": "",
+   "fechaEntrega": "",
+   "peso": 0.5,
+   "costoUsd": 12,
+   "tasaBcv": 36.5,
+   "tasaUsdt": 38.2,
+   "notas": "",
+   "prealertado": true,
+   "prealertaFecha": "2026-09-26",
+   "productos": [
+    {
+     "id": "1280ece8-3550-4d4c-bd46-cc981b15cf44",
+     "nombre": "Producto 1",
+     "valor": 9.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "04e22f0b-0f58-45f8-9fb2-a19e39778ccc",
+     "nombre": "Producto 2",
+     "valor": 24.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "e5be3b91-f829-47bb-bf8e-93a52e980e7a",
+     "nombre": "Producto 3",
+     "valor": 39.99,
+     "cant": 1,
+     "imagen": ""
+    }
+   ]
+  },
+  {
+   "id": "43f8c27d-7821-462c-bd17-2b7c2fb2726c",
+   "code": "ENV-037",
+   "tracking": "",
+   "casillero": "",
+   "tienda": "Tienda B",
+   "tipo": "Aéreo",
+   "fechaPedido": "2026-09-24",
+   "fechaCasillero": "",
+   "fechaEnvio": "2026-09-28",
+   "fechaEntrega": "2026-09-30",
+   "peso": 0.9,
+   "costoUsd": 15.5,
+   "tasaBcv": 36.5,
+   "tasaUsdt": 38.2,
+   "notas": "",
+   "prealertado": false,
+   "prealertaFecha": "",
+   "productos": [
+    {
+     "id": "1636df54-886f-4297-a06c-c6df51fdb37f",
+     "nombre": "Producto 1",
+     "valor": 9.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "b0eb4d41-788e-4e80-845a-fe3ee81775f8",
+     "nombre": "Producto 2",
+     "valor": 24.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "5217909a-f31a-4424-a226-0df8be680afc",
+     "nombre": "Producto 3",
+     "valor": 39.99,
+     "cant": 1,
+     "imagen": ""
+    }
+   ]
+  },
+  {
+   "id": "dd82c2f6-c2d9-402d-a3e1-c64f65f7a1c7",
+   "code": "ENV-038",
+   "tracking": "TRK100481",
+   "casillero": "Casillero Dos",
+   "tienda": "Tienda C",
+   "tipo": "Marítimo",
+   "fechaPedido": "2026-09-22",
+   "fechaCasillero": "2026-09-24",
+   "fechaEnvio": "",
+   "fechaEntrega": "",
+   "peso": 1.3,
+   "costoUsd": 19,
+   "tasaBcv": 36.5,
+   "tasaUsdt": 38.2,
+   "notas": "",
+   "prealertado": true,
+   "prealertaFecha": "2026-09-22",
+   "productos": [
+    {
+     "id": "ab6c34ce-eb04-4248-8e90-b63ce506b83b",
+     "nombre": "Producto 1",
+     "valor": 9.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "ad37c7be-df6d-4502-8ceb-73f44fee0c54",
+     "nombre": "Producto 2",
+     "valor": 24.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "1a35755c-54c1-4039-b139-0cbbfbd0872e",
+     "nombre": "Producto 3",
+     "valor": 39.99,
+     "cant": 1,
+     "imagen": ""
+    }
+   ]
+  },
+  {
+   "id": "7bca9d71-e418-4502-81cb-1ef81fee81ad",
+   "code": "ENV-039",
+   "tracking": "TRK100494",
+   "casillero": "Casillero Tres",
+   "tienda": "Tienda D",
+   "tipo": "Sin definir",
+   "fechaPedido": "2026-09-20",
+   "fechaCasillero": "2026-09-22",
+   "fechaEnvio": "2026-09-24",
+   "fechaEntrega": "",
+   "peso": 1.7,
+   "costoUsd": 22.5,
+   "tasaBcv": 36.5,
+   "tasaUsdt": 38.2,
+   "notas": "",
+   "prealertado": true,
+   "prealertaFecha": "2026-09-20",
+   "productos": [
+    {
+     "id": "8946f68a-db64-41b7-bdaa-c48dd312f0c8",
+     "nombre": "Producto 1",
+     "valor": 9.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "f2a9d849-88d1-4fdb-b001-02695eca41c9",
+     "nombre": "Producto 2",
+     "valor": 24.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "815e1c80-0689-4c6a-a25a-1f51a4e54ab7",
+     "nombre": "Producto 3",
+     "valor": 39.99,
+     "cant": 1,
+     "imagen": ""
+    }
+   ]
+  },
+  {
+   "id": "6b53b228-477c-46f9-963a-4f645ba8011d",
+   "code": "ENV-040",
+   "tracking": "TRK100507",
+   "casillero": "",
+   "tienda": "Tienda E",
+   "tipo": "Aéreo",
+   "fechaPedido": "2026-09-18",
+   "fechaCasillero": "",
+   "fechaEnvio": "",
+   "fechaEntrega": "",
+   "peso": 2.1,
+   "costoUsd": 26,
+   "tasaBcv": 36.5,
+   "tasaUsdt": 38.2,
+   "notas": "",
+   "prealertado": true,
+   "prealertaFecha": "2026-09-18",
+   "productos": [
+    {
+     "id": "cf743bba-3f86-4351-bfb3-239f30fbfb7d",
+     "nombre": "Producto 1",
+     "valor": 9.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "ac6e7151-697d-45f1-810b-db431ea85084",
+     "nombre": "Producto 2",
+     "valor": 24.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "b142d357-db99-4bf8-b2ac-52f22f872aa2",
+     "nombre": "Producto 3",
+     "valor": 39.99,
+     "cant": 1,
+     "imagen": ""
+    }
+   ]
+  },
+  {
+   "id": "9893e82f-f1f4-434d-a3c4-f74e99c2f4f6",
+   "code": "ENV-041",
+   "tracking": "TRK100520",
+   "casillero": "Casillero Dos",
+   "tienda": "Tienda A",
+   "tipo": "Marítimo",
+   "fechaPedido": "2026-09-16",
+   "fechaCasillero": "2026-09-18",
+   "fechaEnvio": "2026-09-20",
+   "fechaEntrega": "",
+   "peso": 2.5,
+   "costoUsd": 29.5,
+   "tasaBcv": 36.5,
+   "tasaUsdt": 38.2,
+   "notas": "",
+   "prealertado": false,
+   "prealertaFecha": "",
+   "productos": [
+    {
+     "id": "12a0a236-346c-4806-ac2a-e45fc69e7066",
+     "nombre": "Producto 1",
+     "valor": 9.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "aeadbe1e-026b-4507-af98-942df2f94237",
+     "nombre": "Producto 2",
+     "valor": 24.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "cbcc5138-34ee-4254-a02f-e7e8045d1168",
+     "nombre": "Producto 3",
+     "valor": 39.99,
+     "cant": 1,
+     "imagen": ""
+    }
+   ]
+  },
+  {
+   "id": "8aae35c0-b8de-40b5-84d8-70c745b59d6f",
+   "code": "ENV-042",
+   "tracking": "TRK100533",
+   "casillero": "Casillero Tres",
+   "tienda": "Tienda B",
+   "tipo": "Sin definir",
+   "fechaPedido": "2026-09-14",
+   "fechaCasillero": "2026-09-16",
+   "fechaEnvio": "",
+   "fechaEntrega": "",
+   "peso": 2.9,
+   "costoUsd": 33,
+   "tasaBcv": 36.5,
+   "tasaUsdt": 38.2,
+   "notas": "",
+   "prealertado": true,
+   "prealertaFecha": "2026-09-14",
+   "productos": [
+    {
+     "id": "980d6d88-60cb-4287-87e8-5b91df880088",
+     "nombre": "Producto 1",
+     "valor": 9.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "7c78765e-4820-44eb-9074-f8f5f4fe06f8",
+     "nombre": "Producto 2",
+     "valor": 24.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "d195f20b-2214-4a19-a2d3-fc802795e23c",
+     "nombre": "Producto 3",
+     "valor": 39.99,
+     "cant": 1,
+     "imagen": ""
+    }
+   ]
+  },
+  {
+   "id": "83e43288-cf51-4dc9-b467-f68a7e7b93a5",
+   "code": "ENV-043",
+   "tracking": "TRK100546",
+   "casillero": "",
+   "tienda": "Tienda C",
+   "tipo": "Aéreo",
+   "fechaPedido": "2026-09-12",
+   "fechaCasillero": "",
+   "fechaEnvio": "2026-09-16",
+   "fechaEntrega": "2026-09-18",
+   "peso": 0.5,
+   "costoUsd": 36.5,
+   "tasaBcv": 36.5,
+   "tasaUsdt": 38.2,
+   "notas": "",
+   "prealertado": true,
+   "prealertaFecha": "2026-09-12",
+   "productos": [
+    {
+     "id": "1c1d581a-fb9b-4756-9ed7-663df406b94f",
+     "nombre": "Producto 1",
+     "valor": 9.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "7ce52cd8-12c2-4348-bae7-e8b6e7ccfdef",
+     "nombre": "Producto 2",
+     "valor": 24.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "c5b358c8-de4b-471c-9350-044de04a5074",
+     "nombre": "Producto 3",
+     "valor": 39.99,
+     "cant": 1,
+     "imagen": ""
+    }
+   ]
+  },
+  {
+   "id": "a7474d6c-1c3e-420f-9249-16f6bafea172",
+   "code": "ENV-044",
+   "tracking": "TRK100559",
+   "casillero": "Casillero Dos",
+   "tienda": "Tienda D",
+   "tipo": "Marítimo",
+   "fechaPedido": "2026-09-10",
+   "fechaCasillero": "2026-09-12",
+   "fechaEnvio": "",
+   "fechaEntrega": "",
+   "peso": 0.9,
+   "costoUsd": 40,
+   "tasaBcv": 36.5,
+   "tasaUsdt": 38.2,
+   "notas": "",
+   "prealertado": true,
+   "prealertaFecha": "2026-09-10",
+   "productos": [
+    {
+     "id": "31f20044-bc95-497b-a889-db0409ccf44d",
+     "nombre": "Producto 1",
+     "valor": 9.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "5e70cea7-937f-48d6-a18e-95c3b20bf7d9",
+     "nombre": "Producto 2",
+     "valor": 24.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "b278f448-3c74-4b7b-b3a1-7d8635207f59",
+     "nombre": "Producto 3",
+     "valor": 39.99,
+     "cant": 1,
+     "imagen": ""
+    }
+   ]
+  },
+  {
+   "id": "ff0ae826-ad78-4dc0-b3d4-d6e3b799df16",
+   "code": "ENV-045",
+   "tracking": "TRK100572",
+   "casillero": "Casillero Tres",
+   "tienda": "Tienda E",
+   "tipo": "Sin definir",
+   "fechaPedido": "2026-09-08",
+   "fechaCasillero": "2026-09-10",
+   "fechaEnvio": "2026-09-12",
+   "fechaEntrega": "",
+   "peso": 1.3,
+   "costoUsd": 5,
+   "tasaBcv": 36.5,
+   "tasaUsdt": 38.2,
+   "notas": "",
+   "prealertado": false,
+   "prealertaFecha": "",
+   "productos": [
+    {
+     "id": "eb25f2d9-cdac-49f3-a6cc-362d000d752c",
+     "nombre": "Producto 1",
+     "valor": 9.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "3e408c47-9818-4094-b05d-28bbae0cb944",
+     "nombre": "Producto 2",
+     "valor": 24.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "0838db05-4ab6-45d1-88b7-27b36e4df089",
+     "nombre": "Producto 3",
+     "valor": 39.99,
+     "cant": 1,
+     "imagen": ""
+    }
+   ]
+  },
+  {
+   "id": "de3b08ee-3320-4beb-b46f-75fcf3ea068e",
+   "code": "ENV-046",
+   "tracking": "",
+   "casillero": "",
+   "tienda": "Tienda A",
+   "tipo": "Aéreo",
+   "fechaPedido": "2026-09-06",
+   "fechaCasillero": "",
+   "fechaEnvio": "",
+   "fechaEntrega": "",
+   "peso": 1.7,
+   "costoUsd": 8.5,
+   "tasaBcv": 36.5,
+   "tasaUsdt": 38.2,
+   "notas": "",
+   "prealertado": false,
+   "prealertaFecha": "2026-09-06",
+   "productos": [
+    {
+     "id": "23316282-62f0-4f14-a51a-2c3c52cc5d0c",
+     "nombre": "Producto 1",
+     "valor": 9.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "3f9b67f3-f4d2-4804-81ee-078b90c61c74",
+     "nombre": "Producto 2",
+     "valor": 24.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "9e3944ef-8c80-4277-a0fa-423d4a3bb81e",
+     "nombre": "Producto 3",
+     "valor": 39.99,
+     "cant": 1,
+     "imagen": ""
+    }
+   ]
+  },
+  {
+   "id": "d381b6d5-9721-4803-9c28-9704dc05ae6d",
+   "code": "ENV-047",
+   "tracking": "TRK100598",
+   "casillero": "Casillero Dos",
+   "tienda": "Tienda B",
+   "tipo": "Marítimo",
+   "fechaPedido": "2026-09-04",
+   "fechaCasillero": "2026-09-06",
+   "fechaEnvio": "2026-09-08",
+   "fechaEntrega": "",
+   "peso": 2.1,
+   "costoUsd": 12,
+   "tasaBcv": 36.5,
+   "tasaUsdt": 38.2,
+   "notas": "",
+   "prealertado": true,
+   "prealertaFecha": "2026-09-04",
+   "productos": [
+    {
+     "id": "85fd0241-2421-48c5-b614-98f4c4e9c1a6",
+     "nombre": "Producto 1",
+     "valor": 9.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "d8d21276-d6ba-4def-bad1-67652cb89642",
+     "nombre": "Producto 2",
+     "valor": 24.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "95871399-6960-46ee-8fff-da0923c12977",
+     "nombre": "Producto 3",
+     "valor": 39.99,
+     "cant": 1,
+     "imagen": ""
+    }
+   ]
+  },
+  {
+   "id": "f4987ff5-bfa9-42e6-992c-1a00e6a835de",
+   "code": "ENV-048",
+   "tracking": "TRK100611",
+   "casillero": "Casillero Tres",
+   "tienda": "Tienda C",
+   "tipo": "Sin definir",
+   "fechaPedido": "2026-09-02",
+   "fechaCasillero": "2026-09-04",
+   "fechaEnvio": "",
+   "fechaEntrega": "",
+   "peso": 2.5,
+   "costoUsd": 15.5,
+   "tasaBcv": 36.5,
+   "tasaUsdt": 38.2,
+   "notas": "",
+   "prealertado": true,
+   "prealertaFecha": "2026-09-02",
+   "productos": [
+    {
+     "id": "ac291a43-86bf-40ed-9017-00341d367cb5",
+     "nombre": "Producto 1",
+     "valor": 9.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "6a24c913-9ea7-4aa4-b267-5df3900fa2a3",
+     "nombre": "Producto 2",
+     "valor": 24.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "3464c58e-8a31-437d-99e4-9cc4017e31ad",
+     "nombre": "Producto 3",
+     "valor": 39.99,
+     "cant": 1,
+     "imagen": ""
+    }
+   ]
+  },
+  {
+   "id": "4cbb3056-73a9-4c3b-9a50-c9e07d713e30",
+   "code": "ENV-049",
+   "tracking": "TRK100624",
+   "casillero": "",
+   "tienda": "Tienda D",
+   "tipo": "Aéreo",
+   "fechaPedido": "2026-08-31",
+   "fechaCasillero": "",
+   "fechaEnvio": "2026-09-04",
+   "fechaEntrega": "2026-09-06",
+   "peso": 2.9,
+   "costoUsd": 19,
+   "tasaBcv": 36.5,
+   "tasaUsdt": 38.2,
+   "notas": "",
+   "prealertado": false,
+   "prealertaFecha": "",
+   "productos": [
+    {
+     "id": "bf215323-cf48-44c3-ad92-87394011d7f2",
+     "nombre": "Producto 1",
+     "valor": 9.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "f40feea6-ffd5-40ae-97c0-3565386ff569",
+     "nombre": "Producto 2",
+     "valor": 24.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "6fc9d722-d937-49b6-9ce1-87f18bb7b072",
+     "nombre": "Producto 3",
+     "valor": 39.99,
+     "cant": 1,
+     "imagen": ""
+    }
+   ]
+  },
+  {
+   "id": "b537d58b-04e8-4f6c-9623-3a6f09bc039b",
+   "code": "ENV-050",
+   "tracking": "TRK100637",
+   "casillero": "Casillero Dos",
+   "tienda": "Tienda E",
+   "tipo": "Marítimo",
+   "fechaPedido": "2026-08-29",
+   "fechaCasillero": "2026-08-31",
+   "fechaEnvio": "",
+   "fechaEntrega": "",
+   "peso": 0.5,
+   "costoUsd": 22.5,
+   "tasaBcv": 36.5,
+   "tasaUsdt": 38.2,
+   "notas": "",
+   "prealertado": true,
+   "prealertaFecha": "2026-08-29",
+   "productos": [
+    {
+     "id": "1c3ec07f-d1bc-4db8-b08d-ea6a7f0b0c21",
+     "nombre": "Producto 1",
+     "valor": 9.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "534ecd38-a224-44ed-9185-3d8dd2c3d78b",
+     "nombre": "Producto 2",
+     "valor": 24.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "c0f06f38-b4e5-4de8-96a8-da83dd3e7f29",
+     "nombre": "Producto 3",
+     "valor": 39.99,
+     "cant": 1,
+     "imagen": ""
+    }
+   ]
+  },
+  {
+   "id": "4044474f-c5c0-4216-8f03-934e8ca63e19",
+   "code": "ENV-051",
+   "tracking": "TRK100650",
+   "casillero": "Casillero Tres",
+   "tienda": "Tienda A",
+   "tipo": "Sin definir",
+   "fechaPedido": "2026-08-27",
+   "fechaCasillero": "2026-08-29",
+   "fechaEnvio": "2026-08-31",
+   "fechaEntrega": "",
+   "peso": 0.9,
+   "costoUsd": 26,
+   "tasaBcv": 36.5,
+   "tasaUsdt": 38.2,
+   "notas": "",
+   "prealertado": true,
+   "prealertaFecha": "2026-08-27",
+   "productos": [
+    {
+     "id": "b3c81033-e4fa-4efa-aa9d-d095c98df465",
+     "nombre": "Producto 1",
+     "valor": 9.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "32519bb4-0862-4197-9c1e-48a5df74a4b8",
+     "nombre": "Producto 2",
+     "valor": 24.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "25273b57-ac89-4545-b761-cb7eedf65f51",
+     "nombre": "Producto 3",
+     "valor": 39.99,
+     "cant": 1,
+     "imagen": ""
+    }
+   ]
+  },
+  {
+   "id": "80f4c420-5898-4779-a96e-a9618754cad9",
+   "code": "ENV-052",
+   "tracking": "TRK100663",
+   "casillero": "",
+   "tienda": "Tienda B",
+   "tipo": "Aéreo",
+   "fechaPedido": "2026-08-25",
+   "fechaCasillero": "",
+   "fechaEnvio": "",
+   "fechaEntrega": "",
+   "peso": 1.3,
+   "costoUsd": 29.5,
+   "tasaBcv": 36.5,
+   "tasaUsdt": 38.2,
+   "notas": "",
+   "prealertado": true,
+   "prealertaFecha": "2026-08-25",
+   "productos": [
+    {
+     "id": "c1662be5-0533-4eae-8270-cb7a1650c727",
+     "nombre": "Producto 1",
+     "valor": 9.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "f0a77498-caa4-4a44-81e2-04316c5dd821",
+     "nombre": "Producto 2",
+     "valor": 24.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "a9f197ef-03d1-4a7a-b332-b4b37d5e2905",
+     "nombre": "Producto 3",
+     "valor": 39.99,
+     "cant": 1,
+     "imagen": ""
+    }
+   ]
+  },
+  {
+   "id": "11772a23-27c3-483c-b6c5-d787d67ae873",
+   "code": "ENV-053",
+   "tracking": "TRK100676",
+   "casillero": "Casillero Dos",
+   "tienda": "Tienda C",
+   "tipo": "Marítimo",
+   "fechaPedido": "2026-08-23",
+   "fechaCasillero": "2026-08-25",
+   "fechaEnvio": "2026-08-27",
+   "fechaEntrega": "",
+   "peso": 1.7,
+   "costoUsd": 33,
+   "tasaBcv": 36.5,
+   "tasaUsdt": 38.2,
+   "notas": "",
+   "prealertado": false,
+   "prealertaFecha": "",
+   "productos": [
+    {
+     "id": "5c673aff-d8bf-41d7-8db5-862d2369bd59",
+     "nombre": "Producto 1",
+     "valor": 9.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "cefd7d61-9331-4da0-8faa-ba9587480352",
+     "nombre": "Producto 2",
+     "valor": 24.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "0d30f364-78c2-4292-b2ca-139aae5438bf",
+     "nombre": "Producto 3",
+     "valor": 39.99,
+     "cant": 1,
+     "imagen": ""
+    }
+   ]
+  },
+  {
+   "id": "3a8198b0-cfd6-4091-8bbe-e1cd525e3b4b",
+   "code": "ENV-054",
+   "tracking": "TRK100689",
+   "casillero": "Casillero Tres",
+   "tienda": "Tienda D",
+   "tipo": "Sin definir",
+   "fechaPedido": "2026-08-21",
+   "fechaCasillero": "2026-08-23",
+   "fechaEnvio": "",
+   "fechaEntrega": "",
+   "peso": 2.1,
+   "costoUsd": 36.5,
+   "tasaBcv": 36.5,
+   "tasaUsdt": 38.2,
+   "notas": "",
+   "prealertado": true,
+   "prealertaFecha": "2026-08-21",
+   "productos": [
+    {
+     "id": "1512ab98-56c3-4ced-b9be-13c26f7d044a",
+     "nombre": "Producto 1",
+     "valor": 9.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "07d195a5-a3b7-49af-bc20-45cec3e69d07",
+     "nombre": "Producto 2",
+     "valor": 24.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "62a398f7-6e11-4c0c-ab7d-58e50d8314fd",
+     "nombre": "Producto 3",
+     "valor": 39.99,
+     "cant": 1,
+     "imagen": ""
+    }
+   ]
+  },
+  {
+   "id": "6c7c26dd-4440-4b65-ba5b-1af6bc13dcbd",
+   "code": "ENV-055",
+   "tracking": "",
+   "casillero": "",
+   "tienda": "Tienda E",
+   "tipo": "Aéreo",
+   "fechaPedido": "2026-08-19",
+   "fechaCasillero": "",
+   "fechaEnvio": "2026-08-23",
+   "fechaEntrega": "2026-08-25",
+   "peso": 2.5,
+   "costoUsd": 40,
+   "tasaBcv": 36.5,
+   "tasaUsdt": 38.2,
+   "notas": "",
+   "prealertado": false,
+   "prealertaFecha": "2026-08-19",
+   "productos": [
+    {
+     "id": "4760baa0-f1cb-4d19-ba70-26b962b394a4",
+     "nombre": "Producto 1",
+     "valor": 9.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "4d4e1595-1e15-4f32-b50f-780b0bbeca64",
+     "nombre": "Producto 2",
+     "valor": 24.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "707c856e-5877-47e2-bb1e-0aec8d5f9a96",
+     "nombre": "Producto 3",
+     "valor": 39.99,
+     "cant": 1,
+     "imagen": ""
+    }
+   ]
+  },
+  {
+   "id": "3771789f-679a-43a6-bc02-4dd151c89d0c",
+   "code": "ENV-056",
+   "tracking": "TRK100715",
+   "casillero": "Casillero Dos",
+   "tienda": "Tienda A",
+   "tipo": "Marítimo",
+   "fechaPedido": "2026-08-17",
+   "fechaCasillero": "2026-08-19",
+   "fechaEnvio": "",
+   "fechaEntrega": "",
+   "peso": 2.9,
+   "costoUsd": 5,
+   "tasaBcv": 36.5,
+   "tasaUsdt": 38.2,
+   "notas": "",
+   "prealertado": true,
+   "prealertaFecha": "2026-08-17",
+   "productos": [
+    {
+     "id": "50e4be35-fdca-42dd-89d8-af67a7d943fb",
+     "nombre": "Producto 1",
+     "valor": 9.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "62dd85be-3acd-48eb-8412-a1381fbe24c0",
+     "nombre": "Producto 2",
+     "valor": 24.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "d646f601-7710-4feb-a460-a5aeb7b379bb",
+     "nombre": "Producto 3",
+     "valor": 39.99,
+     "cant": 1,
+     "imagen": ""
+    }
+   ]
+  },
+  {
+   "id": "cac594d2-5c3a-4137-9e71-7b462a04b8b8",
+   "code": "ENV-057",
+   "tracking": "TRK100728",
+   "casillero": "Casillero Tres",
+   "tienda": "Tienda B",
+   "tipo": "Sin definir",
+   "fechaPedido": "2026-08-15",
+   "fechaCasillero": "2026-08-17",
+   "fechaEnvio": "2026-08-19",
+   "fechaEntrega": "",
+   "peso": 0.5,
+   "costoUsd": 8.5,
+   "tasaBcv": 36.5,
+   "tasaUsdt": 38.2,
+   "notas": "",
+   "prealertado": false,
+   "prealertaFecha": "",
+   "productos": [
+    {
+     "id": "6e64e453-9079-4099-aba2-0d48041ac332",
+     "nombre": "Producto 1",
+     "valor": 9.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "72366da3-74d8-4f0a-bc41-cca0c55922d8",
+     "nombre": "Producto 2",
+     "valor": 24.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "efff0422-1c09-46a9-9753-9e588e6b4048",
+     "nombre": "Producto 3",
+     "valor": 39.99,
+     "cant": 1,
+     "imagen": ""
+    }
+   ]
+  },
+  {
+   "id": "7ed84b51-f5ae-4754-b046-f3fc47613a5b",
+   "code": "ENV-058",
+   "tracking": "TRK100741",
+   "casillero": "",
+   "tienda": "Tienda C",
+   "tipo": "Aéreo",
+   "fechaPedido": "2026-08-13",
+   "fechaCasillero": "",
+   "fechaEnvio": "",
+   "fechaEntrega": "",
+   "peso": 0.9,
+   "costoUsd": 12,
+   "tasaBcv": 36.5,
+   "tasaUsdt": 38.2,
+   "notas": "",
+   "prealertado": true,
+   "prealertaFecha": "2026-08-13",
+   "productos": [
+    {
+     "id": "cc83d535-7886-4b46-a312-7f02ec92cecb",
+     "nombre": "Producto 1",
+     "valor": 9.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "b96bff58-2b88-4e33-b969-55213304b8c6",
+     "nombre": "Producto 2",
+     "valor": 24.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "9e6d3c67-4dd0-4a53-9e4b-bc6885a27358",
+     "nombre": "Producto 3",
+     "valor": 39.99,
+     "cant": 1,
+     "imagen": ""
+    }
+   ]
+  },
+  {
+   "id": "b835e3fa-3021-4df9-a644-a2500b9a075c",
+   "code": "ENV-059",
+   "tracking": "TRK100754",
+   "casillero": "Casillero Dos",
+   "tienda": "Tienda D",
+   "tipo": "Marítimo",
+   "fechaPedido": "2026-08-11",
+   "fechaCasillero": "2026-08-13",
+   "fechaEnvio": "2026-08-15",
+   "fechaEntrega": "",
+   "peso": 1.3,
+   "costoUsd": 15.5,
+   "tasaBcv": 36.5,
+   "tasaUsdt": 38.2,
+   "notas": "",
+   "prealertado": true,
+   "prealertaFecha": "2026-08-11",
+   "productos": [
+    {
+     "id": "929ac584-6015-4398-a3b7-5541c674361f",
+     "nombre": "Producto 1",
+     "valor": 9.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "bf08c17d-9f80-4a10-837b-e7b2424f3930",
+     "nombre": "Producto 2",
+     "valor": 24.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "e4a53561-9f5d-467e-aadc-168396d94fbb",
+     "nombre": "Producto 3",
+     "valor": 39.99,
+     "cant": 1,
+     "imagen": ""
+    }
+   ]
+  },
+  {
+   "id": "12a6d08f-16ce-4305-b1b5-b6e03b16fd55",
+   "code": "ENV-060",
+   "tracking": "TRK100767",
+   "casillero": "Casillero Tres",
+   "tienda": "Tienda E",
+   "tipo": "Sin definir",
+   "fechaPedido": "2026-08-09",
+   "fechaCasillero": "2026-08-11",
+   "fechaEnvio": "",
+   "fechaEntrega": "",
+   "peso": 1.7,
+   "costoUsd": 19,
+   "tasaBcv": 36.5,
+   "tasaUsdt": 38.2,
+   "notas": "",
+   "prealertado": true,
+   "prealertaFecha": "2026-08-09",
+   "productos": [
+    {
+     "id": "e58a6953-bb3a-4f5b-b0a7-0193fe87d6b0",
+     "nombre": "Producto 1",
+     "valor": 9.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "33b47c69-c049-4443-b166-d3aa3b7c00b4",
+     "nombre": "Producto 2",
+     "valor": 24.99,
+     "cant": 1,
+     "imagen": ""
+    },
+    {
+     "id": "f2aa911b-c792-4071-b1bd-fb74952118ad",
+     "nombre": "Producto 3",
+     "valor": 39.99,
+     "cant": 1,
+     "imagen": ""
+    }
+   ]
+  }
+ ],
+ "direcciones": [
+  {
+   "id": "b56f085b-1b4b-4bae-8830-7962681cacb6",
+   "nombre": "Casillero Uno",
+   "subtitulo": "Miami, USA",
+   "filas": [
+    {
+     "k": "Casillero",
+     "v": "Ejemplo-000"
+    },
+    {
+     "k": "Nombre",
+     "v": "Nombre Apellido"
+    },
+    {
+     "k": "Teléfono",
+     "v": "000-000-0000"
+    },
+    {
+     "k": "Dirección",
+     "v": "Calle Ejemplo, edificio 1, piso 2"
+    },
+    {
+     "k": "Ciudad",
+     "v": "Ciudad de ejemplo"
+    },
+    {
+     "k": "País",
+     "v": "Estados Unidos"
+    }
+   ]
+  },
+  {
+   "id": "35ea8052-b9d4-458b-9208-2421149d1e53",
+   "nombre": "Casillero Dos",
+   "subtitulo": "Delaware, USA",
+   "filas": [
+    {
+     "k": "Casillero",
+     "v": "Ejemplo-000"
+    },
+    {
+     "k": "Nombre",
+     "v": "Nombre Apellido"
+    },
+    {
+     "k": "Teléfono",
+     "v": "000-000-0000"
+    },
+    {
+     "k": "Dirección",
+     "v": "Calle Ejemplo, edificio 1, piso 2"
+    },
+    {
+     "k": "Ciudad",
+     "v": "Ciudad de ejemplo"
+    },
+    {
+     "k": "País",
+     "v": "Estados Unidos"
+    }
+   ]
+  },
+  {
+   "id": "ab8b1beb-5916-4ff1-9270-6d5338dc7b13",
+   "nombre": "Casillero Tres",
+   "subtitulo": "Madrid, ES",
+   "filas": [
+    {
+     "k": "Casillero",
+     "v": "Ejemplo-000"
+    },
+    {
+     "k": "Nombre",
+     "v": "Nombre Apellido"
+    },
+    {
+     "k": "Teléfono",
+     "v": "000-000-0000"
+    },
+    {
+     "k": "Dirección",
+     "v": "Calle Ejemplo, edificio 1, piso 2"
+    },
+    {
+     "k": "Ciudad",
+     "v": "Ciudad de ejemplo"
+    },
+    {
+     "k": "País",
+     "v": "Estados Unidos"
+    }
+   ]
+  },
+  {
+   "id": "33c814b0-0bc8-4510-818d-740ae29b9cd0",
+   "nombre": "Casillero Uno",
+   "subtitulo": "Miami, USA",
+   "filas": [
+    {
+     "k": "Casillero",
+     "v": "Ejemplo-000"
+    },
+    {
+     "k": "Nombre",
+     "v": "Nombre Apellido"
+    },
+    {
+     "k": "Teléfono",
+     "v": "000-000-0000"
+    },
+    {
+     "k": "Dirección",
+     "v": "Calle Ejemplo, edificio 1, piso 2"
+    },
+    {
+     "k": "Ciudad",
+     "v": "Ciudad de ejemplo"
+    },
+    {
+     "k": "País",
+     "v": "Estados Unidos"
+    }
+   ]
+  },
+  {
+   "id": "0c81d972-1284-4d28-b091-f63275dfa9ef",
+   "nombre": "Casillero Dos",
+   "subtitulo": "Delaware, USA",
+   "filas": [
+    {
+     "k": "Casillero",
+     "v": "Ejemplo-000"
+    },
+    {
+     "k": "Nombre",
+     "v": "Nombre Apellido"
+    },
+    {
+     "k": "Teléfono",
+     "v": "000-000-0000"
+    },
+    {
+     "k": "Dirección",
+     "v": "Calle Ejemplo, edificio 1, piso 2"
+    },
+    {
+     "k": "Ciudad",
+     "v": "Ciudad de ejemplo"
+    },
+    {
+     "k": "País",
+     "v": "Estados Unidos"
+    }
+   ]
+  },
+  {
+   "id": "268a4733-a2f5-45b5-9be4-9389ced13232",
+   "nombre": "Casillero Tres",
+   "subtitulo": "Madrid, ES",
+   "filas": [
+    {
+     "k": "Casillero",
+     "v": "Ejemplo-000"
+    },
+    {
+     "k": "Nombre",
+     "v": "Nombre Apellido"
+    },
+    {
+     "k": "Teléfono",
+     "v": "000-000-0000"
+    },
+    {
+     "k": "Dirección",
+     "v": "Calle Ejemplo, edificio 1, piso 2"
+    },
+    {
+     "k": "Ciudad",
+     "v": "Ciudad de ejemplo"
+    },
+    {
+     "k": "País",
+     "v": "Estados Unidos"
+    }
+   ]
+  }
+ ]
+}

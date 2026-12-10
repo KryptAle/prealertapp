@@ -330,7 +330,7 @@ document.addEventListener('paste', async ev => {
   if (!file) return;
   ev.preventDefault();
   if (!pasteTarget){ toast('Haz clic en el recuadro de un producto y pega ahí'); return; }
-  await setImage(key, file);
+  await setImage(pasteTarget, file);
 });
 
 /* ---------------- filtering ---------------- */
