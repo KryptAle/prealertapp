@@ -453,8 +453,8 @@ function rowHtml(e){
         ? `<span class="trk" title="${esc(e.tracking)}">${esc(e.tracking)}</span>`
         : `<span class="trk none">sin tracking</span>`}${e.tipo && e.tipo !== 'Sin definir'
         ? `<span class="tipo">${TIPO_ICONS[e.tipo] || ''}${esc(e.tipo)}</span>` : ''}</div>
-      <div class="cell clamp2 c-cas" title="${esc(e.casillero||'Sin registrar')}">${esc(e.casillero || 'Sin registrar')}</div>
-      <div class="cell c-tie" title="${esc(e.tienda||'Sin registrar')}">${esc(e.tienda || 'Sin registrar')}</div>
+      <div class="cell clamp2 c-cas${e.casillero?"":" cell-empty"}" title="${esc(e.casillero||'Sin registrar')}">${esc(e.casillero || 'Sin registrar')}</div>
+      <div class="cell c-tie${e.tienda?"":" cell-empty"}" title="${esc(e.tienda||'Sin registrar')}">${esc(e.tienda || 'Sin registrar')}</div>
       <div class="c-est"><span class="pill ${tone}" data-cell="estado">${esc(st)}</span></div>
       <div class="pkg c-paq"><b data-cell="prods">${prods} producto${prods===1?'':'s'}</b><span data-cell="valor">${fmtUsd(valorEnvio(e))}</span></div>
       <div class="dias c-dia"><b data-cell="dias">${diasB}</b><span>${diasL}</span></div>
