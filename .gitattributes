@@ -1,0 +1,6 @@
+# Normaliza finales de línea para que el proyecto sea idéntico en Windows y Linux
+* text=auto eol=lf
+
+*.png binary
+*.ico binary
+*.db binary

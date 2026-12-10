@@ -1,0 +1,121 @@
+//! Almacén de imágenes direccionado por contenido.
+//!
+//! Cada imagen se guarda una sola vez con el nombre `<sha256>.bin`. Si dos
+//! productos usan la misma captura, comparten archivo; y como el nombre es el
+//! hash, sincronizar es copiar archivos que falten, nunca re-subir todo.
+
+use crate::{Error, Result};
+use base64::{engine::general_purpose::STANDARD as B64, Engine as _};
+use sha2::{Digest, Sha256};
+use std::path::Path;
+
+pub struct SavedBlob {
+    pub hash: String,
+    pub mime: String,
+    pub bytes: i64,
+}
+
+fn sha256_hex(bytes: &[u8]) -> String {
+    let mut h = Sha256::new();
+    h.update(bytes);
+    let digest = h.finalize();
+    let mut out = String::with_capacity(digest.len() * 2);
+    for b in digest {
+        use std::fmt::Write;
+        let _ = write!(out, "{b:02x}");
+    }
+    out
+}
+
+/// Convierte una data URL (`data:image/png;base64,...`) en un blob en disco.
+/// Devuelve el hash con el que se puede volver a leer.
+pub fn save_data_url(dir: &Path, data_url: &str) -> Result<SavedBlob> {
+    let comma = data_url
+        .find(',')
+        .ok_or_else(|| Error::Imagen("data URL sin coma separator".into()))?;
+    let header = &data_url[..comma];
+    let payload = &data_url[comma + 1..];
+
+    if !header.contains("base64") {
+        return Err(Error::Imagen("solo se admiten data URLs en base64".into()));
+    }
+
+    let mime = header
+        .strip_prefix("data:")
+        .and_then(|h| h.split(';').next())
+        .filter(|m| !m.is_empty())
+        .unwrap_or("image/jpeg")
+        .to_string();
+
+    let raw = B64
+        .decode(payload)
+        .map_err(|e| Error::Imagen(format!("base64 inválido: {e}")))?;
+
+    if raw.is_empty() {
+        return Err(Error::Imagen("la imagen está vacía".into()));
+    }
+
+    let hash = sha256_hex(&raw);
+    let path = dir.join(format!("{hash}.bin"));
+    if !path.exists() {
+        std::fs::write(&path, &raw)?;
+    }
+
+    Ok(SavedBlob {
+        hash,
+        mime,
+        bytes: raw.len() as i64,
+    })
+}
+
+/// Reconstruye la data URL a partir del blob en disco.
+pub fn read_data_url(dir: &Path, hash: &str, mime: &str) -> Result<String> {
+    let raw = std::fs::read(dir.join(format!("{hash}.bin")))?;
+    Ok(format!("data:{mime};base64,{}", B64.encode(raw)))
+}
+
+/// `true` si la cadena es una data URL de imagen ya codificada.
+pub fn is_data_url(s: &str) -> bool {
+    s.starts_with("data:")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn tmp() -> std::path::PathBuf {
+        let p = std::env::temp_dir().join(format!("prealertas-blobs-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&p).unwrap();
+        p
+    }
+
+    const PNG_1PX: &str = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+
+    #[test]
+    fn guarda_y_relee_la_misma_imagen() {
+        let dir = tmp();
+        let saved = save_data_url(&dir, PNG_1PX).unwrap();
+        assert_eq!(saved.mime, "image/png");
+        assert!(saved.bytes > 0);
+        let back = read_data_url(&dir, &saved.hash, &saved.mime).unwrap();
+        assert_eq!(back, PNG_1PX);
+    }
+
+    #[test]
+    fn dos_guardados_del_mismo_bytes_dan_el_mismo_hash() {
+        let dir = tmp();
+        let a = save_data_url(&dir, PNG_1PX).unwrap();
+        let b = save_data_url(&dir, PNG_1PX).unwrap();
+        assert_eq!(a.hash, b.hash);
+        let files = std::fs::read_dir(&dir).unwrap().count();
+        assert_eq!(files, 1, "debe haber un solo archivo para la misma imagen");
+    }
+
+    #[test]
+    fn rechaza_data_url_invalida() {
+        let dir = tmp();
+        assert!(save_data_url(&dir, "hola").is_err());
+        assert!(save_data_url(&dir, "data:image/png,hola").is_err());
+        assert!(save_data_url(&dir, "data:image/png;base64,@@@").is_err());
+    }
+}

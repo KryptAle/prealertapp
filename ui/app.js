@@ -1,0 +1,1111 @@
+
+let SEED = { envios: [], direcciones: [] };
+const KEY = 'prealertas.v1';
+
+const CASILLEROS = ['Sin registrar','Zoom','Wedenvíos','LibertyExpress USA','LibertyExpress España','One Way Cargo','Otra'];
+const TIENDAS = ['Sin registrar','AliExpress','Amazon','eBay','MercadoLibre','Temu','Shein','Otra'];
+const TIPOS = ['Sin definir','Aéreo','Marítimo','Terrestre'];
+const CLIP_ICON = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
+
+const DIR_SEED = [
+  { id:'zoom', nombre:'Zoom', subtitulo:'USA · Miami', filas:[
+    { k:'Nombre', v:'NOMBRE APELLIDO' },
+    { k:'Dirección', v:'2240 NW, 114th Ave' },
+    { k:'Código', v:'GUA-520789' },
+    { k:'Unit', v:'ZOOM-GUA' },
+    { k:'Ciudad', v:'Miami, Florida 33192' },
+    { k:'Teléfono', v:'305-592-3972' }
+  ]},
+  { id:'wedenvios', nombre:'Wedenvíos', subtitulo:'Colombia · Cúcuta', filas:[
+    { k:'Nombre', v:'CODIGO - Nombre Apellido' },
+    { k:'Dirección', v:'PARQUE EMPRESARIAL BOCONO, BODEGA 14' },
+    { k:'Dirección 2', v:'ANILLO VIAL ORIENTAL #7N-51' },
+    { k:'Sector', v:'Bocono' },
+    { k:'Departamento', v:'Norte de Santander' },
+    { k:'Municipio', v:'Cucuta' },
+    { k:'Código postal', v:'540004' },
+    { k:'Teléfono', v:'+57 3024877981' }
+  ]},
+  { id:'liberty-usa', nombre:'LibertyExpress', subtitulo:'USA · Doral, FL', filas:[
+    { k:'Full Name', v:'Nombre Apellido' },
+    { k:'Address Line 1', v:'8952 NW 24th Ter, Doral, FL 33172' },
+    { k:'Address Line 2', v:'VE-7438326' },
+    { k:'City', v:'Doral' },
+    { k:'State', v:'Florida' },
+    { k:'ZIP', v:'33172' },
+    { k:'Country', v:'United States' },
+    { k:'Phone', v:'(305) 5009199' }
+  ]},
+  { id:'liberty-es', nombre:'LibertyExpress', subtitulo:'España · Lugo', filas:[
+    { k:'Nombre', v:'Nombre Apellido' },
+    { k:'Dirección L1', v:'Calle Camino Real 13, Galerías, local 6, 27004, Lugo' },
+    { k:'Dirección L2', v:'VE-7438326' },
+    { k:'Ciudad', v:'' },
+    { k:'Provincia', v:'' },
+    { k:'ZIP', v:'27004' },
+    { k:'País', v:'España' },
+    { k:'Phone', v:'+34 685864492' }
+  ]},
+  { id:'oneway-maritimo', nombre:'One Way Cargo · Marítimo', subtitulo:'USA · Miami', filas:[
+    { k:'Name', v:'MARITIMO - CODIGO - Nombre Apellido' },
+    { k:'Address', v:'8440 NW 66th St.' },
+    { k:'City', v:'Miami' },
+    { k:'State', v:'Florida' },
+    { k:'Zip Code', v:'33195' },
+    { k:'Phone', v:'(305) 999 1745' }
+  ]},
+  { id:'oneway-aereo', nombre:'One Way Cargo · Aéreo', subtitulo:'USA · Miami', filas:[
+    { k:'Name', v:'AEREO - CODIGO - Nombre Apellido' },
+    { k:'Address', v:'8440 NW 66th St.' },
+    { k:'City', v:'Miami' },
+    { k:'State', v:'Florida' },
+    { k:'Zip Code', v:'33195' },
+    { k:'Phone', v:'(305) 999 1745' }
+  ]}
+];
+const TIPO_ICONS = {
+  'Aéreo': '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12 22 2l-7 20-4.2-7.3L2 12z"/></svg>',
+  'Marítimo': '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 18c2.2-2.2 4.4-2.2 6.6 0s4.4 2.2 6.6 0 4.4-2.2 6.6 0"/><path d="M4 14V8l8-4 8 4v6"/></svg>',
+  'Terrestre': '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h11v9H3zM14 10h4l3 3v2h-7z"/><circle cx="7" cy="18.5" r="1.6"/><circle cx="17.5" cy="18.5" r="1.6"/></svg>'
+};
+
+const STATUS = {
+  'En tránsito al casillero':'blue',
+  'En casillero (listo)':'amber',
+  'En tránsito a VZLA':'blue',
+  'Entregado en VZLA':'green',
+  'Retrasado (+45 días)':'red',
+  'Sin casillero asignado':'gray'
+};
+const TABS = [
+  { id:'all', label:'Todas', tone:'' },
+  { id:'casillero', label:'En casillero', tone:'amber' },
+  { id:'transito', label:'En tránsito', tone:'' },
+  { id:'entregado', label:'Entregados', tone:'green' },
+  { id:'retrasado', label:'Retrasados', tone:'red' },
+  { id:'sincas', label:'Sin casillero', tone:'' },
+  { id:'prealerta', label:'Prealertados', tone:'green' },
+  { id:'sinprealerta', label:'Sin prealerta', tone:'red' }
+];
+
+/* ---------------- state ---------------- */
+let state = normalize({ envios: [], direcciones: [] });
+let view = 'envios';
+let tab = 'all';
+let fCasillero = '';
+let fTienda = '';
+let orden = 'reciente';
+let query = '';
+const expanded = new Set();
+const checked = new Set();
+let pasteTarget = null;
+
+function normalize(d){
+  if (!Array.isArray(d.envios)) d.envios = [];
+  if (!Array.isArray(d.direcciones) || !d.direcciones.length) d.direcciones = JSON.parse(JSON.stringify(DIR_SEED));
+  for (const e of d.envios){
+    const costoLegacy = Number(e.costoBs) > 0;
+    if (e.tasaBcv == null) e.tasaBcv = costoLegacy ? (d.tasa != null ? d.tasa : null) : null;
+    if (e.tasaUsdt == null) e.tasaUsdt = costoLegacy ? (d.tasa != null ? d.tasa : null) : null;
+    if (e.costoUsd == null){
+      e.costoUsd = (costoLegacy && Number(e.tasaBcv) > 0)
+        ? Math.round((Number(e.costoBs) / Number(e.tasaBcv)) * 100) / 100
+        : null;
+      // si no hay tasa con la que convertir, el monto viejo no se pierde: queda anotado
+      if (e.costoUsd == null && costoLegacy){
+        const marca = 'Costo envío original:';
+        if (!String(e.notas || '').includes(marca)){
+          e.notas = (e.notas ? e.notas + ' — ' : '') + marca + ' ' + Number(e.costoBs).toFixed(2) + ' Bs (cárgalo de nuevo en USD)';
+        }
+      }
+    }
+    delete e.costoBs;
+    if (!e.code) e.code = e.id || 'ENV-000';
+    if (!e.id || /^ENV-\d+$/.test(e.id)) e.id = newId();
+    if (!Array.isArray(e.productos)) e.productos = [];
+    for (const p of e.productos){ if (!p.id) p.id = newId(); }
+    if (e.prealertado == null) e.prealertado = false;
+    if (!e.tipo) e.tipo = 'Sin definir';
+    for (const p of e.productos){ if (!p.imagen) p.imagen = ''; }
+  }
+  return d;
+}
+const TAURI = typeof window !== 'undefined' && window.__TAURI__ && window.__TAURI__.core;
+const STORE = {
+  async load(){
+    if (TAURI){
+      try { return await TAURI.invoke('load_state'); }
+      catch (e) { console.error('load_state', e); }
+    }
+    try {
+      const raw = localStorage.getItem(KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch (e) { return null; }
+  },
+  async save(data){
+    if (TAURI){
+      try { await TAURI.invoke('save_state', { data }); return; }
+      catch (e) { console.error('save_state', e); toast('No se pudo guardar: ' + e); return; }
+    }
+    try { localStorage.setItem(KEY, JSON.stringify(data)); }
+    catch (e) { toast('No se pudo guardar (¿imágenes muy grandes?)'); }
+  }
+};
+
+let saveTimer = null;
+function save(){
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => { STORE.save(state); }, 200);
+}
+
+/* ---------------- helpers ---------------- */
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const num = v => { const n = Number(v); return isFinite(n) ? n : 0; };
+const fmtUsd = n => '$' + num(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const fmtBs = n => num(n).toLocaleString('es-VE',{minimumFractionDigits:2,maximumFractionDigits:2}) + ' Bs';
+const fmtDate = s => {
+  const d = s ? s.split('-') : null;
+  if (!d || d.length !== 3) return '—';
+  const meses = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+  return Number(d[2]) + ' ' + (meses[Number(d[1])-1] || '') + ' ' + d[0];
+};
+const today = () => { const d = new Date(); return new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())); };
+const dparse = s => { if(!s) return null; const p = s.split('-').map(Number); if(p.length!==3||!p[0]||!p[1]||!p[2]) return null; return new Date(Date.UTC(p[0],p[1]-1,p[2])); };
+const daysBetween = (a,b) => a && b ? Math.round((b-a)/86400000) : null;
+
+function statusOf(e){
+  if (e.fechaEntrega) return 'Entregado en VZLA';
+  if (e.fechaEnvio) return 'En tránsito a VZLA';
+  if ((e.casillero||'Sin registrar') === 'Sin registrar') return 'Sin casillero asignado';
+  if (e.fechaCasillero) return 'En casillero (listo)';
+  const d = daysBetween(dparse(e.fechaPedido), today());
+  if (d !== null && d > 45) return 'Retrasado (+45 días)';
+  return 'En tránsito al casillero';
+}
+function diasCasillero(e){
+  const p = dparse(e.fechaPedido); if (!p) return null;
+  const c = dparse(e.fechaCasillero);
+  return c ? daysBetween(p,c) : daysBetween(p,today());
+}
+function diasEsperando(e){
+  if ((e.casillero||'Sin registrar') === 'Sin registrar') return null;
+  const c = dparse(e.fechaCasillero);
+  if (!c || e.fechaEnvio) return null;
+  return daysBetween(c,today());
+}
+function diasTotal(e){
+  const p = dparse(e.fechaPedido), k = dparse(e.fechaEntrega);
+  return (p && k) ? daysBetween(p,k) : null;
+}
+function valorEnvio(e){ return (e.productos||[]).reduce((a,p) => a + num(p.valor) * (num(p.cant)||1), 0); }
+function costoBs(e){
+  const t = num(e.tasaBcv), u = num(e.costoUsd);
+  return (t > 0 && u > 0) ? u * t : null;
+}
+function costoUsdt(e){
+  const b = costoBs(e), t = num(e.tasaUsdt);
+  return (b !== null && t > 0) ? b / t : null;
+}
+function envioById(id){ return state.envios.find(e => e.id === id) || null; }
+function newId(){
+  try { return crypto.randomUUID(); }
+  catch (e) { return 'id-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10); }
+}
+function nextEnvioCode(){
+  let max = 0;
+  for (const e of state.envios){
+    const m = /^ENV-(\d+)$/.exec(e.code || e.id || '');
+    if (m) max = Math.max(max, Number(m[1]));
+  }
+  return 'ENV-' + String(max + 1).padStart(3, '0');
+}
+function nextProdId(){ return newId(); }
+let toastTimer = null;
+function toast(msg){
+  const t = $('#toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2400);
+}
+
+/* ---------------- theme ---------------- */
+const THEME_KEY = 'prealertas.theme';
+const ICON_SUN = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
+const ICON_MOON = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>';
+function currentTheme(){ try { return localStorage.getItem(THEME_KEY) || 'dark'; } catch(e) { return 'dark'; } }
+function applyTheme(t){
+  document.documentElement.setAttribute('data-theme', t);
+  try { localStorage.setItem(THEME_KEY, t); } catch(e) {}
+  const b = $('#themeBtn');
+  if (b){ b.innerHTML = t === 'dark' ? ICON_SUN : ICON_MOON; b.title = t === 'dark' ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'; }
+  document.querySelectorAll('[data-theme-set]').forEach(x => x.classList.toggle('dark', x.dataset.themeSet === t));
+}
+function toggleTheme(){ applyTheme(currentTheme() === 'dark' ? 'light' : 'dark'); }
+
+/* ---------------- imágenes ---------------- */
+const IMG_MAX = 260;   // lado mayor al guardar; mantiene la proporción original
+function shrinkImage(file){
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = reject;
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = reject;
+      img.onload = () => {
+        try {
+          const w = img.width || img.naturalWidth;
+          const h = img.height || img.naturalHeight;
+          const scale = Math.min(1, IMG_MAX / Math.max(w, h));
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.max(1, Math.round(w * scale));
+          canvas.height = Math.max(1, Math.round(h * scale));
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          resolve(canvas.toDataURL('image/jpeg', 0.75));
+        } catch (err) { reject(err); }
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+function productAt(key){
+  const parts = String(key).split(':');
+  const e = envioById(parts[0]);
+  if (!e || !e.productos) return null;
+  const p = e.productos[Number(parts[1])];
+  return p ? { e, p } : null;
+}
+async function setImage(key, file){
+  const hit = productAt(key);
+  if (!hit){ toast('No encontré ese producto'); return; }
+  try {
+    hit.p.imagen = await shrinkImage(file);
+    save(); renderRows();
+    toast('Imagen pegada · ' + (hit.p.nombre ? hit.p.nombre.slice(0, 28) : 'producto'));
+  } catch (err) { toast('No se pudo procesar la imagen'); }
+}
+document.addEventListener('paste', async ev => {
+  const items = ev.clipboardData && ev.clipboardData.items;
+  if (!items) return;
+  let file = null;
+  for (const it of items) if (it.type && it.type.indexOf('image/') === 0) { file = it.getAsFile(); break; }
+  if (!file) return;
+  ev.preventDefault();
+  if (!pasteTarget){ toast('Haz clic en el recuadro de un producto y pega ahí'); return; }
+  await setImage(pasteTarget, file);
+});
+
+/* ---------------- filtering ---------------- */
+function tabMatch(e, id){
+  const st = statusOf(e);
+  switch(id){
+    case 'casillero': return st === 'En casillero (listo)';
+    case 'transito': return st === 'En tránsito al casillero' || st === 'En tránsito a VZLA';
+    case 'entregado': return st === 'Entregado en VZLA';
+    case 'retrasado': return st === 'Retrasado (+45 días)';
+    case 'sincas': return st === 'Sin casillero asignado';
+    case 'prealerta': return !!e.prealertado;
+    // sin tracking no se puede prealertar: esos no cuentan como pendientes
+    case 'sinprealerta': return !!e.tracking && !e.prealertado;
+    default: return true;
+  }
+}
+function visible(){
+  const q = query.trim().toLowerCase();
+  let list = state.envios.filter(e => {
+    if (!tabMatch(e, tab)) return false;
+    if (fCasillero && (e.casillero||'Sin registrar') !== fCasillero) return false;
+    if (fTienda && (e.tienda||'Sin registrar') !== fTienda) return false;
+    if (!q) return true;
+    return [e.id,e.tracking,e.casillero,e.tienda,e.notas]
+      .concat((e.productos||[]).map(p => p.nombre)).join(' ').toLowerCase().includes(q);
+  });
+  const cmp = {
+    reciente: (a,b) => (b.fechaPedido||'').localeCompare(a.fechaPedido||''),
+    antiguo:  (a,b) => (a.fechaPedido||'').localeCompare(b.fechaPedido||''),
+    valor:    (a,b) => valorEnvio(b) - valorEnvio(a),
+    espera:   (a,b) => (diasEsperando(b) ?? -1) - (diasEsperando(a) ?? -1)
+  }[orden];
+  return list.sort(cmp);
+}
+
+/* ---------------- render ---------------- */
+function renderTabs(){
+  $('#tabs').innerHTML = TABS.map(t => {
+    const n = t.id === 'all' ? state.envios.length : state.envios.filter(e => tabMatch(e,t.id)).length;
+    return `<button class="tab ${tab===t.id?'on':''}" data-tab="${t.id}">
+      ${t.label}<span class="badge${t.id==='all'?'':' '+t.tone}">${n}</span></button>`;
+  }).join('');
+}
+function headFilter(id, options, active, title){
+  return `<div class="fbtn ${active?'on':''}" title="${esc(title)}">${FUNNEL_ICON}${CHEV_ICON}
+    <select id="${id}">${options}</select></div>`;
+}
+function renderHeadRow(list){
+  const items = list || visible();
+  const casOpts = ['<option value="">Todos los casilleros</option>']
+    .concat(CASILLEROS.map(c => `<option value="${esc(c)}" ${fCasillero===c?'selected':''}>${esc(c)}</option>`)).join('');
+  const tieOpts = ['<option value="">Todas las tiendas</option>']
+    .concat(TIENDAS.map(c => `<option value="${esc(c)}" ${fTienda===c?'selected':''}>${esc(c)}</option>`)).join('');
+  const ordOpts = ORDENES.map(o => `<option value="${o.v}" ${orden===o.v?'selected':''}>${o.l}</option>`).join('');
+  const allChk = items.length > 0 && items.every(e => checked.has(e.id));
+  $('#listHead').innerHTML = `
+    <div><input type="checkbox" id="chkAll" ${allChk?'checked':''}></div>
+    <div></div>
+    <div class="th"><span class="th-lbl">Envío / Fecha</span>${headFilter('fOrden', ordOpts, orden!=='reciente', 'Ordenar')}</div>
+    <div class="th"><span class="th-lbl">Tracking</span></div>
+    <div class="th"><span class="th-lbl ${fCasillero?'act':''}" title="${esc(fCasillero||'Casillero')}">${esc(fCasillero || 'Casillero')}</span>${headFilter('fCasillero', casOpts, !!fCasillero, 'Filtrar por casillero')}</div>
+    <div class="th"><span class="th-lbl ${fTienda?'act':''}" title="${esc(fTienda||'Tienda')}">${esc(fTienda || 'Tienda')}</span>${headFilter('fTienda', tieOpts, !!fTienda, 'Filtrar por tienda')}</div>
+    <div class="th"><span class="th-lbl">Estado</span></div>
+    <div class="th"><span class="th-lbl">Paquete</span></div>
+    <div class="th"><span class="th-lbl">Días</span></div>
+    <div></div>`;
+}
+function renderHead(){
+  const titulos = { envios:'Envíos', resumen:'Resumen', casilleros:'Casilleros', ajustes:'Ajustes' };
+  $('#pageTitle').textContent = titulos[view] || 'Envíos';
+  $('#exportBtn').style.display = view === 'envios' ? '' : 'none';
+  const sm = $('#searchMini');
+  if (sm) sm.style.display = view === 'envios' ? '' : 'none';
+  const nb = $('#newBtn'), lbl = $('#newBtnLbl');
+  if (nb && lbl){
+    if (view === 'envios'){ nb.style.display = ''; lbl.textContent = 'Nuevo envío'; }
+    else if (view === 'casilleros'){ nb.style.display = ''; lbl.textContent = 'Nuevo casillero'; }
+    else nb.style.display = 'none';
+  }
+}
+
+const TYPE_ICON = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8v8a2 2 0 0 1-1 1.73l-7 4a2 2 0 0 1-2 0l-7-4A2 2 0 0 1 3 16V8a2 2 0 0 1 1-1.73l7-4a2 2 0 0 1 2 0l7 4A2 2 0 0 1 21 8z"/><path d="m3.3 7 8.7 5 8.7-5M12 22V12"/></svg>';
+const FUNNEL_ICON = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M3 6h13M8 12h11M13 18h6"/></svg>';
+const CHEV_ICON = '<svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg>';
+const ORDENES = [
+  { v:'reciente', l:'Más recientes' },
+  { v:'antiguo',  l:'Más antiguos' },
+  { v:'valor',    l:'Mayor valor' },
+  { v:'espera',   l:'Más días esperando' }
+];
+const CHECK_ICON = '<svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="m5 13 4 4L19 7"/></svg>';
+const X_ICON = '<svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>';
+
+function preBadge(e){
+  return `<button class="pre ${e.prealertado?'on':'off'}" data-pre="${esc(e.id)}" title="${e.prealertado?'Quitar prealerta':'Marcar como prealertado'}">
+    ${e.prealertado ? CHECK_ICON + 'Prealertado' : X_ICON + 'Sin prealerta'}</button>`;
+}
+
+function rowHtml(e){
+  const st = statusOf(e);
+  const tone = STATUS[st] || 'gray';
+  const prods = (e.productos||[]).length;
+  const dEsp = diasEsperando(e), dCas = diasCasillero(e);
+  const isOpen = expanded.has(e.id);
+  const isChk = checked.has(e.id);
+  const diasB = dEsp !== null ? (dEsp + ' d') : (dCas !== null ? (dCas + ' d') : '—');
+  const diasL = dEsp !== null ? 'esperando' : (dCas !== null ? 'al casillero' : '');
+
+  return `<div class="row-card ${isOpen?'open':''}" data-id="${esc(e.id)}">
+    <div class="row-main">
+      <div class="c-chk"><input type="checkbox" data-chk="${esc(e.id)}" ${isChk?'checked':''}></div>
+      <div><div class="type ${tone}">${TYPE_ICON}</div></div>
+      <div class="ord">
+        <b>${esc(e.code || e.id)}</b>
+        <span>${fmtDate(e.fechaPedido)}</span>
+        ${e.tracking ? preBadge(e) : ''}
+      </div>
+      <div>${e.tracking
+        ? `<span class="trk" title="${esc(e.tracking)}">${esc(e.tracking)}</span>`
+        : `<span class="trk none">sin tracking</span>`}${e.tipo && e.tipo !== 'Sin definir'
+        ? `<span class="tipo">${TIPO_ICONS[e.tipo] || ''}${esc(e.tipo)}</span>` : ''}</div>      <div class="cell clamp2" title="${esc(e.casillero||'Sin registrar')}">${esc(e.casillero || 'Sin registrar')}</div>
+      <div class="cell" title="${esc(e.tienda||'Sin registrar')}">${esc(e.tienda || 'Sin registrar')}</div>
+      <div><span class="pill ${tone}" data-cell="estado">${esc(st)}</span></div>
+      <div class="pkg"><b data-cell="prods">${prods} producto${prods===1?'':'s'}</b><span data-cell="valor">${fmtUsd(valorEnvio(e))}</span></div>
+      <div class="dias"><b data-cell="dias">${diasB}</b><span>${diasL}</span></div>
+      <div><button class="expbtn" data-exp="${esc(e.id)}" title="Ver detalle">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg>
+      </button></div>
+    </div>
+    <div class="row-panel">${isOpen ? panelHtml(e) : ''}</div>
+  </div>`;
+}
+
+function panelHtml(e){
+  const dCas = diasCasillero(e), dEsp = diasEsperando(e), dTot = diasTotal(e);
+  const cBs = costoBs(e), cU = costoUsdt(e);
+  const kg = num(e.peso);
+  const prods = e.productos || [];
+  const total = valorEnvio(e);
+
+  return `<div class="panel-inner" data-panel="${esc(e.id)}">
+    <div class="top-row">
+      <div class="fields" style="width:100%">
+        <div class="field f-wide"><label>Tracking</label>
+          <input class="mono" data-f="tracking" value="${esc(e.tracking||'')}" placeholder="Número de guía del courier" spellcheck="false" autocomplete="off"></div>
+        <div class="field"><label>Casillero</label>
+          <select data-f="casillero">${CASILLEROS.map(c => `<option ${c===e.casillero?'selected':''}>${esc(c)}</option>`).join('')}</select></div>
+        <div class="field"><label>Tienda</label>
+          <select data-f="tienda">${TIENDAS.map(c => `<option ${c===e.tienda?'selected':''}>${esc(c)}</option>`).join('')}</select></div>
+        <div class="field"><label>Tipo de envío</label>
+          <select data-f="tipo">${TIPOS.map(c => `<option ${c===(e.tipo||'Sin definir')?'selected':''}>${esc(c)}</option>`).join('')}</select></div>
+        <div class="field"><label>Fecha de pedido</label>
+          <input type="date" data-f="fechaPedido" value="${esc(e.fechaPedido||'')}"></div>
+        <div class="field"><label>Llegó al casillero</label>
+          <input type="date" data-f="fechaCasillero" value="${esc(e.fechaCasillero||'')}"></div>
+        <div class="field"><label>Enviado a VZLA</label>
+          <input type="date" data-f="fechaEnvio" value="${esc(e.fechaEnvio||'')}"></div>
+        <div class="field"><label>Entregado en VZLA</label>
+          <input type="date" data-f="fechaEntrega" value="${esc(e.fechaEntrega||'')}"></div>
+        <div class="field"><label>Peso (kg)</label>
+          <input type="number" step="0.01" min="0" data-f="peso" value="${e.peso ?? ''}" placeholder="0.00"></div>
+        <div class="field"><label>Costo de envío ($ BCV)</label>
+          <input type="number" step="0.01" min="0" data-f="costoUsd" value="${e.costoUsd ?? ''}" placeholder="0.00"></div>
+        <div class="field"><label>Tasa BCV</label>
+          <input type="number" step="0.01" min="0" data-f="tasaBcv" value="${e.tasaBcv ?? ''}" placeholder="0.00"></div>
+        <div class="field"><label>Tasa USDT</label>
+          <input type="number" step="0.01" min="0" data-f="tasaUsdt" value="${e.tasaUsdt ?? ''}" placeholder="0.00"></div>
+      </div>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><b data-s="dCas">${dCas ?? '—'}</b><small>Días al casillero</small></div>
+      <div class="stat"><b data-s="dEsp">${dEsp ?? '—'}</b><small>Días esperando</small></div>
+      <div class="stat"><b data-s="dTot">${dTot ?? '—'}</b><small>Días a VZLA</small></div>
+      <div class="stat money"><b data-s="cBs">${cBs!==null?fmtBs(cBs):'—'}</b><small>Costo en bolívares</small></div>
+      <div class="stat money"><b data-s="cUsdt">${cU!==null?fmtUsd(cU):'—'}</b><small>Costo en USDT</small></div>
+      <div class="stat money"><b data-s="kgUsdt">${(kg>0&&cU!==null)?fmtUsd(cU/kg):'—'}</b><small>Por kg · USDT</small></div>
+    </div>
+
+    <div class="sec">
+      <div class="sec-h">
+        <h4>${prods.length === 1 ? 'Producto' : 'Productos'}</h4>
+        <button class="btn sm dark" data-act="add" data-id="${esc(e.id)}">+ Añadir</button>
+      </div>
+      <div class="ph"><span></span><span>Descripción</span><span>USDT</span><span></span></div>
+      <div data-prods="${esc(e.id)}">
+        ${prods.length ? prods.map((p,i) => {
+          const key = e.id + ':' + i;
+          return `
+          <div class="prod" data-pi="${i}">
+            <div class="pthumb ${pasteTarget===key?'armed':''}" data-img="${esc(key)}" tabindex="0" title="Clic aquí y pega con Ctrl+V">
+              ${p.imagen ? `<img src="${p.imagen}" alt="">` : `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>`}
+            </div>
+            <input data-pf="nombre" value="${esc(p.nombre||'')}" placeholder="Nombre del producto">
+            <input class="num" data-pf="valor" type="number" step="0.01" min="0" value="${p.valor ?? ''}" placeholder="0.00">
+            <button class="del" data-act="delprod" data-id="${esc(e.id)}" data-del="${i}" title="Quitar">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+            </button>
+          </div>`;
+        }).join('') : `<div style="padding:14px 2px;color:var(--faint);font-size:13px">Sin productos cargados.</div>`}
+      </div>
+      <div class="ptotal"><span>Total en productos</span><b data-s="total">${fmtUsd(total)}</b></div>
+    </div>
+
+    <div class="sec">
+      <div class="sec-h"><h4>Notas</h4></div>
+      <div class="field">
+        <textarea data-f="notas" placeholder="Tracking alterno, incidencias, número de guía del casillero…">${esc(e.notas||'')}</textarea>
+      </div>
+    </div>
+
+    <div class="p-actions">
+      ${(!e.tracking && !e.prealertado)
+        ? `<button class="btn sm" data-pre="${esc(e.id)}" disabled title="Añade el tracking para poder prealertar">Marcar prealerta</button>`
+        : `<button class="btn sm ${e.prealertado?'':'dark'}" data-pre="${esc(e.id)}">${e.prealertado ? 'Prealertado · quitar' : 'Marcar prealerta'}</button>`}
+      <div style="flex:1"></div>
+      <button class="btn sm" data-act="dup" data-id="${esc(e.id)}">Duplicar</button>
+      <button class="btn sm danger" data-act="delenv" data-id="${esc(e.id)}">Eliminar envío</button>
+    </div>
+  </div>`;
+}
+
+function renderRows(){
+  const list = visible();
+  renderHeadRow(list);
+  const host = $('#rows');
+  const empty = $('#tableEmpty');
+  if (!list.length){
+    host.innerHTML = '';
+    empty.innerHTML = `<div class="empty">
+      <div class="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></div>
+      <h3>Sin resultados</h3><p>Prueba con otra pestaña, otro filtro o limpia la búsqueda.</p></div>`;
+  } else {
+    empty.innerHTML = '';
+    host.innerHTML = list.map(rowHtml).join('');
+  }
+  renderBulk();
+}
+function renderBulk(){
+  const n = checked.size;
+  $('#bulk').classList.toggle('on', n > 0);
+  $('#bulkCount').textContent = n;
+  const w = $('#bulkWord');
+  if (w) w.textContent = n === 1 ? 'seleccionado' : 'seleccionados';
+  const all = visible();
+  const allChk = $('#chkAll');
+  if (allChk) allChk.checked = all.length > 0 && all.every(e => checked.has(e.id));
+}
+
+const CAS_COLORS = {
+  'Sin registrar':'#94A3B8',
+  'Zoom':'#7C3AED',
+  'Wedenvíos':'#EAB308',
+  'LibertyExpress USA':'#2563EB',
+  'LibertyExpress España':'#0D9488',
+  'One Way Cargo':'#EA580C',
+  'Otra':'#DB2777'
+};
+function donutHtml(items, total, cap){
+  const R = 72, C = 2 * Math.PI * R, GAP = 2.4;
+  if (!total) {
+    return `<svg viewBox="0 0 200 200" class="donut">
+      <circle cx="100" cy="100" r="${R}" fill="none" stroke="var(--line)" stroke-width="26"></circle>
+      <text x="100" y="106" text-anchor="middle" class="donut-lbl">Sin datos</text></svg>`;
+  }
+  let acc = 0;
+  const segs = items.filter(it => it.value > 0).map(it => {
+    const sweep = (it.value / total) * C;
+    const len = Math.max(0.6, sweep - GAP);
+    const off = -acc;
+    acc += sweep;
+    return `<circle cx="100" cy="100" r="${R}" fill="none" stroke="${it.color}" stroke-width="26"
+      stroke-dasharray="${len.toFixed(2)} ${(C - len).toFixed(2)}"
+      stroke-dashoffset="${off.toFixed(2)}" transform="rotate(-90 100 100)"></circle>`;
+  }).join('');
+  return `<svg viewBox="0 0 200 200" class="donut">
+    <circle cx="100" cy="100" r="${R}" fill="none" stroke="var(--line)" stroke-width="26"></circle>
+    ${segs}
+    <text x="100" y="95" text-anchor="middle" class="donut-lbl">${esc(cap || 'Total')}</text>
+    <text x="100" y="122" text-anchor="middle" class="donut-num">${total}</text>
+  </svg>`;
+}
+
+function bars(rows){  const max = Math.max(1, ...rows.map(r => r.value));
+  return rows.map(r => `<div class="rline">
+    <div class="lbl" title="${esc(r.label)}">${esc(r.label)}</div>
+    <div class="bar"><i style="width:${Math.round(r.value/max*100)}%"></i></div>
+    <b>${r.display || fmtUsd(r.value)}</b>
+  </div>`).join('') || `<div style="color:var(--faint);font-size:13px">Sin datos.</div>`;
+}
+function renderResumen(){
+  const total = state.envios.reduce((a,e) => a + valorEnvio(e), 0);
+  const enCas = state.envios.filter(e => statusOf(e) === 'En casillero (listo)');
+  const valCas = enCas.reduce((a,e) => a + valorEnvio(e), 0);
+  const entr = state.envios.filter(e => statusOf(e) === 'Entregado en VZLA').length;
+  const prods = state.envios.reduce((a,e) => a + (e.productos||[]).length, 0);
+  const cUsd = state.envios.reduce((a,e) => a + (num(e.costoUsd) || 0), 0);
+  const cUsdt = state.envios.reduce((a,e) => a + (costoUsdt(e) || 0), 0);
+  const conCosto = state.envios.filter(e => num(e.costoUsd) > 0).length;
+
+  $('#kpiGrid').innerHTML = `
+    <div class="kpi"><small>Total comprado</small><b>${fmtUsd(total)}</b><i>${prods} productos</i></div>
+    <div class="kpi"><small>En casillero</small><b>${fmtUsd(valCas)}</b><i>${enCas.length} envíos esperando</i></div>
+    <div class="kpi"><small>Entregados</small><b>${entr}</b><i>de ${state.envios.length} envíos</i></div>
+    <div class="kpi"><small>Costo de envío ($ BCV)</small><b>${fmtUsd(cUsd)}</b><i>${conCosto} envíos con costo</i></div>
+    <div class="kpi"><small>Costo de envío (USDT)</small><b>${fmtUsd(cUsdt)}</b><i>según la tasa de cada envío</i></div>`;
+
+  const cas = {};
+  for (const e of state.envios){
+    const k = e.casillero || 'Sin registrar';
+    cas[k] = cas[k] || { n:0, v:0 };
+    cas[k].n++; cas[k].v += valorEnvio(e);
+  }
+
+  // dona: cantidad de envíos por casillero
+  const donutItems = Object.entries(cas)
+    .map(([k, v]) => ({ label: k, value: v.n, color: CAS_COLORS[k] || '#64748B' }))
+    .sort((a, b) => b.value - a.value);
+  const totalEnvios = donutItems.reduce((a, b) => a + b.value, 0);
+  const dHost = $('#donutCasillero');
+  if (dHost) dHost.innerHTML = donutHtml(donutItems, totalEnvios, 'Total');
+  const lHost = $('#legendCasillero');
+  if (lHost) lHost.innerHTML = donutItems.map(it =>
+    `<div class="lg"><i style="background:${it.color}"></i><span>${esc(it.label)}</span><b>${it.value}</b></div>`).join('');
+
+  $('#byCasillero').innerHTML = bars(Object.entries(cas).sort((a,b)=>b[1].v-a[1].v)
+    .map(([k,v]) => ({ label: k + '  ·  ' + v.n + ' envíos', value: v.v })));
+
+  $('#byEstado').innerHTML = bars(Object.entries(
+    state.envios.reduce((acc,e) => { const s = statusOf(e); acc[s] = (acc[s]||0)+1; return acc; }, {})
+  ).sort((a,b)=>b[1]-a[1]).map(([k,n]) => ({ label: k, value: n, display: String(n) })));
+
+  const anios = {};
+  for (const e of state.envios){
+    const y = (e.fechaPedido||'').slice(0,4) || '—';
+    anios[y] = (anios[y]||0) + valorEnvio(e);
+  }
+  $('#byAnio').innerHTML = bars(Object.entries(anios).sort().map(([k,v]) => ({ label: k, value: v })));
+}
+
+function renderAjustes(){
+  const prods = state.envios.reduce((a,e) => a + (e.productos||[]).length, 0);
+  const conImg = state.envios.reduce((a,e) => a + (e.productos||[]).filter(p => p.imagen).length, 0);
+  const preal = state.envios.filter(e => e.prealertado).length;
+  $('#ajCount').textContent = state.envios.length + ' envíos';
+  $('#ajInfo').textContent = `${state.envios.length} envíos · ${prods} productos · ${conImg} con imagen · ${preal} prealertados. Guardado en este navegador.`;
+}
+
+function copyText(txt, msg){
+  const ok = () => toast(msg || 'Copiado');
+  const fallback = () => {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = txt;
+      ta.style.position = 'fixed'; ta.style.top = '-1000px'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      ok();
+    } catch (e) { toast('No se pudo copiar'); }
+  };
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(txt).then(ok).catch(fallback);
+      return;
+    }
+  } catch (e) {}
+  fallback();
+}
+
+function renderCasilleros(){
+  const dirs = state.direcciones || [];
+  $('#dirGrid').innerHTML = dirs.map(d => `
+    <div class="dir-card" data-dir="${esc(d.id)}">
+      <div class="dir-h">
+        <div style="flex:1;min-width:0">
+          <input class="dh dh-title" data-dirname value="${esc(d.nombre || '')}" placeholder="Nombre del casillero" spellcheck="false">
+          <input class="dh dh-sub" data-dirsub value="${esc(d.subtitulo || '')}" placeholder="País · ciudad" spellcheck="false">
+        </div>
+        <button class="btn sm" data-copyall="${esc(d.id)}">${CLIP_ICON} Copiar</button>
+      </div>
+      <div class="dir-body">
+        ${(d.filas || []).map((f, i) => `
+          <div class="dir-row" data-row="${i}">
+            <input class="k" data-f="k" value="${esc(f.k || '')}" placeholder="Campo" spellcheck="false">
+            <input class="v" data-f="v" value="${esc(f.v || '')}" placeholder="Valor" spellcheck="false">
+            <button class="dir-copy" data-copyrow="${esc(d.id)}" data-i="${i}" title="Copiar valor">${CLIP_ICON}</button>
+            <button class="dir-del" data-delrow="${esc(d.id)}" data-i="${i}" title="Quitar campo">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+            </button>
+          </div>`).join('')}
+      </div>
+      <div class="dir-foot">
+        <button class="btn sm plain" data-addrow="${esc(d.id)}">+ Añadir línea</button>
+        <div style="flex:1"></div>
+        <span style="font-size:11.5px;color:var(--faint)">${(d.filas || []).length} campos</span>
+        <button class="btn sm danger" data-delcard="${esc(d.id)}" title="Eliminar este casillero">Eliminar</button>
+      </div>
+    </div>`).join('');
+}
+
+function newCasillero(){
+  state.direcciones = state.direcciones || [];
+  const id = newId();
+  state.direcciones.push({
+    id, nombre:'Nuevo casillero', subtitulo:'',
+    filas:[ { k:'Nombre', v:'' }, { k:'Dirección', v:'' }, { k:'Ciudad', v:'' }, { k:'Teléfono', v:'' } ]
+  });
+  save(); renderCasilleros();
+  const el = document.querySelector(`[data-dir="${CSS.escape(id)}"] input.dh-title`);
+  if (el){ el.focus(); el.select(); }
+  toast('Casillero agregado');
+}
+
+function render(){
+  renderHead();
+  document.querySelectorAll('.rail-item').forEach(b => b.classList.toggle('on', b.dataset.view === view));
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('on'));
+  $('#view' + view[0].toUpperCase() + view.slice(1)).classList.add('on');
+  if (view === 'envios'){ renderTabs(); renderRows(); }
+  else if (view === 'resumen') renderResumen();
+  else if (view === 'casilleros') renderCasilleros();
+  else renderAjustes();
+}
+
+/* actualización fina: no re-renderiza para no perder el foco */
+function refreshRow(id){
+  const e = envioById(id); if (!e) return;
+  const card = document.querySelector(`.row-card[data-id="${CSS.escape(id)}"]`);
+  const panel = document.querySelector(`[data-panel="${CSS.escape(id)}"]`);
+  const st = statusOf(e), tone = STATUS[st] || 'gray';
+
+  if (card){
+    const pill = card.querySelector('[data-cell="estado"]');
+    if (pill){ pill.textContent = st; pill.className = 'pill ' + tone; }
+    const tech = card.querySelector('.type');
+    if (tech) tech.className = 'type ' + tone;
+
+    // el tracking se edita en el panel: reflejarlo en la fila sin redibujar
+    const trkEl = card.querySelector('.trk');
+    if (trkEl){
+      const t = (e.tracking || '').trim();
+      trkEl.textContent = t || 'sin tracking';
+      trkEl.classList.toggle('none', !t);
+      if (t) trkEl.setAttribute('title', t); else trkEl.removeAttribute('title');
+    }
+    // el badge de prealerta solo existe cuando hay tracking
+    const ordCell = card.querySelector('.ord');
+    if (ordCell){
+      const badge = ordCell.querySelector('.pre');
+      if (!e.tracking){
+        if (badge) badge.remove();
+      } else if (!badge){
+        ordCell.insertAdjacentHTML('beforeend', preBadge(e));
+      } else {
+        badge.className = 'pre ' + (e.prealertado ? 'on' : 'off');
+        badge.innerHTML = e.prealertado ? CHECK_ICON + 'Prealertado' : X_ICON + 'Sin prealerta';
+        badge.title = e.prealertado ? 'Quitar prealerta' : 'Marcar como prealertado';
+      }
+    }
+
+    const pr = (e.productos||[]).length;
+    const pEl = card.querySelector('[data-cell="prods"]'); if (pEl) pEl.textContent = pr + ' producto' + (pr===1?'':'s');
+    const vEl = card.querySelector('[data-cell="valor"]'); if (vEl) vEl.textContent = fmtUsd(valorEnvio(e));
+    const dEsp = diasEsperando(e), dCas = diasCasillero(e);
+    const dEl = card.querySelector('[data-cell="dias"]');
+    if (dEl) dEl.textContent = dEsp !== null ? (dEsp+' d') : (dCas !== null ? (dCas+' d') : '—');
+  }
+  if (panel){
+    const set = (k, v) => { const el = panel.querySelector(`[data-s="${k}"]`); if (el) el.textContent = v; };
+    set('dCas', diasCasillero(e) ?? '—');
+    set('dEsp', diasEsperando(e) ?? '—');
+    set('dTot', diasTotal(e) ?? '—');
+    const cBs = costoBs(e), cU = costoUsdt(e), kg = num(e.peso);
+    set('cBs', cBs !== null ? fmtBs(cBs) : '—');
+    set('cUsdt', cU !== null ? fmtUsd(cU) : '—');
+    set('kgUsdt', (kg>0 && cU!==null) ? fmtUsd(cU/kg) : '—');
+    set('total', fmtUsd(valorEnvio(e)));
+
+    const pbtn = panel.querySelector('.p-actions [data-pre]');
+    if (pbtn){
+      const puede = !!e.tracking || !!e.prealertado;
+      pbtn.disabled = !puede;
+      pbtn.title = puede ? '' : 'Añade el tracking para poder prealertar';
+      pbtn.className = 'btn sm' + (e.prealertado ? '' : (puede ? ' dark' : ''));
+      pbtn.textContent = e.prealertado ? 'Prealertado · quitar' : 'Marcar prealerta';
+    }
+  }
+  renderTabs(); renderHead();
+}
+
+function toggleOpen(id){
+  hidePrev();
+  if (expanded.has(id)) expanded.delete(id);
+  else { expanded.add(id); pasteTarget = null; }
+  renderRows();
+}
+function togglePrealerta(id){
+  const e = envioById(id); if (!e) return;
+  if (!e.tracking && !e.prealertado){ toast('Añade el tracking antes de prealertar'); return; }
+  e.prealertado = !e.prealertado;
+  e.prealertaFecha = e.prealertado ? new Date().toISOString().slice(0,10) : '';
+  save(); renderTabs(); renderRows();
+  toast(e.prealertado ? 'Envío marcado como prealertado' : 'Prealerta quitada');
+}
+
+/* ---------------- events ---------------- */
+$('#tabs').addEventListener('click', ev => {
+  const b = ev.target.closest('[data-tab]'); if (!b) return;
+  tab = b.dataset.tab; renderTabs(); renderRows();
+});
+$('#listHead').addEventListener('change', ev => {
+  const t = ev.target;
+  if (t.id === 'chkAll'){
+    const all = visible();
+    if (t.checked) all.forEach(e => checked.add(e.id));
+    else all.forEach(e => checked.delete(e.id));
+    renderRows(); return;
+  }
+  if (t.id === 'fCasillero'){ fCasillero = t.value; renderRows(); return; }
+  if (t.id === 'fTienda'){ fTienda = t.value; renderRows(); return; }
+  if (t.id === 'fOrden'){ orden = t.value; renderRows(); return; }
+});
+$('#q').addEventListener('input', ev => { query = ev.target.value; renderRows(); });
+
+/* un solo manejador: checkbox o fila completa */
+$('#rows').addEventListener('click', ev => {
+  const chk = ev.target.closest('[data-chk]');
+  if (chk){
+    const id = chk.dataset.chk;
+    if (chk.checked) checked.add(id); else checked.delete(id);
+    renderBulk();
+    return;
+  }
+  if (ev.target.closest('[data-act]')) return;         // botones del panel (otro listener)
+  const pre = ev.target.closest('[data-pre]');
+  if (pre){ togglePrealerta(pre.dataset.pre); return; }
+  const panel = ev.target.closest('.row-panel');
+  if (panel){
+    const img = ev.target.closest('[data-img]');
+    if (img){ pasteTarget = img.dataset.img; armImage(); }
+    return;                                            // clics dentro del panel no colapsan
+  }
+  const card = ev.target.closest('.row-card');
+  if (card) toggleOpen(card.dataset.id);
+});
+
+function armImage(){
+  document.querySelectorAll('.pthumb').forEach(el => el.classList.toggle('armed', el.dataset.img === pasteTarget));
+}
+
+/* vista previa de las imágenes del paquete al pasar el mouse */
+let hpTimer = null, hpId = null;
+function hidePrev(){
+  clearTimeout(hpTimer);
+  hpId = null;
+  const el = $('#hoverPrev');
+  if (el) el.classList.remove('on');
+}
+function showPrev(id, card){
+  if (expanded.has(id)) return;            // 18: con la tarjeta abierta ya se ven las imágenes
+  const e = envioById(id);
+  if (!e) return;
+  const imgs = (e.productos || []).filter(p => p.imagen);
+  if (!imgs.length) return;
+  const el = $('#hoverPrev');
+  if (!el) return;
+  const shown = imgs.slice(0, 6);
+  const extra = imgs.length - shown.length;
+  el.innerHTML = `<div class="hp-cap">${imgs.length} imagen${imgs.length===1?'':'es'}${extra>0?' · +'+extra+' más':''}</div>
+    <div class="hp-grid">${shown.map(p => `<div class="hp-item"><img src="${p.imagen}" alt=""></div>`).join('')}</div>`;
+  el.classList.add('on');
+  const r = card.getBoundingClientRect();
+  const w = el.offsetWidth || 240, h = el.offsetHeight || 150;
+  let left = r.left + 40;
+  if (left + w > window.innerWidth - 12) left = Math.max(12, window.innerWidth - w - 12);
+  // 19: se coloca debajo de la fila para no tapar sus datos
+  let top = r.bottom + 10;
+  if (top + h > window.innerHeight - 12) top = Math.max(12, r.top - h - 10);
+  el.style.left = left + 'px';
+  el.style.top = top + 'px';
+}
+$('#rows').addEventListener('mouseover', ev => {
+  if (ev.target.closest('.row-panel')) { hidePrev(); return; }
+  const card = ev.target.closest('.row-card');
+  if (!card) { hidePrev(); return; }
+  if (expanded.has(card.dataset.id)) { hidePrev(); return; }   // 18
+  if (card.dataset.id === hpId) return;
+  clearTimeout(hpTimer);
+  hpId = card.dataset.id;
+  hpTimer = setTimeout(() => showPrev(card.dataset.id, card), 170);
+});
+$('#rows').addEventListener('mouseleave', hidePrev);
+$('.main').addEventListener('scroll', hidePrev);
+$('.list-scroll').addEventListener('scroll', hidePrev);
+
+/* acciones del panel */
+$('#rows').addEventListener('click', ev => {
+  const act = ev.target.closest('[data-act]');
+  if (!act) return;
+  const kind = act.dataset.act;
+  const id = act.dataset.id;
+  const e = envioById(id);
+  if (kind === 'add' && e){
+    e.productos.push({ id: nextProdId(), nombre:'', valor:null, cant:1 });
+    save(); renderRows();
+    const inputs = document.querySelectorAll(`[data-prods="${CSS.escape(id)}"] input[data-pf="nombre"]`);
+    if (inputs.length) inputs[inputs.length-1].focus();
+  } else if (kind === 'delprod' && e){
+    e.productos.splice(Number(act.dataset.del), 1);
+    save(); renderRows();
+  } else if (kind === 'dup' && e){
+    const copy = JSON.parse(JSON.stringify(e));
+    copy.id = newId(); copy.code = nextEnvioCode(); copy.tracking = '';
+    copy.fechaCasillero = ''; copy.fechaEnvio = ''; copy.fechaEntrega = '';
+    copy.productos = (copy.productos||[]).map(p => ({ ...p, id: nextProdId() }));
+    state.envios.push(copy);
+    expanded.add(copy.id); pasteTarget = null;
+    save(); render(); toast('Envío duplicado');
+  } else if (kind === 'delenv' && e){
+    if (!confirm('¿Eliminar el envío ' + (e.code || id) + ' y sus productos?')) return;
+    state.envios = state.envios.filter(x => x.id !== id);
+    expanded.delete(id); checked.delete(id);
+    save(); render(); toast('Envío eliminado');
+  }
+});
+
+$('#bulkClear').addEventListener('click', () => { checked.clear(); renderRows(); });
+$('#bulkDel').addEventListener('click', () => {
+  if (!checked.size) return;
+  if (!confirm('¿Eliminar ' + checked.size + ' envío(s) y sus productos?')) return;
+  state.envios = state.envios.filter(e => !checked.has(e.id));
+  checked.forEach(id => expanded.delete(id));
+  checked.clear();
+  save(); render(); toast('Envíos eliminados');
+});
+
+/* inputs del panel */
+$('#rows').addEventListener('input', ev => {
+  const inp = ev.target;
+  const panel = inp.closest('[data-panel]');
+  if (!panel) return;
+  const id = panel.dataset.panel;
+  const e = envioById(id); if (!e) return;
+
+  const pf = inp.dataset.pf;
+  if (pf){
+    const prodRow = inp.closest('[data-pi]');
+    const i = Number(prodRow.dataset.pi);
+    e.productos[i][pf] = inp.type === 'number' ? (inp.value === '' ? null : num(inp.value)) : inp.value;
+    save(); refreshRow(id); return;
+  }
+  const f = inp.dataset.f;
+  if (f){
+    e[f] = inp.type === 'number' ? (inp.value === '' ? null : num(inp.value)) : inp.value;
+    save(); refreshRow(id);
+  }
+});
+$('#rows').addEventListener('change', ev => {
+  const inp = ev.target;
+  if (inp.tagName === 'SELECT' && inp.dataset.f){
+    const panel = inp.closest('[data-panel]'); if (!panel) return;
+    const e = envioById(panel.dataset.panel); if (!e) return;
+    e[inp.dataset.f] = inp.value;
+    save(); refreshRow(e.id);
+  }
+});
+
+$('#newBtn').addEventListener('click', () => {
+  if (view === 'casilleros'){ newCasillero(); return; }
+  const last = state.envios[state.envios.length - 1];
+  const e = {
+    id: newId(), code: nextEnvioCode(), tracking:'', casillero:'Sin registrar', tienda:'Sin registrar',
+    fechaPedido: new Date().toISOString().slice(0,10),
+    fechaCasillero:'', fechaEnvio:'', fechaEntrega:'',
+    peso:null, costoUsd:null,
+    tasaBcv: last ? last.tasaBcv : null,
+    tasaUsdt: last ? last.tasaUsdt : null,
+    tipo: last && last.tipo ? last.tipo : 'Sin definir',
+    imagen:'', notas:'', productos:[]
+  };
+  state.envios.push(e);
+  expanded.add(e.id); pasteTarget = null;
+  tab = 'all'; fCasillero = ''; fTienda = ''; query = '';
+  $('#q').value = '';
+  view = 'envios';
+  save(); render();
+  const card = document.querySelector(`.row-card[data-id="${CSS.escape(e.id)}"]`);
+  if (card) card.scrollIntoView({ block:'center', behavior:'smooth' });
+  toast('Envío creado');
+});
+
+document.querySelector('.rail').addEventListener('click', ev => {
+  const b = ev.target.closest('[data-view]'); if (!b) return;
+  view = b.dataset.view; render();
+});
+
+/* direcciones de casilleros */
+$('#dirGrid').addEventListener('input', ev => {
+  const inp = ev.target;
+  const card = inp.closest('[data-dir]'); if (!card) return;
+  const d = (state.direcciones || []).find(x => x.id === card.dataset.dir);
+  if (!d) return;
+  if (inp.hasAttribute('data-dirname')){ d.nombre = inp.value; save(); return; }
+  if (inp.hasAttribute('data-dirsub')){ d.subtitulo = inp.value; save(); return; }
+  if (inp.dataset.f !== 'k' && inp.dataset.f !== 'v') return;
+  const row = inp.closest('[data-row]');
+  const i = Number(row.dataset.row);
+  if (!d.filas[i]) return;
+  d.filas[i][inp.dataset.f] = inp.value;
+  save();
+});
+$('#dirGrid').addEventListener('click', ev => {
+  const add = ev.target.closest('[data-addrow]');
+  if (add){
+    const d = (state.direcciones || []).find(x => x.id === add.dataset.addrow);
+    if (d){ d.filas.push({ k:'', v:'' }); save(); renderCasilleros(); }
+    return;
+  }
+  const delRow = ev.target.closest('[data-delrow]');
+  if (delRow){
+    const d = (state.direcciones || []).find(x => x.id === delRow.dataset.delrow);
+    if (d){ d.filas.splice(Number(delRow.dataset.i), 1); save(); renderCasilleros(); }
+    return;
+  }
+  const delCard = ev.target.closest('[data-delcard]');
+  if (delCard){
+    const d = (state.direcciones || []).find(x => x.id === delCard.dataset.delcard);
+    if (!d) return;
+    if (!confirm('¿Eliminar el casillero "' + (d.nombre || 'sin nombre') + '"? Se perderán sus datos.')) return;
+    state.direcciones = state.direcciones.filter(x => x.id !== d.id);
+    save(); renderCasilleros(); toast('Casillero eliminado');
+    return;
+  }
+  const all = ev.target.closest('[data-copyall]');
+  if (all){
+    const d = (state.direcciones || []).find(x => x.id === all.dataset.copyall);
+    if (!d) return;
+    const txt = (d.filas || []).map(f => (f.k ? f.k + ': ' : '') + (f.v || '')).join('\n');
+    copyText(txt, 'Dirección de ' + d.nombre + ' copiada');
+    return;
+  }
+  const one = ev.target.closest('[data-copyrow]');
+  if (one){
+    const d = (state.direcciones || []).find(x => x.id === one.dataset.copyrow);
+    const f = d && d.filas[Number(one.dataset.i)];
+    if (f && f.v) copyText(f.v, 'Copiado');
+  }
+});
+
+$('#themeBtn').addEventListener('click', toggleTheme);
+document.querySelectorAll('[data-theme-set]').forEach(b => {
+  b.addEventListener('click', () => applyTheme(b.dataset.themeSet));
+});
+
+/* arrastrar y soltar imagen */
+document.addEventListener('dragover', ev => {
+  if (ev.target.closest && ev.target.closest('[data-img]')) ev.preventDefault();
+});
+document.addEventListener('drop', async ev => {
+  const box = ev.target.closest && ev.target.closest('[data-img]');
+  if (!box) return;
+  ev.preventDefault();
+  const file = ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files[0];
+  if (file && file.type.indexOf('image/') === 0) await setImage(box.dataset.img, file);
+});
+
+function doExport(){
+  const blob = new Blob([JSON.stringify(state, null, 2)], { type:'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'prealertas-' + new Date().toISOString().slice(0,10) + '.json';
+  a.click(); URL.revokeObjectURL(a.href);
+  toast('Respaldo descargado');
+}
+$('#exportBtn').addEventListener('click', doExport);
+$('#exportBtn2').addEventListener('click', doExport);
+$('#importBtn').addEventListener('click', () => $('#fileIn').click());
+$('#fileIn').addEventListener('change', async ev => {
+  const f = ev.target.files[0]; if (!f) return;
+  try {
+    const d = JSON.parse(await f.text());
+    if (!d || !Array.isArray(d.envios)) throw new Error('El archivo no tiene envíos');
+    state = normalize(d); expanded.clear(); checked.clear();
+    save(); render(); toast('Datos importados');
+  } catch (err) { toast('No se pudo importar: ' + err.message); }
+  ev.target.value = '';
+});
+$('#resetBtn').addEventListener('click', () => {
+  if (!confirm('Se perderán tus cambios y volverán los 60 envíos originales. ¿Continuar?')) return;
+  state = normalize(JSON.parse(JSON.stringify(SEED)));
+  expanded.clear(); checked.clear();
+  save(); render(); toast('Datos restablecidos');
+});
+document.addEventListener('keydown', ev => {
+  if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'k'){
+    ev.preventDefault(); $('#q').focus(); $('#q').select();
+  }
+});
+
+async function boot(){
+  try {
+    if (!SEED.envios.length){
+      const r = await fetch('./seed.json');
+      if (r.ok) SEED = await r.json();
+    }
+  } catch (e) { console.warn('seed', e); }
+  let saved = null;
+  try { saved = await STORE.load(); } catch (e) { console.warn('load', e); }
+  state = normalize(saved || JSON.parse(JSON.stringify(SEED)));
+  applyTheme(currentTheme());
+  render();
+}
+boot();

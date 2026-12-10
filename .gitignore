@@ -1,0 +1,28 @@
+# Builds
+node_modules/
+dist/
+*.log
+
+# Rust / Tauri
+target/
+src-tauri/target/
+src-tauri/gen/
+*.exe
+*.msi
+*.dmg
+*.AppImage
+*.deb
+*.apk
+*.aab
+
+# Base de datos y blobs locales de desarrollo
+*.db
+*.db-wal
+*.db-shm
+blobs/
+
+# Sistema
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
