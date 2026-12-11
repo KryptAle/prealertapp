@@ -119,6 +119,7 @@ function armarPulsacionLarga(){
     pressTimer = setTimeout(() => {
       modoSel = true;
       checked.add(card.dataset.id);
+      try { history.pushState({ sel: 1 }, ''); } catch (e) {}
       if (navigator.vibrate) navigator.vibrate(20);
       renderRows();
     }, 420);
@@ -272,6 +273,25 @@ function costoUsdt(e){
   const b = costoBs(e), t = num(e.tasaUsdt);
   return (b !== null && t > 0) ? b / t : null;
 }
+function casilleroNombres(){
+  const deDir = (state.direcciones || [])
+    .filter(d => d && d.nombre)
+    .map(d => d.subtitulo ? d.nombre + ' (' + d.subtitulo + ')' : d.nombre);
+  return deDir.length ? deDir : CASILLEROS;
+}
+
+function valoresCasillero(){
+  const usados = state.envios.map(e => e.casillero || 'Sin registrar');
+  return [...new Set(usados.concat(casilleroNombres()))].sort((a,b) => a.localeCompare(b));
+}
+
+function casilleroOpciones(actual){
+  const lista = casilleroNombres().slice();
+  if (actual && !lista.includes(actual)) lista.unshift(actual);
+  if (!lista.includes('Sin registrar')) lista.unshift('Sin registrar');
+  return lista;
+}
+
 function envioById(id){ return state.envios.find(e => e.id === id) || null; }
 function newId(){
   try { return crypto.randomUUID(); }
@@ -445,7 +465,7 @@ function headFilter(id, options, active, title){
 function renderHeadRow(list){
   const items = list || visible();
   const casOpts = ['<option value="">Todos los casilleros</option>']
-    .concat(CASILLEROS.map(c => `<option value="${esc(c)}" ${fCasillero===c?'selected':''}>${esc(c)}</option>`)).join('');
+    .concat(valoresCasillero().map(c => `<option value="${esc(c)}" ${fCasillero===c?'selected':''}>${esc(c)}</option>`)).join('');
   const tieOpts = ['<option value="">Todos los marketplaces</option>']
     .concat(TIENDAS.map(c => `<option value="${esc(c)}" ${fTienda===c?'selected':''}>${esc(c)}</option>`)).join('');
   const ordOpts = ORDENES.map(o => `<option value="${o.v}" ${orden===o.v?'selected':''}>${o.l}</option>`).join('');
@@ -544,7 +564,7 @@ function panelHtml(e){
         <div class="field f-wide"><label>Tracking</label>
           <input class="mono" data-f="tracking" value="${esc(e.tracking||'')}" placeholder="Número de guía del courier" spellcheck="false" autocomplete="off"></div>
         <div class="field"><label>Casillero</label>
-          <select data-f="casillero">${CASILLEROS.map(c => `<option ${c===e.casillero?'selected':''}>${esc(c)}</option>`).join('')}</select></div>
+          <select data-f="casillero">${casilleroOpciones(e.casillero).map(c => `<option ${c===e.casillero?'selected':''}>${esc(c)}</option>`).join('')}</select></div>
         <div class="field"><label>Marketplace</label>
           <select data-f="tienda">${TIENDAS.map(c => `<option ${c===e.tienda?'selected':''}>${esc(c)}</option>`).join('')}</select></div>
         <div class="field"><label>Tipo de envío</label>
@@ -642,7 +662,18 @@ function renderBulk(){
   $('#bulk').classList.toggle('on', n > 0);
   $('#bulkCount').textContent = n;
   const w = $('#bulkWord');
-  if (w) w.textContent = n === 1 ? 'seleccionado' : 'seleccionados';
+  if (w) w.textContent = n === 1 ? 'envío' : 'envíos';
+  const tot = $('#bulkTotals');
+  if (tot){
+    const sel = state.envios.filter(e => checked.has(e.id));
+    const prods = sel.reduce((a,e) => a + (e.productos||[]).length, 0);
+    const valor = sel.reduce((a,e) => a + valorEnvio(e), 0);
+    const envio = sel.reduce((a,e) => a + (num(e.costoUsd) || 0), 0);
+    tot.textContent = n
+      ? prods + ' producto' + (prods === 1 ? '' : 's') + ' · productos ' + fmtUsd(valor) +
+        ' · envío ' + fmtUsd(envio) + ' · total ' + fmtUsd(valor + envio)
+      : '';
+  }
   const all = visible();
   const allChk = $('#chkAll');
   if (allChk) allChk.checked = all.length > 0 && all.every(e => checked.has(e.id));
@@ -1241,6 +1272,13 @@ $('#fileIn').addEventListener('change', async ev => {
   } catch (err) { toast('No se pudo importar: ' + err.message); }
   ev.target.value = '';
 });
+if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('popstate', () => {
+  if (checked.size || modoSel){
+    checked.clear(); modoSel = false; renderRows();
+    history.pushState({ sel: 1 }, '');
+  }
+});
+
 document.addEventListener('keydown', ev => {
   if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'k'){
     ev.preventDefault(); $('#q').focus(); $('#q').select();
@@ -1445,7 +1483,15 @@ if (typeof document !== 'undefined'){
 async function boot(){
   try {
     let saved = null;
-    try { saved = await STORE.load(); } catch (e) { console.warn('load', e); }
+    // Modo demostracion para previsualizar el diseno con datos de ejemplo:
+    // abrir index.html?demo=1 desde el servidor local.
+    if (!TAURI && typeof location !== 'undefined' && location.search.indexOf('demo=1') >= 0) {
+      try {
+        const r = await fetch('/tools/fixtures/seed.json');
+        if (r.ok) saved = await r.json();
+      } catch (e) {}
+    }
+    if (!saved) { try { saved = await STORE.load(); } catch (e) { console.warn('load', e); } }
     // Sin datos guardados se empieza vacío: la app es para datos reales.
     state = normalize(saved || { envios: [], direcciones: [] });
     try { pendingSync = localStorage.getItem('prealertapp.pending') === '1'; } catch (e) {}
