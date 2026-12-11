@@ -126,7 +126,9 @@ jobs:
           npx tauri info 2>&1 | head -40 || true
 
       - name: Compilar APK firmado (release)
-        run: npx tauri android build --apk --target aarch64 --verbose 2>&1 | tee /tmp/tauri-build.log
+        run: |
+          set -o pipefail
+          npx tauri android build --apk --target aarch64 --verbose 2>&1 | tee /tmp/tauri-build.log
 
       - name: Localizar el APK firmado
         id: find
