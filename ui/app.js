@@ -922,7 +922,18 @@ function armImage(){
 }
 
 function isTouch(){
-  try { return window.matchMedia('(hover: none)').matches; } catch (e) { return false; }
+  // `hover: none` no es fiable en todos los WebView de Android: se combinan
+  // varias señales para no quedarse sin selector en el teléfono.
+  try {
+    if (typeof navigator !== 'undefined') {
+      if (navigator.maxTouchPoints > 0) return true;
+      if (/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '')) return true;
+    }
+    if (typeof window !== 'undefined' && window.matchMedia) {
+      return window.matchMedia('(hover: none)').matches;
+    }
+  } catch (e) {}
+  return false;
 }
 
 // Galería del dispositivo: la única forma de poner una foto en Android.
