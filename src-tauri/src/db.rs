@@ -603,10 +603,16 @@ pub fn load_state(conn: &Connection, blobs_dir: &Path) -> Result<Option<AppState
         })?;
         for row in rows {
             let (envio_id, id, nombre, valor, cant, hash) = row?;
+            // El tipo se busca en la tabla local; si el blob llegó de otro equipo
+            // todavía no está ahí, así que se deduce de los bytes.
             let imagen = hash
                 .as_deref()
-                .and_then(|h| mimes.get(h).map(|m| (h, m)))
-                .and_then(|(h, m)| blobs::read_data_url(blobs_dir, h, m).ok())
+                .map(|h| match mimes.get(h) {
+                    Some(m) => blobs::read_data_url(blobs_dir, h, m)
+                        .or_else(|_| blobs::read_data_url_auto(blobs_dir, h))
+                        .unwrap_or_default(),
+                    None => blobs::read_data_url_auto(blobs_dir, h).unwrap_or_default(),
+                })
                 .unwrap_or_default();
             if let Some(&i) = index.get(&envio_id) {
                 envios[i].productos.push(Producto {

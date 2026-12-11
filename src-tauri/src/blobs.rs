@@ -159,3 +159,28 @@ mod tests {
         assert!(save_data_url(&dir, "data:image/png;base64,@@@").is_err());
     }
 }
+
+/// Deduce el tipo de imagen por sus primeros bytes. Necesario porque el tipo
+/// vive en una tabla local y un blob descargado de otro equipo llega sin él.
+pub fn guess_mime(bytes: &[u8]) -> &'static str {
+    if bytes.starts_with(&[0x89, b'P', b'N', b'G']) {
+        return "image/png";
+    }
+    if bytes.starts_with(&[0xFF, 0xD8, 0xFF]) {
+        return "image/jpeg";
+    }
+    if bytes.starts_with(b"GIF8") {
+        return "image/gif";
+    }
+    if bytes.len() > 12 && bytes.starts_with(b"RIFF") && &bytes[8..12] == b"WEBP" {
+        return "image/webp";
+    }
+    "application/octet-stream"
+}
+
+/// Igual que `read_data_url`, pero deduciendo el tipo del propio archivo.
+pub fn read_data_url_auto(dir: &Path, hash: &str) -> Result<String> {
+    let raw = std::fs::read(dir.join(format!("{hash}.bin")))?;
+    let mime = guess_mime(&raw);
+    Ok(format!("data:{mime};base64,{}", B64.encode(raw)))
+}

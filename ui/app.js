@@ -313,15 +313,46 @@ function productAt(key){
   const p = e.productos[Number(parts[1])];
   return p ? { e, p } : null;
 }
+function leerComoDataUrl(file){
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onerror = () => reject(new Error('no se pudo leer el archivo'));
+    r.onload = () => resolve(r.result);
+    r.readAsDataURL(file);
+  });
+}
+
 async function setImage(key, file){
   const hit = productAt(key);
   if (!hit){ toast('No encontré ese producto'); return; }
   try {
     hit.p.imagen = await shrinkImage(file);
-    save(); renderRows();
-    toast('Imagen pegada · ' + (hit.p.nombre ? hit.p.nombre.slice(0, 28) : 'producto'));
-  } catch (err) { toast('No se pudo procesar la imagen'); }
+  } catch (err) {
+    // Si el WebView del teléfono no puede decodificarla (por ejemplo HEIC),
+    // se guarda tal cual mientras no sea desmedida.
+    if (file.size <= 3 * 1024 * 1024) {
+      try { hit.p.imagen = await leerComoDataUrl(file); }
+      catch (e2) { toast('No se pudo leer la imagen'); return; }
+    } else {
+      toast('Imagen no compatible o demasiado grande (' + Math.round(file.size / 1024) + ' KB)');
+      return;
+    }
+  }
+  save();
+  renderRows();
+  toast('Imagen puesta · ' + (hit.p.nombre ? hit.p.nombre.slice(0, 28) : 'producto'));
 }
+
+// Cualquier error no previsto se ve en pantalla en vez de morir en la consola.
+if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('error', ev => {
+  try { toast('Error: ' + String(ev.message || '').slice(0, 90)); } catch (e) {}
+});
+if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('unhandledrejection', ev => {
+  try {
+    const r = ev.reason;
+    toast('Error: ' + String((r && r.message) || r || '').slice(0, 90));
+  } catch (e) {}
+});
 document.addEventListener('paste', async ev => {
   const items = ev.clipboardData && ev.clipboardData.items;
   if (!items) return;
@@ -903,6 +934,7 @@ function isTouch(){
     picker.value = '';
     const key = picker.dataset.key || pasteTarget;
     if (!file || !key) return;
+    toast('Imagen elegida · ' + Math.round(file.size / 1024) + ' KB');
     await setImage(key, file);
   });
 })();
