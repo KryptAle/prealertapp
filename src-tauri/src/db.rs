@@ -214,6 +214,7 @@ fn envio_fingerprint(e: &Envio) -> String {
         e.notas.clone(),
         e.prealertado.to_string(),
         e.prealerta_fecha.clone(),
+        e.archivado.to_string(),
     ])
 }
 

@@ -85,8 +85,7 @@ const TABS = [
   { id:'retrasado', label:'Retrasados', tone:'red' },
   { id:'sincas', label:'Sin casillero', tone:'' },
   { id:'prealerta', label:'Prealertados', tone:'green' },
-  { id:'sinprealerta', label:'Sin prealerta', tone:'red' },
-  { id:'archivados', label:'Archivados', tone:'' }
+  { id:'sinprealerta', label:'Sin prealerta', tone:'red' }
 ];
 
 /* ---------------- state ---------------- */
@@ -100,6 +99,33 @@ let query = '';
 const expanded = new Set();
 const checked = new Set();
 let pasteTarget = null;
+let modoSel = false;
+let pressTimer = null;
+
+function toggleCheck(id){
+  if (checked.has(id)) checked.delete(id); else checked.add(id);
+  if (!checked.size) modoSel = false;
+  renderRows();
+}
+
+function armarPulsacionLarga(){
+  const cont = document.getElementById('rows');
+  if (!cont) return;
+  const soltar = () => { clearTimeout(pressTimer); pressTimer = null; };
+  cont.addEventListener('pointerdown', ev => {
+    const card = ev.target.closest('.row-card');
+    if (!card || ev.target.closest('input,select,button,textarea')) return;
+    soltar();
+    pressTimer = setTimeout(() => {
+      modoSel = true;
+      checked.add(card.dataset.id);
+      if (navigator.vibrate) navigator.vibrate(20);
+      renderRows();
+    }, 420);
+  });
+  ['pointerup','pointercancel','pointermove','pointerleave'].forEach(nombre =>
+    cont.addEventListener(nombre, soltar));
+}
 
 function normalize(d){
   if (!Array.isArray(d.envios)) d.envios = [];
@@ -340,6 +366,7 @@ async function setImage(key, file){
       return;
     }
   }
+  pasteTarget = null; armImage();
   save();
   renderRows();
   toast('Imagen puesta · ' + (hit.p.nombre ? hit.p.nombre.slice(0, 28) : 'producto'));
@@ -368,7 +395,6 @@ document.addEventListener('paste', async ev => {
 
 /* ---------------- filtering ---------------- */
 function tabMatch(e, id){
-  if (id !== 'archivados' && e.archivado) return false;
   const st = statusOf(e);
   switch(id){
     case 'casillero': return st === 'En casillero (listo)';
@@ -379,14 +405,14 @@ function tabMatch(e, id){
     case 'prealerta': return !!e.prealertado;
     // sin tracking no se puede prealertar: esos no cuentan como pendientes
     case 'sinprealerta': return !!e.tracking && !e.prealertado;
-    case 'archivados': return !!e.archivado;
     default: return true;
   }
 }
 function visible(){
   const q = query.trim().toLowerCase();
   let list = state.envios.filter(e => {
-    if (tab !== 'archivados' && e.archivado) return false;
+    if (view === 'archivados') { if (!e.archivado) return false; }
+    else if (e.archivado) return false;
     if (!tabMatch(e, tab)) return false;
     if (fCasillero && (e.casillero||'Sin registrar') !== fCasillero) return false;
     if (fTienda && (e.tienda||'Sin registrar') !== fTienda) return false;
@@ -406,7 +432,8 @@ function visible(){
 /* ---------------- render ---------------- */
 function renderTabs(){
   $('#tabs').innerHTML = TABS.map(t => {
-    const n = t.id === 'all' ? state.envios.length : state.envios.filter(e => tabMatch(e,t.id)).length;
+    const universo = state.envios.filter(e => view === 'archivados' ? e.archivado : !e.archivado);
+    const n = t.id === 'all' ? universo.length : universo.filter(e => tabMatch(e,t.id)).length;
     return `<button class="tab ${tab===t.id?'on':''}" data-tab="${t.id}">
       ${t.label}<span class="badge${t.id==='all'?'':' '+t.tone}">${n}</span></button>`;
   }).join('');
@@ -434,9 +461,9 @@ function renderHeadRow(list){
     <div class="th"><span class="th-lbl">Días</span></div>`;
 }
 function renderHead(){
-  const titulos = { envios:'Envíos', resumen:'Resumen', casilleros:'Casilleros', ajustes:'Ajustes' };
+  const titulos = { envios:'Envíos', archivados:'Archivados', resumen:'Resumen', casilleros:'Casilleros', ajustes:'Ajustes' };
   $('#pageTitle').textContent = titulos[view] || 'Envíos';
-  $('#exportBtn').style.display = view === 'envios' ? '' : 'none';
+  $('#exportBtn').style.display = (view === 'envios' || view === 'archivados') ? '' : 'none';
   const sm = $('#searchMini');
   if (sm) sm.style.display = view === 'envios' ? '' : 'none';
   const nb = $('#newBtn'), lbl = $('#newBtnLbl');
@@ -611,6 +638,7 @@ function renderRows(){
 }
 function renderBulk(){
   const n = checked.size;
+  document.body.classList.toggle('sel-mode', modoSel || n > 0);
   $('#bulk').classList.toggle('on', n > 0);
   $('#bulkCount').textContent = n;
   const w = $('#bulkWord');
@@ -674,7 +702,7 @@ function renderResumen(){
   $('#kpiGrid').innerHTML = `
     <div class="kpi"><small>Total comprado</small><b>${fmtUsd(total)}</b><i>${prods} productos</i></div>
     <div class="kpi"><small>En casillero</small><b>${fmtUsd(valCas)}</b><i>${enCas.length} envíos esperando</i></div>
-    <div class="kpi"><small>Entregados</small><b>${entr}</b><i>de ${state.envios.length} envíos</i></div>
+    
     <div class="kpi"><small>Costo de envío ($ BCV)</small><b>${fmtUsd(cUsd)}</b><i>${conCosto} envíos con costo</i></div>
     <div class="kpi"><small>Costo de envío (USDT)</small><b>${fmtUsd(cUsdt)}</b><i>según la tasa de cada envío</i></div>`;
 
@@ -790,8 +818,9 @@ function render(){
   renderHead();
   document.querySelectorAll('.rail-item').forEach(b => b.classList.toggle('on', b.dataset.view === view));
   document.querySelectorAll('.view').forEach(v => v.classList.remove('on'));
-  $('#view' + view[0].toUpperCase() + view.slice(1)).classList.add('on');
-  if (view === 'envios'){ renderTabs(); renderRows(); }
+  const contenedor = view === 'archivados' ? 'envios' : view;
+  $('#view' + contenedor[0].toUpperCase() + contenedor.slice(1)).classList.add('on');
+  if (view === 'envios' || view === 'archivados'){ renderTabs(); renderRows(); }
   else if (view === 'resumen') renderResumen();
   else if (view === 'casilleros') renderCasilleros();
   else renderAjustes();
@@ -899,6 +928,7 @@ $('#q').addEventListener('input', ev => { query = ev.target.value; renderRows();
 
 /* un solo manejador: checkbox o fila completa */
 $('#rows').addEventListener('click', ev => {
+  if (!ev.target.closest('[data-img]') && pasteTarget){ pasteTarget = null; armImage(); }
   const chk = ev.target.closest('[data-chk]');
   if (chk){
     const id = chk.dataset.chk;
@@ -922,7 +952,10 @@ $('#rows').addEventListener('click', ev => {
     return;                                            // clics dentro del panel no colapsan
   }
   const card = ev.target.closest('.row-card');
-  if (card) toggleOpen(card.dataset.id);
+  if (card){
+    if (modoSel){ ev.preventDefault(); toggleCheck(card.dataset.id); return; }
+    toggleOpen(card.dataset.id);
+  }
 });
 
 function armImage(){
@@ -1035,7 +1068,8 @@ $('#rows').addEventListener('click', ev => {
   }
 });
 
-$('#bulkClear').addEventListener('click', () => { checked.clear(); renderRows(); });
+armarPulsacionLarga();
+$('#bulkClear').addEventListener('click', () => { checked.clear(); modoSel = false; document.body.classList.remove('sel-mode'); renderRows(); });
 $('#bulkArch').addEventListener('click', () => {
   if (!checked.size) return;
   const seleccion = state.envios.filter(e => checked.has(e.id));
