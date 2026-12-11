@@ -80,6 +80,7 @@ pub struct EnvioRow {
     pub notas: String,
     pub prealertado: bool,
     pub prealerta_fecha: String,
+    pub archivado: bool,
     pub fingerprint: String,
 }
 

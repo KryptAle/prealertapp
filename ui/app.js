@@ -85,7 +85,8 @@ const TABS = [
   { id:'retrasado', label:'Retrasados', tone:'red' },
   { id:'sincas', label:'Sin casillero', tone:'' },
   { id:'prealerta', label:'Prealertados', tone:'green' },
-  { id:'sinprealerta', label:'Sin prealerta', tone:'red' }
+  { id:'sinprealerta', label:'Sin prealerta', tone:'red' },
+  { id:'archivados', label:'Archivados', tone:'' }
 ];
 
 /* ---------------- state ---------------- */
@@ -127,6 +128,7 @@ function normalize(d){
     if (e.prealertado == null) e.prealertado = false;
     if (!e.tipo) e.tipo = 'Sin definir';
     for (const p of e.productos){ if (!p.imagen) p.imagen = ''; }
+    if (typeof e.archivado !== 'boolean') e.archivado = false;
   }
   return d;
 }
@@ -366,6 +368,7 @@ document.addEventListener('paste', async ev => {
 
 /* ---------------- filtering ---------------- */
 function tabMatch(e, id){
+  if (id !== 'archivados' && e.archivado) return false;
   const st = statusOf(e);
   switch(id){
     case 'casillero': return st === 'En casillero (listo)';
@@ -376,12 +379,14 @@ function tabMatch(e, id){
     case 'prealerta': return !!e.prealertado;
     // sin tracking no se puede prealertar: esos no cuentan como pendientes
     case 'sinprealerta': return !!e.tracking && !e.prealertado;
+    case 'archivados': return !!e.archivado;
     default: return true;
   }
 }
 function visible(){
   const q = query.trim().toLowerCase();
   let list = state.envios.filter(e => {
+    if (tab !== 'archivados' && e.archivado) return false;
     if (!tabMatch(e, tab)) return false;
     if (fCasillero && (e.casillero||'Sin registrar') !== fCasillero) return false;
     if (fTienda && (e.tienda||'Sin registrar') !== fTienda) return false;
@@ -420,15 +425,13 @@ function renderHeadRow(list){
   const allChk = items.length > 0 && items.every(e => checked.has(e.id));
   $('#listHead').innerHTML = `
     <div><input type="checkbox" id="chkAll" ${allChk?'checked':''}></div>
-    <div></div>
     <div class="th"><span class="th-lbl">Envío / Fecha</span>${headFilter('fOrden', ordOpts, orden!=='reciente', 'Ordenar')}</div>
     <div class="th"><span class="th-lbl">Tracking</span></div>
     <div class="th"><span class="th-lbl ${fCasillero?'act':''}" title="${esc(fCasillero||'Casillero')}">${esc(fCasillero || 'Casillero')}</span>${headFilter('fCasillero', casOpts, !!fCasillero, 'Filtrar por casillero')}</div>
     <div class="th"><span class="th-lbl ${fTienda?'act':''}" title="${esc(fTienda||'Tienda')}">${esc(fTienda || 'Tienda')}</span>${headFilter('fTienda', tieOpts, !!fTienda, 'Filtrar por tienda')}</div>
     <div class="th"><span class="th-lbl">Estado</span></div>
     <div class="th"><span class="th-lbl">Paquete</span></div>
-    <div class="th"><span class="th-lbl">Días</span></div>
-    <div></div>`;
+    <div class="th"><span class="th-lbl">Días</span></div>`;
 }
 function renderHead(){
   const titulos = { envios:'Envíos', resumen:'Resumen', casilleros:'Casilleros', ajustes:'Ajustes' };
@@ -461,6 +464,13 @@ function preBadge(e){
     ${e.prealertado ? CHECK_ICON + 'Prealertado' : X_ICON + 'Sin prealerta'}</button>`;
 }
 
+const RECIBIDOS = ['En casillero (listo)', 'En tránsito a VZLA', 'Entregado en VZLA'];
+function recibido(e){ return RECIBIDOS.includes(statusOf(e)); }
+function thumbsHtml(e){
+  const imgs = (e.productos || []).filter(p => p.imagen).slice(0, 3);
+  return imgs.map(p => `<img src="${p.imagen}" alt="">`).join('');
+}
+
 function rowHtml(e){
   const st = statusOf(e);
   const tone = STATUS[st] || 'gray';
@@ -474,11 +484,10 @@ function rowHtml(e){
   return `<div class="row-card tone-${tone} ${isOpen?'open':''}" data-id="${esc(e.id)}">
     <div class="row-main">
       <div class="c-chk"><input type="checkbox" data-chk="${esc(e.id)}" ${isChk?'checked':''}></div>
-      <div class="c-typ"><div class="type ${tone}">${TYPE_ICON}</div></div>
       <div class="ord">
         <b>${esc(e.code || e.id)}</b>
         <span>${fmtDate(e.fechaPedido)}</span>
-        ${e.tracking ? preBadge(e) : ''}
+        ${e.tracking && !recibido(e) ? preBadge(e) : ''}
       </div>
       <div class="c-trk">${e.tracking
         ? `<span class="trk" title="${esc(e.tracking)}">${esc(e.tracking)}</span>`
@@ -489,9 +498,7 @@ function rowHtml(e){
       <div class="c-est"><span class="pill ${tone}" data-cell="estado">${esc(st)}</span></div>
       <div class="pkg c-paq"><b data-cell="prods">${prods} producto${prods===1?'':'s'}</b><span data-cell="valor">${fmtUsd(valorEnvio(e))}</span></div>
       <div class="dias c-dia"><b data-cell="dias">${diasB}</b><span>${diasL}</span></div>
-      <div class="c-exp"><button class="expbtn" data-exp="${esc(e.id)}" title="Ver detalle">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg>
-      </button></div>
+      <div class="c-imgs">${thumbsHtml(e)}</div>
     </div>
     <div class="row-panel">${isOpen ? panelHtml(e) : ''}</div>
   </div>`;
@@ -909,6 +916,7 @@ $('#rows').addEventListener('click', ev => {
       pasteTarget = img.dataset.img;
       armImage();
       // En táctil no hay Ctrl+V: se abre la galería directamente.
+      if (img.blur) img.blur();
       if (isTouch()){ const p = document.getElementById('imgPicker'); if (p){ p.dataset.key = pasteTarget; p.click(); } }
     }
     return;                                            // clics dentro del panel no colapsan
@@ -1028,6 +1036,16 @@ $('#rows').addEventListener('click', ev => {
 });
 
 $('#bulkClear').addEventListener('click', () => { checked.clear(); renderRows(); });
+$('#bulkArch').addEventListener('click', () => {
+  if (!checked.size) return;
+  const seleccion = state.envios.filter(e => checked.has(e.id));
+  const archivar = seleccion.some(e => !e.archivado);
+  seleccion.forEach(e => { e.archivado = archivar; });
+  const n = seleccion.length;
+  checked.clear();
+  save(); render();
+  toast(archivar ? n + ' archivado(s)' : n + ' devuelto(s) a Envíos');
+});
 $('#bulkDel').addEventListener('click', () => {
   if (!checked.size) return;
   if (!confirm('¿Eliminar ' + checked.size + ' envío(s) y sus productos?')) return;
@@ -1408,6 +1426,10 @@ async function boot(){
     // Cargar la configuración aunque el usuario no abra Ajustes: la sincronización
     // automática necesita la frase y el destino ya mismo.
     try { autoSync = localStorage.getItem('prealertapp.auto') !== '0'; } catch (e) {}
+    if (TAURI) TAURI.invoke('app_version').then(v => {
+      const el = document.getElementById('appVer');
+      if (el) el.textContent = 'v' + v;
+    }).catch(() => {});
     await syncLoad();
     scheduleAutoSync();
     if (autoSync) setTimeout(() => { syncRun({ silent: true }); }, 500);

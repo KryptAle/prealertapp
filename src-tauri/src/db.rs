@@ -53,6 +53,7 @@ CREATE TABLE IF NOT EXISTS envios (
     notas           TEXT NOT NULL DEFAULT '',
     prealertado     INTEGER NOT NULL DEFAULT 0,
     prealerta_fecha TEXT NOT NULL DEFAULT '',
+    archivado       INTEGER NOT NULL DEFAULT 0,
     fingerprint     TEXT NOT NULL DEFAULT '',
     updated_at      TEXT NOT NULL DEFAULT '',
     updated_seq     INTEGER NOT NULL DEFAULT 0,
@@ -132,6 +133,10 @@ fn migrate(conn: &Connection) -> Result<()> {
         let sql = format!("ALTER TABLE {table} ADD COLUMN device_id TEXT NOT NULL DEFAULT ''");
         let _ = conn.execute(&sql, []);
     }
+    let _ = conn.execute(
+        "ALTER TABLE envios ADD COLUMN archivado INTEGER NOT NULL DEFAULT 0",
+        [],
+    );
     Ok(())
 }
 
@@ -260,9 +265,9 @@ pub fn save_state(conn: &mut Connection, blobs_dir: &Path, doc: &AppStateDoc) ->
                     fecha_pedido, fecha_casillero, fecha_envio, fecha_entrega,
                     peso, costo_usd, tasa_bcv, tasa_usdt, notas,
                     prealertado, prealerta_fecha,
-                    fingerprint, updated_at, updated_seq, deleted
+                    fingerprint, updated_at, updated_seq, archivado, deleted
                  ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10,
-                           ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, 0)
+                           ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, 0)
                  ON CONFLICT(id) DO UPDATE SET
                     code = excluded.code, tracking = excluded.tracking,
                     casillero = excluded.casillero, tienda = excluded.tienda,
@@ -275,6 +280,7 @@ pub fn save_state(conn: &mut Connection, blobs_dir: &Path, doc: &AppStateDoc) ->
                     tasa_bcv = excluded.tasa_bcv, tasa_usdt = excluded.tasa_usdt,
                     notas = excluded.notas, prealertado = excluded.prealertado,
                     prealerta_fecha = excluded.prealerta_fecha,
+                    archivado = excluded.archivado,
                     fingerprint = excluded.fingerprint,
                     updated_at = excluded.updated_at,
                     updated_seq = excluded.updated_seq,
@@ -299,7 +305,8 @@ pub fn save_state(conn: &mut Connection, blobs_dir: &Path, doc: &AppStateDoc) ->
                     e.prealerta_fecha,
                     fp,
                     now,
-                    seq
+                    seq,
+                    i64::from(e.archivado)
                 ],
             )?;
             cambios += 1;
@@ -548,7 +555,7 @@ pub fn load_state(conn: &Connection, blobs_dir: &Path) -> Result<Option<AppState
             "SELECT id, code, tracking, casillero, tienda, tipo,
                     fecha_pedido, fecha_casillero, fecha_envio, fecha_entrega,
                     peso, costo_usd, tasa_bcv, tasa_usdt, notas,
-                    prealertado, prealerta_fecha
+                    prealertado, prealerta_fecha, archivado
              FROM envios
              WHERE deleted = 0
              ORDER BY fecha_pedido DESC, code DESC",
@@ -572,6 +579,7 @@ pub fn load_state(conn: &Connection, blobs_dir: &Path) -> Result<Option<AppState
                 notas: r.get(14)?,
                 prealertado: r.get::<_, i64>(15)? != 0,
                 prealerta_fecha: r.get(16)?,
+                archivado: r.get::<_, i64>(17)? != 0,
                 productos: Vec::new(),
             })
         })?;
@@ -709,7 +717,7 @@ pub fn export_ops(conn: &Connection, after_seq: i64, limit: usize) -> Result<Vec
             "SELECT id, code, tracking, casillero, tienda, tipo, fecha_pedido, fecha_casillero,
                     fecha_envio, fecha_entrega, peso, costo_usd, tasa_bcv, tasa_usdt, notas,
                     prealertado, prealerta_fecha, fingerprint, updated_at, updated_seq,
-                    device_id, deleted
+                    device_id, deleted, archivado
              FROM envios WHERE updated_seq > ?1 ORDER BY updated_seq LIMIT ?2",
         )?;
         let rows = stmt.query_map(params![after_seq, lim], |r| {
@@ -732,6 +740,7 @@ pub fn export_ops(conn: &Connection, after_seq: i64, limit: usize) -> Result<Vec
                 prealertado: r.get::<_, i64>(15)? != 0,
                 prealerta_fecha: r.get(16)?,
                 fingerprint: r.get(17)?,
+                archivado: r.get::<_, i64>(22)? != 0,
             };
             Ok(RemoteOp {
                 entity: Entity::Envio,
@@ -879,15 +888,16 @@ pub fn apply_ops(conn: &mut Connection, ops: &[RemoteOp]) -> Result<MergeReport>
                      (id, code, tracking, casillero, tienda, tipo, fecha_pedido, fecha_casillero,
                       fecha_envio, fecha_entrega, peso, costo_usd, tasa_bcv, tasa_usdt, notas,
                       prealertado, prealerta_fecha, fingerprint, updated_at, updated_seq,
-                      device_id, deleted)
-                     VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19,?20,?21,?22)",
+                      device_id, deleted, archivado)
+                     VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19,?20,?21,?22,?23)",
                     params![
                         d.id, d.code, d.tracking, d.casillero, d.tienda, d.tipo,
                         d.fecha_pedido, d.fecha_casillero, d.fecha_envio, d.fecha_entrega,
                         d.peso, d.costo_usd, d.tasa_bcv, d.tasa_usdt, d.notas,
                         i64::from(d.prealertado), d.prealerta_fecha, d.fingerprint,
                         op.updated_at, op.updated_seq, op.device_id,
-                        i64::from(op.deleted)
+                        i64::from(op.deleted),
+                        i64::from(d.archivado)
                     ],
                 )?;
             }

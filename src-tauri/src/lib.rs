@@ -53,6 +53,11 @@ fn save_state(
     db::save_state(&mut *conn, &state.blobs, &data).map_err(|e| e.to_string())
 }
 
+#[tauri::command]
+fn app_version() -> String {
+    env!("CARGO_PKG_VERSION").to_string()
+}
+
 /// Ruta de la base y de los blobs, para diagnóstico desde la interfaz.
 #[tauri::command]
 fn storage_info(state: State<'_, Db>) -> std::result::Result<String, String> {
@@ -220,6 +225,7 @@ pub fn run() {
             load_state,
             save_state,
             storage_info,
+            app_version,
             sync_get_config,
             sync_set_config,
             sync_default_folder,

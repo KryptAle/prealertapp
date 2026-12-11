@@ -19,7 +19,7 @@
     --gray:#5F6368;  --gray-bg:#F1F3F4;
     --radius:14px;
     --shadow:0 1px 2px rgba(15,23,42,.04), 0 1px 3px rgba(15,23,42,.06);
-    --cols:38px 52px 152px minmax(168px,1fr) 130px 120px 146px 130px 90px 42px;
+    --cols:38px 152px minmax(168px,1fr) 130px 120px 146px 130px 90px;
   }
   *{box-sizing:border-box}
   html,body{height:100%}
@@ -137,6 +137,9 @@
   .fbtn.on{background:rgba(79,70,229,.18);color:var(--accent);border-color:rgba(79,70,229,.4)}
   .fbtn select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;border:0;background:transparent}
 
+  .pthumb:focus{outline:none}
+  .pthumb:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .c-imgs{display:none}
   .row-card{
     background:var(--card);border:1px solid var(--line);border-radius:12px;margin-bottom:10px;
     box-shadow:var(--shadow);overflow:hidden;transition:border-color .15s, box-shadow .15s;
@@ -415,8 +418,8 @@
     #syncQuickLabel{display:none}
     .syncbtn{padding:0 11px}
     .search-mini kbd{display:none}
-    #newBtn{order:10;flex:1 1 100%;justify-content:center}
-    .search-mini{order:9;flex:1 1 100%;max-width:none;min-width:0}
+    #newBtn{order:9;flex:0 0 auto;justify-content:center}
+    .search-mini{order:8;flex:1 1 55%;max-width:none;min-width:0}
     .page-head .btn{height:34px;padding:0 11px;font-size:13px}
     .page-head .btn.icon{width:34px}
 
@@ -433,11 +436,11 @@
       gap:5px 10px;padding:12px 14px;
     }
     .c-chk{order:1;flex:0 0 auto}
-    .c-typ{order:2;flex:0 0 auto}
-    .c-typ .type{width:28px;height:28px;border-radius:8px}
-    .ord{order:3;flex:1 1 auto;min-width:0}
+    .ord{order:2;flex:1 1 auto;min-width:0}
+    .c-imgs{order:3;flex:0 0 auto;margin-left:auto;display:flex;gap:4px}
+    .c-imgs img{width:30px;height:30px;border-radius:7px;object-fit:cover;border:1px solid var(--line)}
+    .row-card.open .c-imgs{display:none}
     .ord b{font-size:14px}
-    .c-exp{order:4;flex:0 0 auto;margin-left:auto}
 
     .c-trk{order:5;flex:1 1 100%;min-width:0}
     .c-est{order:6;flex:1 1 100%}
@@ -469,6 +472,8 @@
     .bulk{left:12px;right:12px;bottom:74px;transform:translateY(14px);justify-content:space-between}
     .bulk.on{transform:translateY(0)}
     .kpi b{font-size:20px}
+    .kpi-grid{grid-template-columns:1fr 1fr;gap:10px}
+    .kpi{padding:12px 13px}
     .aj-card{padding:16px 14px}
     .aj-row{flex-wrap:wrap;gap:10px}
     .rline{grid-template-columns:112px 1fr 84px;gap:10px;font-size:12px}
@@ -507,7 +512,7 @@
       <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1A1.7 1.7 0 0 0 9 19.4a1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
       Ajustes
     </button>
-    <div class="rail-foot">v3</div>
+    <div class="rail-foot" id="appVer">v</div>
   </aside>
 
   <main class="main">
@@ -539,7 +544,8 @@
       <div class="bulk" id="bulk">
         <span><b id="bulkCount">0</b> <span id="bulkWord">seleccionados</span></span>
         <span class="bulk-sep"></span>
-        <button class="btn sm plain" id="bulkClear">Deseleccionar</button>
+        <button class="btn sm plain" id="bulkArch">Archivar</button>
+      <button class="btn sm plain" id="bulkClear">Deseleccionar</button>
         <button class="btn sm danger" id="bulkDel">Eliminar</button>
       </div>
 

@@ -58,6 +58,7 @@ pub struct Envio {
     pub notas: String,
     pub prealertado: bool,
     pub prealerta_fecha: String,
+    pub archivado: bool,
     pub productos: Vec<Producto>,
 }
 
