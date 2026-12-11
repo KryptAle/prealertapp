@@ -937,18 +937,19 @@ function isTouch(){
 }
 
 // Galería del dispositivo: la única forma de poner una foto en Android.
-(() => {
-  const picker = document.getElementById('imgPicker');
-  if (!picker) return;
-  picker.addEventListener('change', async () => {
-    const file = picker.files && picker.files[0];
-    picker.value = '';
-    const key = picker.dataset.key || pasteTarget;
-    if (!file || !key) return;
-    toast('Imagen elegida · ' + Math.round(file.size / 1024) + ' KB');
-    await setImage(key, file);
-  });
-})();
+// El input vive después de este script, así que se escucha en el documento:
+// buscarlo al cargar devolvía null y el evento nunca se enganchaba.
+document.addEventListener('change', async ev => {
+  const picker = ev.target;
+  if (!picker || picker.id !== 'imgPicker') return;
+  const file = picker.files && picker.files[0];
+  picker.value = '';
+  const key = picker.dataset.key || pasteTarget;
+  if (!file) return;
+  if (!key) { toast('No sé a qué producto va la imagen'); return; }
+  toast('Imagen elegida · ' + Math.round(file.size / 1024) + ' KB');
+  await setImage(key, file);
+});
 
 /* vista previa de las imágenes del paquete al pasar el mouse */
 let hpTimer = null, hpId = null;
