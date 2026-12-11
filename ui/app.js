@@ -72,8 +72,8 @@ const TIPO_ICONS = {
 const STATUS = {
   'En tránsito al casillero':'blue',
   'En casillero (listo)':'amber',
-  'En tránsito a VZLA':'blue',
-  'Entregado en VZLA':'green',
+  'En tránsito a VZLA':'violet',
+  'Recibido en VZLA':'green',
   'Retrasado (+45 días)':'red',
   'Sin casillero asignado':'gray'
 };
@@ -240,7 +240,7 @@ const dparse = s => { if(!s) return null; const p = s.split('-').map(Number); if
 const daysBetween = (a,b) => a && b ? Math.round((b-a)/86400000) : null;
 
 function statusOf(e){
-  if (e.fechaEntrega) return 'Entregado en VZLA';
+  if (e.fechaEntrega) return 'Recibido en VZLA';
   if (e.fechaEnvio) return 'En tránsito a VZLA';
   if ((e.casillero||'Sin registrar') === 'Sin registrar') return 'Sin casillero asignado';
   if (e.fechaCasillero) return 'En casillero (listo)';
@@ -399,7 +399,7 @@ function tabMatch(e, id){
   switch(id){
     case 'casillero': return st === 'En casillero (listo)';
     case 'transito': return st === 'En tránsito al casillero' || st === 'En tránsito a VZLA';
-    case 'entregado': return st === 'Entregado en VZLA';
+    case 'entregado': return st === 'Recibido en VZLA';
     case 'retrasado': return st === 'Retrasado (+45 días)';
     case 'sincas': return st === 'Sin casillero asignado';
     case 'prealerta': return !!e.prealertado;
@@ -446,7 +446,7 @@ function renderHeadRow(list){
   const items = list || visible();
   const casOpts = ['<option value="">Todos los casilleros</option>']
     .concat(CASILLEROS.map(c => `<option value="${esc(c)}" ${fCasillero===c?'selected':''}>${esc(c)}</option>`)).join('');
-  const tieOpts = ['<option value="">Todas las tiendas</option>']
+  const tieOpts = ['<option value="">Todos los marketplaces</option>']
     .concat(TIENDAS.map(c => `<option value="${esc(c)}" ${fTienda===c?'selected':''}>${esc(c)}</option>`)).join('');
   const ordOpts = ORDENES.map(o => `<option value="${o.v}" ${orden===o.v?'selected':''}>${o.l}</option>`).join('');
   const allChk = items.length > 0 && items.every(e => checked.has(e.id));
@@ -455,7 +455,7 @@ function renderHeadRow(list){
     <div class="th"><span class="th-lbl">Envío / Fecha</span>${headFilter('fOrden', ordOpts, orden!=='reciente', 'Ordenar')}</div>
     <div class="th"><span class="th-lbl">Tracking</span></div>
     <div class="th"><span class="th-lbl ${fCasillero?'act':''}" title="${esc(fCasillero||'Casillero')}">${esc(fCasillero || 'Casillero')}</span>${headFilter('fCasillero', casOpts, !!fCasillero, 'Filtrar por casillero')}</div>
-    <div class="th"><span class="th-lbl ${fTienda?'act':''}" title="${esc(fTienda||'Tienda')}">${esc(fTienda || 'Tienda')}</span>${headFilter('fTienda', tieOpts, !!fTienda, 'Filtrar por tienda')}</div>
+    <div class="th"><span class="th-lbl ${fTienda?'act':''}" title="${esc(fTienda||'Marketplace')}">${esc(fTienda || 'Marketplace')}</span>${headFilter('fTienda', tieOpts, !!fTienda, 'Filtrar por tienda')}</div>
     <div class="th"><span class="th-lbl">Estado</span></div>
     <div class="th"><span class="th-lbl">Paquete</span></div>
     <div class="th"><span class="th-lbl">Días</span></div>`;
@@ -465,7 +465,7 @@ function renderHead(){
   $('#pageTitle').textContent = titulos[view] || 'Envíos';
   $('#exportBtn').style.display = (view === 'envios' || view === 'archivados') ? '' : 'none';
   const sm = $('#searchMini');
-  if (sm) sm.style.display = view === 'envios' ? '' : 'none';
+  if (sm) sm.style.display = (view === 'envios' || view === 'archivados') ? '' : 'none';
   const nb = $('#newBtn'), lbl = $('#newBtnLbl');
   if (nb && lbl){
     if (view === 'envios'){ nb.style.display = ''; lbl.textContent = 'Nuevo envío'; }
@@ -491,7 +491,7 @@ function preBadge(e){
     ${e.prealertado ? CHECK_ICON + 'Prealertado' : X_ICON + 'Sin prealerta'}</button>`;
 }
 
-const RECIBIDOS = ['En casillero (listo)', 'En tránsito a VZLA', 'Entregado en VZLA'];
+const RECIBIDOS = ['En casillero (listo)', 'En tránsito a VZLA', 'Recibido en VZLA'];
 function recibido(e){ return RECIBIDOS.includes(statusOf(e)); }
 function thumbsHtml(e){
   const imgs = (e.productos || []).filter(p => p.imagen).slice(0, 3);
@@ -545,7 +545,7 @@ function panelHtml(e){
           <input class="mono" data-f="tracking" value="${esc(e.tracking||'')}" placeholder="Número de guía del courier" spellcheck="false" autocomplete="off"></div>
         <div class="field"><label>Casillero</label>
           <select data-f="casillero">${CASILLEROS.map(c => `<option ${c===e.casillero?'selected':''}>${esc(c)}</option>`).join('')}</select></div>
-        <div class="field"><label>Tienda</label>
+        <div class="field"><label>Marketplace</label>
           <select data-f="tienda">${TIENDAS.map(c => `<option ${c===e.tienda?'selected':''}>${esc(c)}</option>`).join('')}</select></div>
         <div class="field"><label>Tipo de envío</label>
           <select data-f="tipo">${TIPOS.map(c => `<option ${c===(e.tipo||'Sin definir')?'selected':''}>${esc(c)}</option>`).join('')}</select></div>
@@ -555,7 +555,7 @@ function panelHtml(e){
           <input type="date" data-f="fechaCasillero" value="${esc(e.fechaCasillero||'')}"></div>
         <div class="field"><label>Enviado a VZLA</label>
           <input type="date" data-f="fechaEnvio" value="${esc(e.fechaEnvio||'')}"></div>
-        <div class="field"><label>Entregado en VZLA</label>
+        <div class="field"><label>Recibido en VZLA</label>
           <input type="date" data-f="fechaEntrega" value="${esc(e.fechaEntrega||'')}"></div>
         <div class="field"><label>Peso (kg)</label>
           <input type="number" step="0.01" min="0" data-f="peso" value="${e.peso ?? ''}" placeholder="0.00"></div>
@@ -693,7 +693,7 @@ function renderResumen(){
   const total = state.envios.reduce((a,e) => a + valorEnvio(e), 0);
   const enCas = state.envios.filter(e => statusOf(e) === 'En casillero (listo)');
   const valCas = enCas.reduce((a,e) => a + valorEnvio(e), 0);
-  const entr = state.envios.filter(e => statusOf(e) === 'Entregado en VZLA').length;
+  const entr = state.envios.filter(e => statusOf(e) === 'Recibido en VZLA').length;
   const prods = state.envios.reduce((a,e) => a + (e.productos||[]).length, 0);
   const cUsd = state.envios.reduce((a,e) => a + (num(e.costoUsd) || 0), 0);
   const cUsdt = state.envios.reduce((a,e) => a + (costoUsdt(e) || 0), 0);
@@ -933,7 +933,8 @@ $('#rows').addEventListener('click', ev => {
   if (chk){
     const id = chk.dataset.chk;
     if (chk.checked) checked.add(id); else checked.delete(id);
-    renderBulk();
+    if (!checked.size) modoSel = false;
+    renderRows();
     return;
   }
   if (ev.target.closest('[data-act]')) return;         // botones del panel (otro listener)
@@ -1128,8 +1129,8 @@ $('#newBtn').addEventListener('click', () => {
     fechaPedido: new Date().toISOString().slice(0,10),
     fechaCasillero:'', fechaEnvio:'', fechaEntrega:'',
     peso:null, costoUsd:null,
-    tasaBcv: last ? last.tasaBcv : null,
-    tasaUsdt: last ? last.tasaUsdt : null,
+    tasaBcv: null,
+    tasaUsdt: null,
     tipo: last && last.tipo ? last.tipo : 'Sin definir',
     imagen:'', notas:'', productos:[]
   };
@@ -1239,12 +1240,6 @@ $('#fileIn').addEventListener('change', async ev => {
     save(); render(); toast('Datos importados');
   } catch (err) { toast('No se pudo importar: ' + err.message); }
   ev.target.value = '';
-});
-$('#resetBtn').addEventListener('click', () => {
-  if (!confirm('Se perderán tus cambios y volverán los 60 envíos originales. ¿Continuar?')) return;
-  state = normalize(JSON.parse(JSON.stringify(SEED)));
-  expanded.clear(); checked.clear();
-  save(); render(); toast('Datos restablecidos');
 });
 document.addEventListener('keydown', ev => {
   if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'k'){

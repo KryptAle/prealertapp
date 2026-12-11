@@ -17,6 +17,7 @@
     --blue:#1A73E8;  --blue-bg:#E8F0FE;
     --red:#C5221F;   --red-bg:#FCE8E6;
     --gray:#5F6368;  --gray-bg:#F1F3F4;
+  --violet:#6D28D9; --violet-bg:#F3E8FF;
     --radius:14px;
     --shadow:0 1px 2px rgba(15,23,42,.04), 0 1px 3px rgba(15,23,42,.06);
     --cols:38px 152px minmax(168px,1fr) 130px 120px 146px 130px 90px;
@@ -65,7 +66,8 @@
   .head-spacer{flex:1}
   .brk{display:none}
   .search-mini{position:relative;flex:1 1 auto;max-width:620px;min-width:260px}
-  .search-mini input{width:100%;height:38px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:0 44px 0 36px;outline:none;transition:.15s}
+  .search-mini input{width:100%;height:38px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:0 80px 0 36px;outline:none;transition:.15s}
+.search-mini input:not(:placeholder-shown) ~ kbd{display:none}
   .search-mini input:focus{border-color:#C7CBD3;box-shadow:0 0 0 3px #EDEEF1}
   .search-mini svg{position:absolute;left:11px;top:11px;color:var(--faint)}
   .search-mini kbd{position:absolute;right:8px;top:9px;font:600 10.5px/1 ui-monospace,Consolas,monospace;color:var(--faint);background:#F4F5F7;border:1px solid var(--line);border-radius:5px;padding:4px 5px}
@@ -158,6 +160,7 @@
   .type.amber{background:var(--amber-bg);color:var(--amber)}
   .type.blue{background:var(--blue-bg);color:var(--blue)}
   .type.gray{background:var(--gray-bg);color:var(--gray)}
+  .type.violet{background:var(--violet-bg);color:var(--violet)}
   .type.red{background:var(--red-bg);color:var(--red)}
 
   .pre{display:inline-flex;align-items:center;gap:4px;height:18px;padding:0 6px;margin-top:4px;border-radius:5px;border:1px solid var(--line);background:transparent;color:var(--faint);font-size:10px;font-weight:700;letter-spacing:.02em;cursor:pointer;transition:.15s;line-height:1}
@@ -180,6 +183,7 @@
   .pill.blue{color:var(--blue);background:var(--blue-bg)}
   .pill.red{color:var(--red);background:var(--red-bg)}
   .pill.gray{color:var(--gray);background:var(--gray-bg)}
+  .pill.violet{color:var(--violet);background:var(--violet-bg)}
   .pkg b{display:block;font-weight:600;font-size:13px}
   .pkg span{display:block;font-size:11.5px;color:var(--faint);margin-top:1px;font-variant-numeric:tabular-nums}
   .dias b{display:block;font-weight:650;font-size:13.5px;font-variant-numeric:tabular-nums}
@@ -392,12 +396,14 @@
   .row-card.tone-green{border:2px solid var(--green)}
   .row-card.tone-red{border:2px solid var(--red)}
   .row-card.tone-gray{border:2px solid var(--gray)}
+  .row-card.tone-violet{border:2px solid var(--violet)}
   html[data-theme="dark"] .row-card.open{border-color:#3B3F6B}
   html[data-theme="dark"] .row-card.tone-blue{border-color:#5B8DEF}
   html[data-theme="dark"] .row-card.tone-amber{border-color:#D29922}
   html[data-theme="dark"] .row-card.tone-green{border-color:#3FB950}
   html[data-theme="dark"] .row-card.tone-red{border-color:#F85149}
   html[data-theme="dark"] .row-card.tone-gray{border-color:#6E7681}
+  html[data-theme="dark"] .row-card.tone-violet{border-color:#A78BFA}
 
   /* ================= MÓVIL / TABLET ESTRECHA ================= */
   /* La tabla de 1080 px no se "achica": se convierte en tarjetas y el
@@ -455,7 +461,7 @@
     .c-dia{order:10;flex:0 0 auto;margin-left:auto;text-align:right}
     /* Sin cabeceras de columna, cada dato necesita su etiqueta */
     .c-cas::before{content:'Casillero · ';color:var(--muted);font-size:12px}
-    .c-tie::before{content:'Tienda · ';color:var(--muted);font-size:12px}
+    .c-tie::before{content:'Marketplace · ';color:var(--muted);font-size:12px}
     .row-main .cell-empty{display:none}
     .cell{font-size:12.5px}
     .trk{font-size:11.5px}
@@ -606,10 +612,6 @@
         <div class="aj-row">
           <div class="txt"><b>Importar respaldo</b><span>Reemplaza los datos actuales con un archivo JSON.</span></div>
           <button class="btn" id="importBtn">Importar</button>
-        </div>
-        <div class="aj-row">
-          <div class="txt"><b>Restablecer datos de ejemplo</b><span>Vuelve a los 60 envíos originales. Se pierden tus cambios.</span></div>
-          <button class="btn danger" id="resetBtn">Restablecer</button>
         </div>
       </div>
       <div class="aj-card" id="syncCard">

@@ -330,7 +330,16 @@ pub fn save_state(conn: &mut Connection, blobs_dir: &Path, doc: &AppStateDoc) ->
                 )?;
                 Some(saved.hash)
             } else {
-                None
+                // Sin imagen nueva se conserva la que ya hubiera: si el blob aun no
+                // se ha descargado, borrarlo aqui propagaria la perdida a todos los
+                // equipos en la siguiente sincronizacion.
+                tx.query_row(
+                    "SELECT imagen_hash FROM productos WHERE id = ?1",
+                    params![p.id],
+                    |r| r.get::<_, Option<String>>(0),
+                )
+                .optional()?
+                .flatten()
             };
 
             let pfp = producto_fingerprint(p, hash.as_deref());
