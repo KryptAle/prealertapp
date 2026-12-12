@@ -23,7 +23,9 @@ fn setup() -> Ctx {
 }
 
 fn doc(envios: Vec<model::Envio>) -> model::AppStateDoc {
+            marketplaces: vec![],
     model::AppStateDoc {
+            marketplaces: vec![],
         version: Some(1),
         envios,
         direcciones: vec![model::Direccion {

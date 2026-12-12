@@ -28,7 +28,9 @@ fn setup() -> Ctx {
 }
 
 fn doc() -> model::AppStateDoc {
+            marketplaces: vec![],
     model::AppStateDoc {
+            marketplaces: vec![],
         version: Some(1),
         envios: vec![model::Envio {
             id: "e1".into(),
