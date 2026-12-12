@@ -66,7 +66,11 @@
   .head-spacer{flex:1}
   .brk{display:none}
   .search-mini{position:relative;flex:1 1 auto;max-width:620px;min-width:260px}
-  .search-mini input{width:100%;height:38px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:0 80px 0 36px;outline:none;transition:.15s}
+  .search-mini input{width:100%;height:38px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:0 46px 0 36px;outline:none;transition:.15s}
+  .search-mini input::-webkit-search-cancel-button{-webkit-appearance:none;appearance:none}
+  .search-mini .q-clear{position:absolute;right:9px;top:8px;width:22px;height:22px;display:none;place-items:center;border:0;border-radius:6px;background:none;color:var(--muted);cursor:pointer;padding:0}
+  .search-mini .q-clear:hover{background:var(--panel-bg);color:var(--text)}
+  .search-mini input:not(:placeholder-shown) ~ .q-clear{display:grid}
 .search-mini input:not(:placeholder-shown) ~ kbd{display:none}
   .search-mini input:focus{border-color:#C7CBD3;box-shadow:0 0 0 3px #EDEEF1}
   .search-mini svg{position:absolute;left:11px;top:11px;color:var(--faint)}
@@ -367,7 +371,7 @@
   html[data-theme="dark"] .field select:focus,
   html[data-theme="dark"] .field textarea:focus,
   html[data-theme="dark"] .prod input:focus{background:#121A28;border-color:#3B4763;box-shadow:0 0 0 3px rgba(99,102,241,.18)}
-  html[data-theme="dark"] .search-mini kbd{background:#1B2331;border-color:var(--line);color:var(--faint)}
+  .search-mini kbd{background:#1B2331;border-color:var(--line);color:var(--faint)}
   html[data-theme="dark"] .btn:hover{background:#18202E;border-color:#2C3648}
   html[data-theme="dark"] .btn.dark{background:#4F46E5;border-color:#4F46E5;color:#fff}
   html[data-theme="dark"] .btn.dark:hover{background:#4338CA;border-color:#4338CA}
@@ -430,7 +434,7 @@
     #exportBtn{display:none}
     #syncQuickLabel{display:none}
     .syncbtn{padding:0 11px}
-    .search-mini kbd{display:none}
+  .search-mini kbd{display:none}
     .brk{display:block;flex-basis:100%;height:0;order:7;margin:0}
     #newBtn{order:9;flex:0 0 auto;justify-content:center;white-space:nowrap;padding:0 10px;font-size:12.5px}
     .search-mini{order:8;flex:1 1 0;max-width:none;min-width:0}
@@ -548,6 +552,9 @@
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
         <input id="q" type="search" placeholder="Buscar por tracking, casillero, tienda o producto…" autocomplete="off">
         <kbd>Ctrl K</kbd>
+        <button class="q-clear" id="qClear" title="Limpiar búsqueda" aria-label="Limpiar búsqueda">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
       </div>
       <button class="btn icon" id="themeBtn" title="Cambiar tema"></button>
       <button class="btn" id="exportBtn">Exportar</button>

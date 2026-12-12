@@ -119,7 +119,7 @@ function armarPulsacionLarga(){
     pressTimer = setTimeout(() => {
       modoSel = true;
       checked.add(card.dataset.id);
-      try { history.pushState({ sel: 1 }, ''); } catch (e) {}
+      armarAtras();
       if (navigator.vibrate) navigator.vibrate(20);
       renderRows();
     }, 420);
@@ -1289,11 +1289,22 @@ $('#fileIn').addEventListener('change', async ev => {
   } catch (err) { toast('No se pudo importar: ' + err.message); }
   ev.target.value = '';
 });
+let guardiaAtras = false;
+function armarAtras(){
+  if (guardiaAtras) return;
+  guardiaAtras = true;
+  try { history.pushState({ sel: 1 }, ''); } catch (e) {}
+}
+
 if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('popstate', () => {
+  guardiaAtras = false;
   if (checked.size || modoSel){
     checked.clear(); modoSel = false; renderRows();
-    history.pushState({ sel: 1 }, '');
   }
+});
+
+$('#qClear').addEventListener('click', () => {
+  const q = $('#q'); q.value = ''; query = ''; renderRows(); q.focus();
 });
 
 document.addEventListener('keydown', ev => {
