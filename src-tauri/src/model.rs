@@ -62,6 +62,15 @@ pub struct Envio {
     pub productos: Vec<Producto>,
 }
 
+/// Una tienda online.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Marketplace {
+    pub id: String,
+    pub nombre: String,
+    pub pais: String,
+}
+
 /// Documento completo.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
@@ -69,4 +78,5 @@ pub struct AppStateDoc {
     pub version: Option<i64>,
     pub envios: Vec<Envio>,
     pub direcciones: Vec<Direccion>,
+    pub marketplaces: Vec<Marketplace>,
 }

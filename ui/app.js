@@ -1,5 +1,5 @@
 
-let SEED = { envios: [], direcciones: [] };
+let SEED = { envios: [], direcciones: [], marketplaces: [] };
 const KEY = 'prealertapp.v1';
 
 const CASILLEROS = ['Sin registrar','Zoom','Wedenvíos','LibertyExpress USA','LibertyExpress España','One Way Cargo','Otra'];
@@ -481,7 +481,7 @@ function renderHeadRow(list){
   const casOpts = ['<option value="">Todos los casilleros</option>']
     .concat(valoresCasillero().map(c => `<option value="${esc(c)}" ${fCasillero===c?'selected':''}>${esc(c)}</option>`)).join('');
   const tieOpts = ['<option value="">Todos los marketplaces</option>']
-    .concat(TIENDAS.map(c => `<option value="${esc(c)}" ${fTienda===c?'selected':''}>${esc(c)}</option>`)).join('');
+    .concat(valoresMarketplace().map(c => `<option value="${esc(c)}" ${fTienda===c?'selected':''}>${esc(c)}</option>`)).join('');
   const ordOpts = ORDENES.map(o => `<option value="${o.v}" ${orden===o.v?'selected':''}>${o.l}</option>`).join('');
   const allChk = items.length > 0 && items.every(e => checked.has(e.id));
   $('#listHead').innerHTML = `
@@ -495,7 +495,7 @@ function renderHeadRow(list){
     <div class="th"><span class="th-lbl">Días</span></div>`;
 }
 function renderHead(){
-  const titulos = { envios:'Envíos', archivados:'Archivados', resumen:'Resumen', casilleros:'Casilleros', ajustes:'Ajustes' };
+  const titulos = { envios:'Envíos', archivados:'Archivados', resumen:'Resumen', casilleros:'Casilleros', marketplaces:'Marketplaces', ajustes:'Ajustes' };
   $('#pageTitle').textContent = titulos[view] || 'Envíos';
   $('#exportBtn').style.display = (view === 'envios' || view === 'archivados') ? '' : 'none';
   const sm = $('#searchMini');
@@ -504,6 +504,7 @@ function renderHead(){
   if (nb && lbl){
     if (view === 'envios'){ nb.style.display = ''; lbl.textContent = 'Nuevo envío'; }
     else if (view === 'casilleros'){ nb.style.display = ''; lbl.textContent = 'Nuevo casillero'; }
+    else if (view === 'marketplaces'){ nb.style.display = ''; lbl.textContent = 'Nuevo marketplace'; }
     else nb.style.display = 'none';
   }
 }
@@ -580,7 +581,7 @@ function panelHtml(e){
         <div class="field"><label>Casillero</label>
           <select data-f="casillero">${casilleroOpciones(e.casillero).map(c => `<option ${c===e.casillero?'selected':''}>${esc(c)}</option>`).join('')}</select></div>
         <div class="field"><label>Marketplace</label>
-          <select data-f="tienda">${TIENDAS.map(c => `<option ${c===e.tienda?'selected':''}>${esc(c)}</option>`).join('')}</select></div>
+          <select data-f="tienda">${marketplaceOpciones(e.tienda).map(c => `<option ${c===e.tienda?'selected':''}>${esc(c)}</option>`).join('')}</select></div>
         <div class="field"><label>Tipo de envío</label>
           <select data-f="tipo">${TIPOS.map(c => `<option ${c===(e.tipo||'Sin definir')?'selected':''}>${esc(c)}</option>`).join('')}</select></div>
         <div class="field"><label>Fecha de pedido</label>
@@ -627,7 +628,10 @@ function panelHtml(e){
             </div>
             <input data-pf="nombre" value="${esc(p.nombre||'')}" placeholder="Nombre del producto">
             <input class="num" data-pf="valor" type="number" step="0.01" min="0" value="${p.valor ?? ''}" placeholder="0.00">
-            <button class="del" data-act="delprod" data-id="${esc(e.id)}" data-del="${i}" title="Quitar">
+            <button class="del" data-move="${esc(key)}" title="Mover a otro envío">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h13"/><path d="m13 6 6 6-6 6"/></svg>
+        </button>
+        <button class="del" data-act="delprod" data-id="${esc(e.id)}" data-del="${i}" title="Quitar">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
             </button>
           </div>`;
@@ -815,6 +819,41 @@ function copyText(txt, msg){
   fallback();
 }
 
+function renderMarketplaces(){
+  const lista = state.marketplaces || [];
+  $('#mkGrid').innerHTML = lista.length ? lista.map(m => `
+    <div class="dir-card" data-mk="${esc(m.id)}">
+      <div class="dir-h">
+        <div style="flex:1;min-width:0">
+          <input class="dh dh-title" data-mknombre value="${esc(m.nombre || '')}" placeholder="Nombre de la tienda" spellcheck="false">
+          <input class="dh dh-sub" data-mkpais value="${esc(m.pais || '')}" placeholder="País o zona" spellcheck="false">
+        </div>
+        <button class="btn sm danger" data-mkdel="${esc(m.id)}">Quitar</button>
+      </div>
+    </div>`).join('')
+    : '<div class="dir-card"><div class="dir-body" style="padding:16px">Aún no hay tiendas. Pulsa “Nuevo marketplace”.</div></div>';
+}
+
+function nuevoMarketplace(){
+  state.marketplaces = state.marketplaces || [];
+  state.marketplaces.push({ id: newId(), nombre: '', pais: '' });
+  save(); render();
+}
+
+function marketplaceOpciones(actual){
+  const base = (state.marketplaces || []).filter(m => m && m.nombre)
+    .map(m => m.pais ? m.nombre + ' (' + m.pais + ')' : m.nombre);
+  const lista = base.length ? base : TIENDAS.slice();
+  if (!lista.includes('Sin registrar')) lista.unshift('Sin registrar');
+  if (actual && !lista.includes(actual)) lista.unshift(actual);
+  return lista;
+}
+
+function valoresMarketplace(){
+  const usados = state.envios.map(e => e.tienda || 'Sin registrar');
+  return [...new Set(usados.concat(marketplaceOpciones('').filter(v => v !== 'Otra')))].sort((a,b) => a.localeCompare(b));
+}
+
 function renderCasilleros(){
   const dirs = state.direcciones || [];
   $('#dirGrid').innerHTML = dirs.map(d => `
@@ -868,6 +907,7 @@ function render(){
   if (view === 'envios' || view === 'archivados'){ renderTabs(); renderRows(); }
   else if (view === 'resumen') renderResumen();
   else if (view === 'casilleros') renderCasilleros();
+  else if (view === 'marketplaces') renderMarketplaces();
   else renderAjustes();
 }
 
@@ -982,6 +1022,8 @@ $('#rows').addEventListener('click', ev => {
     renderRows();
     return;
   }
+  const mv = ev.target.closest('[data-move]');
+  if (mv){ ev.stopPropagation(); moverProducto(mv.dataset.move); return; }
   if (ev.target.closest('[data-act]')) return;         // botones del panel (otro listener)
   const pre = ev.target.closest('[data-pre]');
   if (pre){ togglePrealerta(pre.dataset.pre); return; }
@@ -1171,6 +1213,7 @@ $('#rows').addEventListener('change', ev => {
 
 $('#newBtn').addEventListener('click', () => {
   if (view === 'casilleros'){ newCasillero(); return; }
+  if (view === 'marketplaces'){ nuevoMarketplace(); return; }
   const last = state.envios[state.envios.length - 1];
   const e = {
     id: newId(), code: nextEnvioCode(), tracking:'', casillero:'Sin registrar', tienda:'Sin registrar',
@@ -1306,6 +1349,52 @@ if (typeof window !== 'undefined' && window.addEventListener) window.addEventLis
 $('#qClear').addEventListener('click', () => {
   const q = $('#q'); q.value = ''; query = ''; renderRows(); q.focus();
 });
+
+(() => {
+  const grid = document.getElementById('mkGrid');
+  if (!grid) return;
+  grid.addEventListener('input', ev => {
+    const card = ev.target.closest('[data-mk]'); if (!card) return;
+    const m = (state.marketplaces || []).find(x => x.id === card.dataset.mk); if (!m) return;
+    if (ev.target.hasAttribute('data-mknombre')) m.nombre = ev.target.value;
+    else if (ev.target.hasAttribute('data-mkpais')) m.pais = ev.target.value;
+    else return;
+    save();
+  });
+  grid.addEventListener('click', ev => {
+    const b = ev.target.closest('[data-mkdel]'); if (!b) return;
+    if (!confirm('¿Quitar este marketplace?')) return;
+    state.marketplaces = (state.marketplaces || []).filter(x => x.id !== b.dataset.mkdel);
+    save(); render();
+  });
+})();
+
+function moverProducto(key){
+  const partes = String(key).split(':');
+  const src = envioById(partes[0]);
+  const idx = Number(partes[1]);
+  if (!src || !src.productos || !src.productos[idx]) return;
+  const destinos = state.envios.filter(e => e.id !== src.id);
+  if (!destinos.length){ toast('No hay otro envío al que moverlo'); return; }
+  const div = document.createElement('div');
+  div.className = 'overlay';
+  div.innerHTML = '<div class="modal"><h3>Mover producto</h3>' +
+    '<p>“' + esc(src.productos[idx].nombre || 'Producto') + '” pasará a otro envío.</p>' +
+    '<div class="move-list">' + destinos.map(e =>
+      '<button class="btn sm plain" data-move-to="' + esc(e.id) + '">' + esc(e.code) + ' · ' + fmtDate(e.fechaPedido) + '</button>').join('') +
+    '</div><div class="modal-actions"><button class="btn" data-move-cancel>Cancelar</button></div></div>';
+  document.body.appendChild(div);
+  div.addEventListener('click', ev => {
+    if (ev.target === div || ev.target.closest('[data-move-cancel]')){ div.remove(); return; }
+    const b = ev.target.closest('[data-move-to]'); if (!b) return;
+    const dst = envioById(b.dataset.moveTo); if (!dst) return;
+    const p = src.productos.splice(idx, 1)[0];
+    dst.productos = dst.productos || [];
+    dst.productos.push(p);
+    div.remove(); save(); render();
+    toast('Producto movido a ' + dst.code);
+  });
+}
 
 document.addEventListener('keydown', ev => {
   if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'k'){

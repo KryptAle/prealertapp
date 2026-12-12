@@ -10,7 +10,7 @@
 //! - las imágenes viven fuera, en blobs direccionados por contenido.
 
 use crate::blobs;
-use crate::model::{AppStateDoc, Direccion, Envio, Fila, Producto};
+use crate::model::{AppStateDoc, Direccion, Envio, Fila, Marketplace, Producto};
 use crate::sync::{
     self, DireccionRow, Entity, EnvioRow, FilaRow, MergeReport, ProductoRow, RemoteOp,
 };
@@ -511,6 +511,11 @@ pub fn save_state(conn: &mut Connection, blobs_dir: &Path, doc: &AppStateDoc) ->
         )?;
     }
 
+    // Las tiendas se guardan como configuración del equipo.
+    if let Ok(json) = serde_json::to_string(&doc.marketplaces) {
+        meta_set(&tx, "marketplaces", &json)?;
+    }
+
     meta_set(&tx, "initialized", "1")?;
     if cambios > 0 {
         meta_set(&tx, "seq", &seq.to_string())?;
@@ -686,10 +691,16 @@ pub fn load_state(conn: &Connection, blobs_dir: &Path) -> Result<Option<AppState
         }
     }
 
+    // Las tiendas viven en la configuración del equipo (meta) por ahora.
+    let marketplaces: Vec<Marketplace> = meta_get_str(conn, "marketplaces")?
+        .and_then(|s| serde_json::from_str(&s).ok())
+        .unwrap_or_default();
+
     Ok(Some(AppStateDoc {
         version: Some(1),
         envios,
         direcciones,
+        marketplaces,
     }))
 }
 
