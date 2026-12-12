@@ -7,7 +7,7 @@ const iso = (d) => d.toISOString().slice(0, 10);
 const hoy = new Date('2026-12-10T00:00:00Z');
 const menos = (n) => { const d = new Date(hoy); d.setUTCDate(d.getUTCDate() - n); return iso(d); };
 
-const casilleros = ['Casillero Uno', 'Casillero Dos', 'Casillero Tres'];
+const casilleros = ['Casillero Uno (USA · Miami)', 'Casillero Dos (Colombia · Cúcuta)', 'Casillero Tres (España · Lugo)'];
 const tiendas = ['Tienda A', 'Tienda B', 'Tienda C', 'Tienda D', 'Tienda E'];
 const tipos = ['Aéreo', 'Marítimo', 'Sin definir'];
 

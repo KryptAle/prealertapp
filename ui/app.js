@@ -273,6 +273,20 @@ function costoUsdt(e){
   const b = costoBs(e), t = num(e.tasaUsdt);
   return (b !== null && t > 0) ? b / t : null;
 }
+function casilleroPartes(valor){
+  const s = String(valor || '');
+  const i = s.indexOf(' (');
+  if (i < 0) return { nombre: s, detalle: '' };
+  return { nombre: s.slice(0, i), detalle: s.slice(i + 1) };
+}
+
+function casilleroHtml(valor){
+  const p = casilleroPartes(valor || 'Sin registrar');
+  return p.detalle
+    ? `<b class="cas-n">${esc(p.nombre)}</b><span class="cas-d">${esc(p.detalle)}</span>`
+    : esc(p.nombre);
+}
+
 function casilleroNombres(){
   const deDir = (state.direcciones || [])
     .filter(d => d && d.nombre)
@@ -540,7 +554,7 @@ function rowHtml(e){
         ? `<span class="trk" title="${esc(e.tracking)}">${esc(e.tracking)}</span>`
         : `<span class="trk none">sin tracking</span>`}${e.tipo && e.tipo !== 'Sin definir'
         ? `<span class="tipo">${TIPO_ICONS[e.tipo] || ''}${esc(e.tipo)}</span>` : ''}</div>
-      <div class="cell clamp2 c-cas${e.casillero?"":" cell-empty"}" title="${esc(e.casillero||'Sin registrar')}">${esc(e.casillero || 'Sin registrar')}</div>
+      <div class="cell c-cas${e.casillero?"":" cell-empty"}" title="${esc(e.casillero||'Sin registrar')}">${casilleroHtml(e.casillero)}</div>
       <div class="cell c-tie${e.tienda?"":" cell-empty"}" title="${esc(e.tienda||'Sin registrar')}">${esc(e.tienda || 'Sin registrar')}</div>
       <div class="c-est"><span class="pill ${tone}" data-cell="estado">${esc(st)}</span></div>
       <div class="pkg c-paq"><b data-cell="prods">${prods} producto${prods===1?'':'s'}</b><span data-cell="valor">${fmtUsd(valorEnvio(e))}</span></div>
@@ -1148,7 +1162,10 @@ $('#rows').addEventListener('change', ev => {
     const panel = inp.closest('[data-panel]'); if (!panel) return;
     const e = envioById(panel.dataset.panel); if (!e) return;
     e[inp.dataset.f] = inp.value;
-    save(); refreshRow(e.id);
+    save();
+    // casillero y tienda se ven en la fila: refresco completo
+    if (inp.dataset.f === 'casillero' || inp.dataset.f === 'tienda') renderRows();
+    else refreshRow(e.id);
   }
 });
 

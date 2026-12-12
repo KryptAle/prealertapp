@@ -2,7 +2,7 @@
  "version": 1,
  "envios": [
   {
-   "id": "3f43be87-5aa0-48bf-a56e-e6a4ead24c37",
+   "id": "1573d1c5-c4ce-4849-a430-891e21c91057",
    "code": "ENV-001",
    "tracking": "",
    "casillero": "",
@@ -21,28 +21,28 @@
    "prealertaFecha": "",
    "productos": [
     {
-     "id": "849cc6ba-31ad-4eca-b5d9-e60378514e82",
+     "id": "1ea3e04a-08a8-4997-a524-4b7b752b03bf",
      "nombre": "Producto 1",
      "valor": 9.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "4d3cd26d-16ae-4abb-8d3c-225b11872ab0",
+     "id": "cdfb38e8-776d-4198-8729-e28359daf399",
      "nombre": "Producto 2",
      "valor": 24.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "fd5c5fc9-5d96-4b24-9940-ac1bd0d06b2f",
+     "id": "00b759b6-1d10-4160-a381-2f98d920dd0f",
      "nombre": "Producto 3",
      "valor": 39.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "9cfb067f-a2b4-4244-931c-2dd770013c41",
+     "id": "3aeb1175-722e-43eb-8d5c-164221c5deae",
      "nombre": "Producto 4",
      "valor": 54.99,
      "cant": 1,
@@ -51,10 +51,10 @@
    ]
   },
   {
-   "id": "0f79e0ab-c1d9-4b2a-8e43-7b193174c59b",
+   "id": "5a52650e-78f7-421e-bd56-771d3f89c446",
    "code": "ENV-002",
    "tracking": "TRK100013",
-   "casillero": "Casillero Dos",
+   "casillero": "Casillero Dos (Colombia · Cúcuta)",
    "tienda": "Tienda B",
    "tipo": "Marítimo",
    "fechaPedido": "2026-12-03",
@@ -70,28 +70,28 @@
    "prealertaFecha": "2026-12-03",
    "productos": [
     {
-     "id": "2bc585c6-4b35-4ae9-bc5d-2f1258bd342b",
+     "id": "8f82be5b-11ae-4750-84f3-3e8c6098689f",
      "nombre": "Producto 1",
      "valor": 9.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "0ee11e14-565f-49ed-809c-e96c59a381c7",
+     "id": "43a36b8b-9193-4cd4-abfa-ecf5bd8742e9",
      "nombre": "Producto 2",
      "valor": 24.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "6091610c-410e-4cd9-b7cc-2c0fb58af72e",
+     "id": "ae7ec9df-99fc-41f6-a860-d57c0cc73ad6",
      "nombre": "Producto 3",
      "valor": 39.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "1457a507-1d2e-4fac-ad3b-b4ec5fef9fde",
+     "id": "e75d87d1-c2aa-47c1-a1ff-6111fc6a1166",
      "nombre": "Producto 4",
      "valor": 54.99,
      "cant": 1,
@@ -100,10 +100,10 @@
    ]
   },
   {
-   "id": "52851fcb-eec8-4ffd-bfad-e2391b526159",
+   "id": "6d28075d-9f22-441a-ad94-f8ef73a23baa",
    "code": "ENV-003",
    "tracking": "TRK100026",
-   "casillero": "Casillero Tres",
+   "casillero": "Casillero Tres (España · Lugo)",
    "tienda": "Tienda C",
    "tipo": "Sin definir",
    "fechaPedido": "2026-12-01",
@@ -119,28 +119,28 @@
    "prealertaFecha": "2026-12-01",
    "productos": [
     {
-     "id": "011ab6a0-ed77-47d3-b461-1f3dfdc36678",
+     "id": "1fe58c11-31c1-4e13-8424-5b3ed70d54cd",
      "nombre": "Producto 1",
      "valor": 9.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "a5d7448e-9242-41a9-9ea0-044fdbd7eab5",
+     "id": "cc05ddbd-d18b-43de-a328-36dab9c02754",
      "nombre": "Producto 2",
      "valor": 24.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "177a7540-4caf-411a-98e7-a759d3c4cc7f",
+     "id": "cc522f00-1286-4a83-8dcc-2e91e275201f",
      "nombre": "Producto 3",
      "valor": 39.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "2132e6e6-c007-4adf-a8c9-f83e9fccd75a",
+     "id": "f16d0f75-92fd-4a2f-a559-73bd407d72e0",
      "nombre": "Producto 4",
      "valor": 54.99,
      "cant": 1,
@@ -149,7 +149,7 @@
    ]
   },
   {
-   "id": "e4842c39-ccf6-43fa-b0b8-e0bfb51daa7e",
+   "id": "6fd3bd95-c60d-47aa-83e9-b447c14d05f7",
    "code": "ENV-004",
    "tracking": "TRK100039",
    "casillero": "",
@@ -168,28 +168,28 @@
    "prealertaFecha": "2026-11-29",
    "productos": [
     {
-     "id": "7983bdf6-38bd-49fe-8777-9cbb0a56b8ea",
+     "id": "4f0d8768-8c18-4b8c-8688-f07a71dbd8de",
      "nombre": "Producto 1",
      "valor": 9.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "ca11dcf4-6daa-4518-ac0d-18b51f14d1b2",
+     "id": "dedbcbd4-d997-4755-8d2a-6140fcf5289a",
      "nombre": "Producto 2",
      "valor": 24.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "25e892e4-e85a-4d3b-906a-af80a57dd89f",
+     "id": "742449b6-8cbd-4018-bfa9-03ab9276d660",
      "nombre": "Producto 3",
      "valor": 39.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "1e5a1d37-3ebf-4aae-8378-39f795633fcd",
+     "id": "628a23c8-71fb-43d4-906c-aaa9fb2fc9d0",
      "nombre": "Producto 4",
      "valor": 54.99,
      "cant": 1,
@@ -198,10 +198,10 @@
    ]
   },
   {
-   "id": "9bb8ba12-6893-4a14-bec5-f4cd739dd3b2",
+   "id": "9ee4df5c-613e-4bd6-8066-6aa5e7dea4ad",
    "code": "ENV-005",
    "tracking": "TRK100052",
-   "casillero": "Casillero Dos",
+   "casillero": "Casillero Dos (Colombia · Cúcuta)",
    "tienda": "Tienda E",
    "tipo": "Marítimo",
    "fechaPedido": "2026-11-27",
@@ -217,28 +217,28 @@
    "prealertaFecha": "",
    "productos": [
     {
-     "id": "8df6c00a-4e44-4676-98eb-15c70666b1b3",
+     "id": "489a2f85-c99d-414c-b34d-b0aa18024754",
      "nombre": "Producto 1",
      "valor": 9.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "ec98973b-31fa-470f-bbf7-422dd3d9de9e",
+     "id": "7c213a79-d439-423d-b3da-ec1c044dbe46",
      "nombre": "Producto 2",
      "valor": 24.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "83c5c9a8-a4bf-44d3-bf4b-56ae73023d4f",
+     "id": "6a5993ac-186c-44b5-a331-0ed6baeeb145",
      "nombre": "Producto 3",
      "valor": 39.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "f8c79c04-3367-4b09-9f23-2b68cfd9766b",
+     "id": "8751da9f-4902-41a5-8acd-f56b065b8715",
      "nombre": "Producto 4",
      "valor": 54.99,
      "cant": 1,
@@ -247,10 +247,10 @@
    ]
   },
   {
-   "id": "698a34c9-cfe8-4284-8470-1766be306fc5",
+   "id": "4d22e232-9e6e-4b41-8919-d990dba3ff42",
    "code": "ENV-006",
    "tracking": "TRK100065",
-   "casillero": "Casillero Tres",
+   "casillero": "Casillero Tres (España · Lugo)",
    "tienda": "Tienda A",
    "tipo": "Sin definir",
    "fechaPedido": "2026-11-25",
@@ -266,28 +266,28 @@
    "prealertaFecha": "2026-11-25",
    "productos": [
     {
-     "id": "f32344c8-b267-47f6-9ede-5a9e61ddc231",
+     "id": "291c7362-a65b-447b-a33a-37e89e22b9b3",
      "nombre": "Producto 1",
      "valor": 9.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "bf47daa1-d941-4260-85e1-6325a2e9efd1",
+     "id": "3e7cc25a-3553-4940-91f4-a8a534d77473",
      "nombre": "Producto 2",
      "valor": 24.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "766df120-1c9c-4d8b-b122-abb90354d6f4",
+     "id": "05cc8027-ad19-49e7-81b7-89fae28a0d58",
      "nombre": "Producto 3",
      "valor": 39.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "8393b3f6-bfb5-459a-acb6-e93b668524d1",
+     "id": "6a8decdf-7442-433a-bc26-8d0a7dbfa6c6",
      "nombre": "Producto 4",
      "valor": 54.99,
      "cant": 1,
@@ -296,7 +296,7 @@
    ]
   },
   {
-   "id": "8bd7d898-44be-4ce2-8a49-63b3e9ef0b67",
+   "id": "9a1b7fd8-230a-4ef7-bf2f-06be98ec1072",
    "code": "ENV-007",
    "tracking": "TRK100078",
    "casillero": "",
@@ -315,28 +315,28 @@
    "prealertaFecha": "2026-11-23",
    "productos": [
     {
-     "id": "d3eae171-d3b7-4e6e-af5a-4ac7ca22f1e3",
+     "id": "7018f97c-5b6c-4045-b7a7-63e7051d3cf2",
      "nombre": "Producto 1",
      "valor": 9.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "e547c053-375e-41db-80b2-a314eb284150",
+     "id": "d362b400-9233-45f0-b03f-3ae72ae2ed01",
      "nombre": "Producto 2",
      "valor": 24.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "b83047aa-6d0e-41de-b8fa-1a05b166db7c",
+     "id": "07be7bdf-7dc9-4b82-84f2-319e9aea277e",
      "nombre": "Producto 3",
      "valor": 39.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "0359949b-f72b-4605-9044-8fe0dffdd11a",
+     "id": "ed8c296e-c0a4-4fd7-a592-e07e597ece90",
      "nombre": "Producto 4",
      "valor": 54.99,
      "cant": 1,
@@ -345,10 +345,10 @@
    ]
   },
   {
-   "id": "a5ab7be4-2e57-497f-9d94-580d3870ab77",
+   "id": "a52bdee9-686c-4dd6-8eed-db30135976f3",
    "code": "ENV-008",
    "tracking": "TRK100091",
-   "casillero": "Casillero Dos",
+   "casillero": "Casillero Dos (Colombia · Cúcuta)",
    "tienda": "Tienda C",
    "tipo": "Marítimo",
    "fechaPedido": "2026-11-21",
@@ -364,28 +364,28 @@
    "prealertaFecha": "2026-11-21",
    "productos": [
     {
-     "id": "8dd33b6c-f8c5-42b5-8194-e2449b52c5d7",
+     "id": "20436ec3-34d4-4bd3-8c6b-ce8d7aed1c04",
      "nombre": "Producto 1",
      "valor": 9.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "8b0bf538-d510-44ab-a33d-773a57d67ccd",
+     "id": "af036b99-ba47-495b-901e-d06cdf494ffa",
      "nombre": "Producto 2",
      "valor": 24.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "ed925913-e715-4e83-9aa7-c288d4ee7097",
+     "id": "3bb7c0b5-adb3-427c-bfc2-51700308b6b1",
      "nombre": "Producto 3",
      "valor": 39.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "1c57c2c2-9886-4b75-a780-085a753d102c",
+     "id": "726d89a1-49d5-4c3e-823b-b4146dbca535",
      "nombre": "Producto 4",
      "valor": 54.99,
      "cant": 1,
@@ -394,10 +394,10 @@
    ]
   },
   {
-   "id": "49c70cad-a353-4bd7-8ee7-8cbc31f84d1b",
+   "id": "f10ceac2-2217-4e9b-b72c-f542621a9bc4",
    "code": "ENV-009",
    "tracking": "TRK100104",
-   "casillero": "Casillero Tres",
+   "casillero": "Casillero Tres (España · Lugo)",
    "tienda": "Tienda D",
    "tipo": "Sin definir",
    "fechaPedido": "2026-11-19",
@@ -413,28 +413,28 @@
    "prealertaFecha": "",
    "productos": [
     {
-     "id": "7a61b7a0-b95e-485c-8f62-c9cf346a1eae",
+     "id": "0bf070a5-5640-43d1-b5ca-66a3e62be141",
      "nombre": "Producto 1",
      "valor": 9.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "e930fe1d-7a29-43ef-b989-9d71ccebbeae",
+     "id": "958a8ce1-4f7d-4d48-949a-2588751be631",
      "nombre": "Producto 2",
      "valor": 24.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "5b8f85c1-dfe3-4345-aa4b-2702ffb4b237",
+     "id": "fbc76736-d914-46d8-897f-a5136e9fc3cd",
      "nombre": "Producto 3",
      "valor": 39.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "ef156a49-928f-46db-8462-ad2f8e6dd666",
+     "id": "90efd9b5-7a38-4814-93e8-867b78cbcf59",
      "nombre": "Producto 4",
      "valor": 54.99,
      "cant": 1,
@@ -443,7 +443,7 @@
    ]
   },
   {
-   "id": "8ce582bf-a15a-45ed-8fbc-8d24d6005d59",
+   "id": "82abbda2-43e4-4809-a9b6-4c3028591c15",
    "code": "ENV-010",
    "tracking": "",
    "casillero": "",
@@ -462,28 +462,28 @@
    "prealertaFecha": "2026-11-17",
    "productos": [
     {
-     "id": "d9da7619-963f-4b29-adbb-7ec699773274",
+     "id": "7c88c0bf-d217-4f2f-8d71-29681e2a0737",
      "nombre": "Producto 1",
      "valor": 9.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "668e36e2-1186-4b01-af91-c57d8d204169",
+     "id": "7b946605-732d-4b30-9720-8c093b3eb38d",
      "nombre": "Producto 2",
      "valor": 24.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "a154e941-06d0-4410-9870-8c2eb1158063",
+     "id": "22a285ef-9acf-4e66-9406-4b01385c6b3c",
      "nombre": "Producto 3",
      "valor": 39.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "9fe57b32-a58e-4e3f-9910-05539d102f14",
+     "id": "aae8b726-8e61-47f3-b793-bd1fa2a41728",
      "nombre": "Producto 4",
      "valor": 54.99,
      "cant": 1,
@@ -492,10 +492,10 @@
    ]
   },
   {
-   "id": "d907603e-2445-4b99-b6ec-238a48265c40",
+   "id": "169e52b1-b1de-415a-8ef7-ff67f680a3c0",
    "code": "ENV-011",
    "tracking": "TRK100130",
-   "casillero": "Casillero Dos",
+   "casillero": "Casillero Dos (Colombia · Cúcuta)",
    "tienda": "Tienda A",
    "tipo": "Marítimo",
    "fechaPedido": "2026-11-15",
@@ -511,28 +511,28 @@
    "prealertaFecha": "2026-11-15",
    "productos": [
     {
-     "id": "0fa3393a-91d7-4d65-ba4e-013a08529850",
+     "id": "d1756b0a-9c49-4bc6-908d-6eba0a7f869a",
      "nombre": "Producto 1",
      "valor": 9.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "212d5e6b-e846-4377-83ad-419414c113be",
+     "id": "99261cf5-bbac-42ad-ac73-e51ad5d600af",
      "nombre": "Producto 2",
      "valor": 24.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "d1e8fc07-c7aa-4c21-aec4-301a1f89155a",
+     "id": "8914e89c-b920-4ead-92cc-090bad11d4c9",
      "nombre": "Producto 3",
      "valor": 39.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "bfdfd7ae-8b6f-4d0e-bfbb-94318a879333",
+     "id": "7b69b5a9-fa3c-4f1c-b571-86fdb54a05a8",
      "nombre": "Producto 4",
      "valor": 54.99,
      "cant": 1,
@@ -541,10 +541,10 @@
    ]
   },
   {
-   "id": "fd4d0969-89f9-4f3a-9cf3-0fba6f8f4807",
+   "id": "13c2c3f4-c37a-44c6-9f92-a1580115e2ee",
    "code": "ENV-012",
    "tracking": "TRK100143",
-   "casillero": "Casillero Tres",
+   "casillero": "Casillero Tres (España · Lugo)",
    "tienda": "Tienda B",
    "tipo": "Sin definir",
    "fechaPedido": "2026-11-13",
@@ -560,28 +560,28 @@
    "prealertaFecha": "2026-11-13",
    "productos": [
     {
-     "id": "d29241f9-afbc-4aeb-8d3f-cd8282cb4e0e",
+     "id": "a202a2cc-a938-4104-be7b-dd1852d7ca48",
      "nombre": "Producto 1",
      "valor": 9.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "6f781037-a7b7-44f4-8421-6335814bc9a0",
+     "id": "b0da7aca-7895-4a03-9575-3848af713b6c",
      "nombre": "Producto 2",
      "valor": 24.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "5732d989-4f6a-48fc-b55c-eef26969d53a",
+     "id": "d3ea97a3-0829-4477-a8de-5b09bad6fa73",
      "nombre": "Producto 3",
      "valor": 39.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "a2446399-8cc4-43c7-b2c1-19a296dec1e7",
+     "id": "bae5d983-115a-4e5e-907c-cfcb84d6a598",
      "nombre": "Producto 4",
      "valor": 54.99,
      "cant": 1,
@@ -590,7 +590,7 @@
    ]
   },
   {
-   "id": "f73fe1a0-e5db-4b69-8d19-b2b43eab3d09",
+   "id": "91d6696a-0893-44cf-9f3f-b597e56c2b27",
    "code": "ENV-013",
    "tracking": "TRK100156",
    "casillero": "",
@@ -609,28 +609,28 @@
    "prealertaFecha": "",
    "productos": [
     {
-     "id": "b3acdc02-10cb-490f-a402-2225428bec6b",
+     "id": "466182c8-d675-425d-9e7b-f07cfba0ab49",
      "nombre": "Producto 1",
      "valor": 9.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "92888feb-6bea-452f-ae8e-9ced7ffeb947",
+     "id": "f3b7b0d6-885c-4260-9b7f-471c7784358b",
      "nombre": "Producto 2",
      "valor": 24.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "4388413e-fc5c-4560-a5e8-50167d36def0",
+     "id": "0e2d4a27-5b7b-479f-a936-0deacec513ae",
      "nombre": "Producto 3",
      "valor": 39.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "e9842693-3891-41c1-9cd3-32ea09ad4eb8",
+     "id": "2e2573be-1287-444f-ad52-8daee8681de8",
      "nombre": "Producto 4",
      "valor": 54.99,
      "cant": 1,
@@ -639,10 +639,10 @@
    ]
   },
   {
-   "id": "c53cdf30-c897-4ada-814f-78a5b45c6be4",
+   "id": "c7069368-f6a1-4c60-b2f3-f4a16afad425",
    "code": "ENV-014",
    "tracking": "TRK100169",
-   "casillero": "Casillero Dos",
+   "casillero": "Casillero Dos (Colombia · Cúcuta)",
    "tienda": "Tienda D",
    "tipo": "Marítimo",
    "fechaPedido": "2026-11-09",
@@ -658,28 +658,28 @@
    "prealertaFecha": "2026-11-09",
    "productos": [
     {
-     "id": "0422a71f-7858-4643-a937-6e4334934a34",
+     "id": "7de3d0aa-06a2-4cf7-a0c5-d8572dc9dd6a",
      "nombre": "Producto 1",
      "valor": 9.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "7f76a9f0-e35e-4a6d-8887-7633f04783e2",
+     "id": "fd804582-ac1b-48f0-856f-1dde9bd7f2fa",
      "nombre": "Producto 2",
      "valor": 24.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "3283a667-e4de-40bc-b5d9-68f570805c32",
+     "id": "102ad632-28bc-4e31-bab6-cac1d4cfe6de",
      "nombre": "Producto 3",
      "valor": 39.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "cff8066a-6da5-4de6-8d88-8376f9626a99",
+     "id": "19e3e865-cf77-4a7d-87b5-4e6f6b0fc808",
      "nombre": "Producto 4",
      "valor": 54.99,
      "cant": 1,
@@ -688,10 +688,10 @@
    ]
   },
   {
-   "id": "ce93703b-308f-449f-84af-e61d3f310c5b",
+   "id": "ffe1cafa-677b-4af5-b1fe-036d38f50b1e",
    "code": "ENV-015",
    "tracking": "TRK100182",
-   "casillero": "Casillero Tres",
+   "casillero": "Casillero Tres (España · Lugo)",
    "tienda": "Tienda E",
    "tipo": "Sin definir",
    "fechaPedido": "2026-11-07",
@@ -707,28 +707,28 @@
    "prealertaFecha": "2026-11-07",
    "productos": [
     {
-     "id": "381643a1-8ef8-40f2-9f21-c402cc8ef497",
+     "id": "e4847fb3-2f90-42a3-90dc-3de54250c052",
      "nombre": "Producto 1",
      "valor": 9.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "d837774b-7b58-4bd5-82ad-164bde9ec41c",
+     "id": "8cd9db79-c2da-4432-bf0e-f5d375c629fc",
      "nombre": "Producto 2",
      "valor": 24.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "4147d803-e71b-450d-b123-b51eba8182e1",
+     "id": "7bd3f985-f7c5-4469-8428-78a42fb2a8bb",
      "nombre": "Producto 3",
      "valor": 39.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "df36f037-506f-419d-8cad-1a14fc534ab1",
+     "id": "514399cb-39f6-45db-b153-7c4575a4cd2b",
      "nombre": "Producto 4",
      "valor": 54.99,
      "cant": 1,
@@ -737,7 +737,7 @@
    ]
   },
   {
-   "id": "bbaac7a5-e014-48ea-beaf-7fd183770095",
+   "id": "e0d70b6d-054d-46bc-acb2-c9ffa5fc0579",
    "code": "ENV-016",
    "tracking": "TRK100195",
    "casillero": "",
@@ -756,28 +756,28 @@
    "prealertaFecha": "2026-11-05",
    "productos": [
     {
-     "id": "c77d7074-9857-410d-a3ec-2bb88361b8a4",
+     "id": "2f0a27f5-127b-445a-ae48-ea45b28e8222",
      "nombre": "Producto 1",
      "valor": 9.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "251627f3-1c15-4c5f-b58f-fc764427a6c1",
+     "id": "92604ac9-c720-49d9-ad61-f63b3f7b10c4",
      "nombre": "Producto 2",
      "valor": 24.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "25fc5f8c-497a-4ac2-8f61-d351c7cc8dc4",
+     "id": "8983d287-f2af-4b0f-ac0a-74f72087a356",
      "nombre": "Producto 3",
      "valor": 39.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "09e8cb80-a9ab-45bd-9008-3938c358a7d5",
+     "id": "6cacf8b9-9501-45b8-83f2-7c77203a4fd3",
      "nombre": "Producto 4",
      "valor": 54.99,
      "cant": 1,
@@ -786,10 +786,10 @@
    ]
   },
   {
-   "id": "c6b6728a-9544-4d0a-8e67-9dc9feb68997",
+   "id": "97817325-95ec-4c83-a097-3783d9f0998b",
    "code": "ENV-017",
    "tracking": "TRK100208",
-   "casillero": "Casillero Dos",
+   "casillero": "Casillero Dos (Colombia · Cúcuta)",
    "tienda": "Tienda B",
    "tipo": "Marítimo",
    "fechaPedido": "2026-11-03",
@@ -805,28 +805,28 @@
    "prealertaFecha": "",
    "productos": [
     {
-     "id": "1c2ce3eb-b02e-486a-aca9-1e9eda97c74d",
+     "id": "0be76576-0fce-4571-a78a-3633f5ade136",
      "nombre": "Producto 1",
      "valor": 9.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "58e2bfd6-a2cd-4875-bf5a-5dbfc7e1f075",
+     "id": "0bf8195f-5695-46b3-9d7e-a100ea6163a9",
      "nombre": "Producto 2",
      "valor": 24.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "ca54940f-1744-4c08-a6a7-deb328fee2fc",
+     "id": "436eae63-4d78-4cab-b3d6-33561434c884",
      "nombre": "Producto 3",
      "valor": 39.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "f48e417a-d378-4cee-95bb-1de861d7a057",
+     "id": "36dce9b1-f25e-4073-9c2c-e7b57176ac72",
      "nombre": "Producto 4",
      "valor": 54.99,
      "cant": 1,
@@ -835,10 +835,10 @@
    ]
   },
   {
-   "id": "65ffb0bd-04d3-41cc-897e-0e97693edb49",
+   "id": "0cb66e00-ec5b-48c1-930d-2588a633403b",
    "code": "ENV-018",
    "tracking": "TRK100221",
-   "casillero": "Casillero Tres",
+   "casillero": "Casillero Tres (España · Lugo)",
    "tienda": "Tienda C",
    "tipo": "Sin definir",
    "fechaPedido": "2026-11-01",
@@ -854,28 +854,28 @@
    "prealertaFecha": "2026-11-01",
    "productos": [
     {
-     "id": "d91ed3a7-2efd-41ae-b4d7-0188a1308d63",
+     "id": "19f9e120-e83b-489c-8698-8d55ba91bc9a",
      "nombre": "Producto 1",
      "valor": 9.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "699927a6-2e3a-4faf-b121-9810910a9444",
+     "id": "0e056822-9cfe-4060-941e-db18323355f1",
      "nombre": "Producto 2",
      "valor": 24.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "9f78a8f0-44aa-41c4-b517-c59050c00bf7",
+     "id": "d98745f3-13fe-40ee-af05-c2c202715454",
      "nombre": "Producto 3",
      "valor": 39.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "8b3c56e5-1aed-4387-8a68-38e3a0c5111b",
+     "id": "f58d37b2-bbdb-4289-bc45-d1291f888921",
      "nombre": "Producto 4",
      "valor": 54.99,
      "cant": 1,
@@ -884,7 +884,7 @@
    ]
   },
   {
-   "id": "dd7eaca8-42be-4a67-97bf-d6cc959cd1c7",
+   "id": "367efbb4-e957-41c5-98f4-53c036ca2cee",
    "code": "ENV-019",
    "tracking": "",
    "casillero": "",
@@ -903,28 +903,28 @@
    "prealertaFecha": "2026-10-30",
    "productos": [
     {
-     "id": "92e7dcd5-f245-4b9e-8bb0-687266e8b26f",
+     "id": "cb77e136-c1ec-45ef-b205-6849af279c35",
      "nombre": "Producto 1",
      "valor": 9.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "8e1c4a30-8cbd-4f44-bf21-e7cbafb7e8f9",
+     "id": "a47fac70-0a8c-4d0a-8e46-aebe0855af0c",
      "nombre": "Producto 2",
      "valor": 24.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "7b4fe709-68a2-45c5-a556-df6d0f7a5beb",
+     "id": "337578ba-863a-45ca-9fb4-78056202d1ad",
      "nombre": "Producto 3",
      "valor": 39.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "bce4112c-4fe5-464b-ae39-e2d6a4d7ea19",
+     "id": "02486859-f63d-46c5-a506-f7a554cd4696",
      "nombre": "Producto 4",
      "valor": 54.99,
      "cant": 1,
@@ -933,10 +933,10 @@
    ]
   },
   {
-   "id": "6ddbef36-dbe7-456b-b30a-88b18c6c10a3",
+   "id": "0218fa55-20b9-4b22-a549-0c7a98e3dfa8",
    "code": "ENV-020",
    "tracking": "TRK100247",
-   "casillero": "Casillero Dos",
+   "casillero": "Casillero Dos (Colombia · Cúcuta)",
    "tienda": "Tienda E",
    "tipo": "Marítimo",
    "fechaPedido": "2026-10-28",
@@ -952,28 +952,28 @@
    "prealertaFecha": "2026-10-28",
    "productos": [
     {
-     "id": "3e4e1f02-4a35-4594-8523-31b5d2d8300f",
+     "id": "70a249d5-8c77-4292-ab18-aeefe74e7e47",
      "nombre": "Producto 1",
      "valor": 9.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "e961320a-c208-4240-b855-3c5946f7e317",
+     "id": "e1c252b4-f15d-4725-907f-d2c6958381e9",
      "nombre": "Producto 2",
      "valor": 24.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "7229427d-6ee7-4393-b35f-8d37a4488837",
+     "id": "76469c11-a715-450e-94c4-1b39242367c6",
      "nombre": "Producto 3",
      "valor": 39.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "0d7c8bfb-824b-4a82-a860-dc1497012a80",
+     "id": "58139026-81cc-4df8-83d0-57bfda38e312",
      "nombre": "Producto 4",
      "valor": 54.99,
      "cant": 1,
@@ -982,10 +982,10 @@
    ]
   },
   {
-   "id": "ba045fdc-5f0a-42eb-892c-2f12dc0dac35",
+   "id": "5db33eb6-fd13-4d1a-880a-eade82b7ae18",
    "code": "ENV-021",
    "tracking": "TRK100260",
-   "casillero": "Casillero Tres",
+   "casillero": "Casillero Tres (España · Lugo)",
    "tienda": "Tienda A",
    "tipo": "Sin definir",
    "fechaPedido": "2026-10-26",
@@ -1001,28 +1001,28 @@
    "prealertaFecha": "",
    "productos": [
     {
-     "id": "ab36cb2a-da98-4c8d-a068-198e1ad9d79a",
+     "id": "0fd5e1e1-f8be-4b45-923a-05fea654d022",
      "nombre": "Producto 1",
      "valor": 9.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "9033546e-1fae-49ee-9c82-42325776b3ff",
+     "id": "6de6b6a7-3803-43ce-8ff2-a7cb2d11791a",
      "nombre": "Producto 2",
      "valor": 24.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "7fecbb0a-8503-4456-9500-45fbc263e827",
+     "id": "708f4413-626a-4d2b-ba5f-ff2916dd69a4",
      "nombre": "Producto 3",
      "valor": 39.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "b34bedf0-2dc2-46bb-a864-cb7703ab26b6",
+     "id": "d5e4abe5-cbe0-46f8-b29d-37774a4fd011",
      "nombre": "Producto 4",
      "valor": 54.99,
      "cant": 1,
@@ -1031,7 +1031,7 @@
    ]
   },
   {
-   "id": "b0f903d8-379f-4993-b60b-83fe529ae773",
+   "id": "77f517d1-e953-498c-a517-ea3bb11b7b73",
    "code": "ENV-022",
    "tracking": "TRK100273",
    "casillero": "",
@@ -1050,28 +1050,28 @@
    "prealertaFecha": "2026-10-24",
    "productos": [
     {
-     "id": "dd7ffcd8-374c-41f3-aae9-9011e4e4da78",
+     "id": "96922193-99bf-4a6e-b60d-a178233d6d30",
      "nombre": "Producto 1",
      "valor": 9.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "4721439f-2138-4395-955f-f0751c1ace45",
+     "id": "f677403b-e80c-43a4-a8fd-7a22309e6b75",
      "nombre": "Producto 2",
      "valor": 24.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "64a30e5d-3b58-48dc-b58e-fc43b1ee8140",
+     "id": "489e856e-9989-4a83-a732-c19c681371f9",
      "nombre": "Producto 3",
      "valor": 39.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "7aa886f7-3d52-42a0-b9ed-422bec25af9f",
+     "id": "c4579005-411c-4475-a234-388e31fed34b",
      "nombre": "Producto 4",
      "valor": 54.99,
      "cant": 1,
@@ -1080,10 +1080,10 @@
    ]
   },
   {
-   "id": "b3145464-1666-4120-a1bf-8d17d202d977",
+   "id": "0ddf263b-0f43-474e-ad66-fa2d5bbf3046",
    "code": "ENV-023",
    "tracking": "TRK100286",
-   "casillero": "Casillero Dos",
+   "casillero": "Casillero Dos (Colombia · Cúcuta)",
    "tienda": "Tienda C",
    "tipo": "Marítimo",
    "fechaPedido": "2026-10-22",
@@ -1099,28 +1099,28 @@
    "prealertaFecha": "2026-10-22",
    "productos": [
     {
-     "id": "4460b8b7-1c6c-4d45-82d6-14bc83fe56d9",
+     "id": "633850f1-257a-40db-addd-5959f0159b2d",
      "nombre": "Producto 1",
      "valor": 9.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "519c284d-dcf7-4705-9470-90ad7a66bcfd",
+     "id": "0a6bab0b-af6c-4713-90de-caca59289f1b",
      "nombre": "Producto 2",
      "valor": 24.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "7163e9e7-09b7-4194-a8c0-4e2563137a4a",
+     "id": "00718b80-73cd-41d0-a6a5-c1e2ab79283e",
      "nombre": "Producto 3",
      "valor": 39.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "354d46c9-dec1-4f75-ab5b-ee845ad921ab",
+     "id": "f4e2310c-b8fe-4629-9e66-d843aabee32c",
      "nombre": "Producto 4",
      "valor": 54.99,
      "cant": 1,
@@ -1129,10 +1129,10 @@
    ]
   },
   {
-   "id": "12951a5f-4888-48f1-b591-9ea518cfb534",
+   "id": "fe7d552b-c10e-492e-8af0-92908756d7ba",
    "code": "ENV-024",
    "tracking": "TRK100299",
-   "casillero": "Casillero Tres",
+   "casillero": "Casillero Tres (España · Lugo)",
    "tienda": "Tienda D",
    "tipo": "Sin definir",
    "fechaPedido": "2026-10-20",
@@ -1148,28 +1148,28 @@
    "prealertaFecha": "2026-10-20",
    "productos": [
     {
-     "id": "4afda240-71bf-46b4-9b29-7f004909affd",
+     "id": "312ce05e-e56f-487c-b248-8f3e58424364",
      "nombre": "Producto 1",
      "valor": 9.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "a3bb2f34-f43c-475f-b1b4-5b052872d50d",
+     "id": "67e2b3e8-a6c9-49c1-8670-c5ab0bedaa13",
      "nombre": "Producto 2",
      "valor": 24.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "ef927f51-7e90-4bda-a8db-4d5225e5d0ac",
+     "id": "188ed890-a05d-4970-8795-aac1ac85de49",
      "nombre": "Producto 3",
      "valor": 39.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "8e49c40a-ea7d-4675-9688-c97523bd3850",
+     "id": "2f5e8996-9832-483f-912e-91eb11163662",
      "nombre": "Producto 4",
      "valor": 54.99,
      "cant": 1,
@@ -1178,7 +1178,7 @@
    ]
   },
   {
-   "id": "17f7d67d-6d28-4114-8a7b-7ccafc997ee2",
+   "id": "1ea64fe9-8425-4607-9164-dc064be534ac",
    "code": "ENV-025",
    "tracking": "TRK100312",
    "casillero": "",
@@ -1197,21 +1197,21 @@
    "prealertaFecha": "",
    "productos": [
     {
-     "id": "af2f3b01-3a11-49aa-984f-960529e5445a",
+     "id": "8d8906ef-5e35-42e0-b9e5-a75e7c9f3aab",
      "nombre": "Producto 1",
      "valor": 9.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "c91678a4-f14b-475e-86b6-95ace2e8e98b",
+     "id": "488f65f7-954f-42d8-91ef-8a0cf130c4a7",
      "nombre": "Producto 2",
      "valor": 24.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "dbbd70a0-5150-45e3-b1b6-1c7bbcf2f30f",
+     "id": "3cf4bdac-9f89-4ed0-8e0e-62a6d003d979",
      "nombre": "Producto 3",
      "valor": 39.99,
      "cant": 1,
@@ -1220,10 +1220,10 @@
    ]
   },
   {
-   "id": "b53aee2a-00c3-4f33-b8b5-005220eb96f3",
+   "id": "bbf86867-ec49-41b6-a846-1ed094a13e24",
    "code": "ENV-026",
    "tracking": "TRK100325",
-   "casillero": "Casillero Dos",
+   "casillero": "Casillero Dos (Colombia · Cúcuta)",
    "tienda": "Tienda A",
    "tipo": "Marítimo",
    "fechaPedido": "2026-10-16",
@@ -1239,21 +1239,21 @@
    "prealertaFecha": "2026-10-16",
    "productos": [
     {
-     "id": "035cb3ec-327b-4e3f-8a6a-b25175d1778b",
+     "id": "066902e5-cbe7-4c83-b448-5956ca821f24",
      "nombre": "Producto 1",
      "valor": 9.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "fdfb272d-a44a-4bb0-ae67-7d4925149969",
+     "id": "410954cc-4724-4e33-bb85-998d8f769707",
      "nombre": "Producto 2",
      "valor": 24.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "4a87767a-6239-4c3d-a29d-098913558162",
+     "id": "645e8c36-7a98-463c-a9e3-a9471a13e0a1",
      "nombre": "Producto 3",
      "valor": 39.99,
      "cant": 1,
@@ -1262,10 +1262,10 @@
    ]
   },
   {
-   "id": "a0f88191-6ec1-4382-b463-66058e66f256",
+   "id": "06eedffc-ee9f-4520-bc72-6877077b76e0",
    "code": "ENV-027",
    "tracking": "TRK100338",
-   "casillero": "Casillero Tres",
+   "casillero": "Casillero Tres (España · Lugo)",
    "tienda": "Tienda B",
    "tipo": "Sin definir",
    "fechaPedido": "2026-10-14",
@@ -1281,21 +1281,21 @@
    "prealertaFecha": "2026-10-14",
    "productos": [
     {
-     "id": "393a4254-1188-42ab-a8d0-e660631efd51",
+     "id": "e3df3e60-dcd8-4aab-934e-eecc64bfb457",
      "nombre": "Producto 1",
      "valor": 9.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "a572bd7c-1cca-4b76-a764-cb3f053bb419",
+     "id": "d84fa35a-1400-4a8a-a6fe-469810926292",
      "nombre": "Producto 2",
      "valor": 24.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "8f24e2d7-ecfd-4e9f-a6a4-0285461fbb7f",
+     "id": "dfe601ce-8aa4-4ce5-8d05-22bde1a4afa4",
      "nombre": "Producto 3",
      "valor": 39.99,
      "cant": 1,
@@ -1304,7 +1304,7 @@
    ]
   },
   {
-   "id": "59c6c05d-a237-4944-a359-b113ae260bd7",
+   "id": "084520d7-72e0-4093-93f6-25979feaa4c8",
    "code": "ENV-028",
    "tracking": "",
    "casillero": "",
@@ -1323,21 +1323,21 @@
    "prealertaFecha": "2026-10-12",
    "productos": [
     {
-     "id": "c5e88340-1c83-4239-937d-9011a4fe0d4a",
+     "id": "8bcdc3e0-bda2-4ab1-9d81-d5f91a24be5b",
      "nombre": "Producto 1",
      "valor": 9.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "bfc7ebb9-89f1-48bc-9010-c298cfc8229e",
+     "id": "41d86957-582b-4af5-952e-5b097fc028ac",
      "nombre": "Producto 2",
      "valor": 24.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "d84489d9-e407-4c7a-b3e0-faf5e3ff889f",
+     "id": "ffd1ac06-1e80-4773-94e6-970d3de8635c",
      "nombre": "Producto 3",
      "valor": 39.99,
      "cant": 1,
@@ -1346,10 +1346,10 @@
    ]
   },
   {
-   "id": "c1a7f70a-2242-41e3-887b-084578a7fab5",
+   "id": "4165ed0f-a53e-40b4-937e-ff0d54cd6c9d",
    "code": "ENV-029",
    "tracking": "TRK100364",
-   "casillero": "Casillero Dos",
+   "casillero": "Casillero Dos (Colombia · Cúcuta)",
    "tienda": "Tienda D",
    "tipo": "Marítimo",
    "fechaPedido": "2026-10-10",
@@ -1365,21 +1365,21 @@
    "prealertaFecha": "",
    "productos": [
     {
-     "id": "f60e8129-8964-4956-9e3e-1d5bc27b93a9",
+     "id": "4d9f7cfe-f5bd-4dbb-a2ea-fb8e79412e77",
      "nombre": "Producto 1",
      "valor": 9.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "a1fbf2b9-b318-41ca-bd25-923dbc35da70",
+     "id": "ecaf2bb4-eb6f-4ef3-847d-bcc209f5b947",
      "nombre": "Producto 2",
      "valor": 24.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "bad0d521-0d7f-45e7-9762-f3082c19debd",
+     "id": "b27ff6e1-e027-46fd-bae7-316dfb824126",
      "nombre": "Producto 3",
      "valor": 39.99,
      "cant": 1,
@@ -1388,10 +1388,10 @@
    ]
   },
   {
-   "id": "f2b6a7a5-a063-4be1-bd16-96508bb8cc95",
+   "id": "f87d13e4-029e-4ba5-bac7-0c2a46bea3d5",
    "code": "ENV-030",
    "tracking": "TRK100377",
-   "casillero": "Casillero Tres",
+   "casillero": "Casillero Tres (España · Lugo)",
    "tienda": "Tienda E",
    "tipo": "Sin definir",
    "fechaPedido": "2026-10-08",
@@ -1407,21 +1407,21 @@
    "prealertaFecha": "2026-10-08",
    "productos": [
     {
-     "id": "f0dfc781-bf4d-4b9c-a2f6-c5920307088f",
+     "id": "ee2cbfac-c7c5-40c0-8029-81aa4f91bced",
      "nombre": "Producto 1",
      "valor": 9.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "551d8fac-c0d5-46ea-afcf-5db825501dba",
+     "id": "6a2b6e4c-b5c2-4f8a-abfc-15d0f480c045",
      "nombre": "Producto 2",
      "valor": 24.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "5102591a-5b56-442d-bb75-516f7a643f5f",
+     "id": "8defe3e2-9e4b-4267-ba7b-e3d8329c2c9f",
      "nombre": "Producto 3",
      "valor": 39.99,
      "cant": 1,
@@ -1430,7 +1430,7 @@
    ]
   },
   {
-   "id": "e78b6304-1910-4233-885a-72319ca3d6ef",
+   "id": "e63935e8-95a1-4706-88ae-d680f279bfa9",
    "code": "ENV-031",
    "tracking": "TRK100390",
    "casillero": "",
@@ -1449,21 +1449,21 @@
    "prealertaFecha": "2026-10-06",
    "productos": [
     {
-     "id": "ca66c2ad-18ec-4f94-adfe-2382186b60dd",
+     "id": "ca955e2a-7353-4311-8464-68b5b516dec2",
      "nombre": "Producto 1",
      "valor": 9.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "826fc7fa-b51f-44f5-9f75-4b1b9b33944f",
+     "id": "2ef0dbe2-21bb-499c-a263-0f840e28050c",
      "nombre": "Producto 2",
      "valor": 24.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "aa58426c-4267-4e9c-b61a-27347b0ff67d",
+     "id": "77237bd9-f3bf-45af-b4aa-d135775e20be",
      "nombre": "Producto 3",
      "valor": 39.99,
      "cant": 1,
@@ -1472,10 +1472,10 @@
    ]
   },
   {
-   "id": "faa35300-d9e7-4bcf-9165-b4428a1b66bd",
+   "id": "53bcefec-e806-47c0-aa6d-508660ff55a1",
    "code": "ENV-032",
    "tracking": "TRK100403",
-   "casillero": "Casillero Dos",
+   "casillero": "Casillero Dos (Colombia · Cúcuta)",
    "tienda": "Tienda B",
    "tipo": "Marítimo",
    "fechaPedido": "2026-10-04",
@@ -1491,21 +1491,21 @@
    "prealertaFecha": "2026-10-04",
    "productos": [
     {
-     "id": "40b35412-6960-4e9e-9e04-014fd2ad12f2",
+     "id": "d2c76846-1a04-43c7-a441-4d06ccc24caa",
      "nombre": "Producto 1",
      "valor": 9.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "a5ed5b82-d908-42d2-a616-1842e0dd3feb",
+     "id": "a6495e66-5b00-4a8c-b53e-09cfe4a7e1f6",
      "nombre": "Producto 2",
      "valor": 24.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "5b30595e-81d3-4275-9abf-7ff37ba02a53",
+     "id": "fea67a1a-63ea-4941-8a5a-fa7cec3ace9b",
      "nombre": "Producto 3",
      "valor": 39.99,
      "cant": 1,
@@ -1514,10 +1514,10 @@
    ]
   },
   {
-   "id": "bffd86b9-a373-404c-80df-c73c78cfddd1",
+   "id": "cb785295-c663-4976-b061-fc0a5c87c873",
    "code": "ENV-033",
    "tracking": "TRK100416",
-   "casillero": "Casillero Tres",
+   "casillero": "Casillero Tres (España · Lugo)",
    "tienda": "Tienda C",
    "tipo": "Sin definir",
    "fechaPedido": "2026-10-02",
@@ -1533,21 +1533,21 @@
    "prealertaFecha": "",
    "productos": [
     {
-     "id": "ff61ab7d-e8f8-4c3f-b339-13aa093e0a4f",
+     "id": "e8b6113a-e887-40f8-afaf-d965d58d9b01",
      "nombre": "Producto 1",
      "valor": 9.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "46b091e3-3e50-491f-b9b0-1f504f6e7860",
+     "id": "cc748f21-4dd7-4d36-936d-d45d4bc0f459",
      "nombre": "Producto 2",
      "valor": 24.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "2b599530-9256-4286-9172-163fd44ddac4",
+     "id": "cb5867e8-c727-47fa-b916-e61f8f754da7",
      "nombre": "Producto 3",
      "valor": 39.99,
      "cant": 1,
@@ -1556,7 +1556,7 @@
    ]
   },
   {
-   "id": "fb70a365-567b-487b-bb70-df0ecb2042d4",
+   "id": "50de8475-0801-45bd-8d47-2db1f2a01064",
    "code": "ENV-034",
    "tracking": "TRK100429",
    "casillero": "",
@@ -1575,21 +1575,21 @@
    "prealertaFecha": "2026-09-30",
    "productos": [
     {
-     "id": "67b289ec-2691-4f38-b4fb-ca1007331439",
+     "id": "febdd7bd-ff82-49bc-a383-882849c904e8",
      "nombre": "Producto 1",
      "valor": 9.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "731bae8e-978a-414d-a861-5fb06e6e66d3",
+     "id": "65c8ac77-7a8c-4352-b251-b9ceb4a48da4",
      "nombre": "Producto 2",
      "valor": 24.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "2fc16d2c-f373-42fc-aa9a-1deb7d7aeb6c",
+     "id": "1fd65396-d467-4c62-9b09-f03fcbc09383",
      "nombre": "Producto 3",
      "valor": 39.99,
      "cant": 1,
@@ -1598,10 +1598,10 @@
    ]
   },
   {
-   "id": "c71d1045-2620-4612-b679-56ce09f4677c",
+   "id": "6c77bb08-3fef-452d-a065-8c882a7a175d",
    "code": "ENV-035",
    "tracking": "TRK100442",
-   "casillero": "Casillero Dos",
+   "casillero": "Casillero Dos (Colombia · Cúcuta)",
    "tienda": "Tienda E",
    "tipo": "Marítimo",
    "fechaPedido": "2026-09-28",
@@ -1617,21 +1617,21 @@
    "prealertaFecha": "2026-09-28",
    "productos": [
     {
-     "id": "e9a47a83-4687-4926-928b-0d78828d3856",
+     "id": "08692cf2-fcaa-433f-8703-356dce3202fa",
      "nombre": "Producto 1",
      "valor": 9.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "5b6aa94f-8829-4a9e-84ae-aaffeba952cc",
+     "id": "7560cf5c-7f96-4a42-884a-da7c2bac8063",
      "nombre": "Producto 2",
      "valor": 24.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "0e4e48dc-1f0c-4e2b-8627-ff21763d76d3",
+     "id": "3b1fb98c-7511-4149-a444-b7de9557b781",
      "nombre": "Producto 3",
      "valor": 39.99,
      "cant": 1,
@@ -1640,10 +1640,10 @@
    ]
   },
   {
-   "id": "39fbc1c6-0256-4855-9add-e36f652d5f2a",
+   "id": "add75fb5-f625-4858-a216-73aee50796cf",
    "code": "ENV-036",
    "tracking": "TRK100455",
-   "casillero": "Casillero Tres",
+   "casillero": "Casillero Tres (España · Lugo)",
    "tienda": "Tienda A",
    "tipo": "Sin definir",
    "fechaPedido": "2026-09-26",
@@ -1659,21 +1659,21 @@
    "prealertaFecha": "2026-09-26",
    "productos": [
     {
-     "id": "1280ece8-3550-4d4c-bd46-cc981b15cf44",
+     "id": "e7864663-818b-4bbb-94b7-fb9e2c56757b",
      "nombre": "Producto 1",
      "valor": 9.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "04e22f0b-0f58-45f8-9fb2-a19e39778ccc",
+     "id": "61b6c86d-f6a7-4fd2-bf8a-2edf955cc490",
      "nombre": "Producto 2",
      "valor": 24.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "e5be3b91-f829-47bb-bf8e-93a52e980e7a",
+     "id": "7992ebd3-d873-449a-b3b9-55ab704a2681",
      "nombre": "Producto 3",
      "valor": 39.99,
      "cant": 1,
@@ -1682,7 +1682,7 @@
    ]
   },
   {
-   "id": "43f8c27d-7821-462c-bd17-2b7c2fb2726c",
+   "id": "47e4f92b-9408-4721-832c-04909ee2f669",
    "code": "ENV-037",
    "tracking": "",
    "casillero": "",
@@ -1701,21 +1701,21 @@
    "prealertaFecha": "",
    "productos": [
     {
-     "id": "1636df54-886f-4297-a06c-c6df51fdb37f",
+     "id": "cbd1f848-e621-4449-91b3-da09ef0ae00c",
      "nombre": "Producto 1",
      "valor": 9.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "b0eb4d41-788e-4e80-845a-fe3ee81775f8",
+     "id": "21b3dec5-281f-4ca2-a18a-9401813f1e8b",
      "nombre": "Producto 2",
      "valor": 24.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "5217909a-f31a-4424-a226-0df8be680afc",
+     "id": "0259b5b0-f7d2-4d15-bab9-58df167567f0",
      "nombre": "Producto 3",
      "valor": 39.99,
      "cant": 1,
@@ -1724,10 +1724,10 @@
    ]
   },
   {
-   "id": "dd82c2f6-c2d9-402d-a3e1-c64f65f7a1c7",
+   "id": "f2535965-6e6a-4b6e-bba7-6c1220f33584",
    "code": "ENV-038",
    "tracking": "TRK100481",
-   "casillero": "Casillero Dos",
+   "casillero": "Casillero Dos (Colombia · Cúcuta)",
    "tienda": "Tienda C",
    "tipo": "Marítimo",
    "fechaPedido": "2026-09-22",
@@ -1743,21 +1743,21 @@
    "prealertaFecha": "2026-09-22",
    "productos": [
     {
-     "id": "ab6c34ce-eb04-4248-8e90-b63ce506b83b",
+     "id": "7c848f78-9a31-4217-a82e-9c2dd454339a",
      "nombre": "Producto 1",
      "valor": 9.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "ad37c7be-df6d-4502-8ceb-73f44fee0c54",
+     "id": "204980db-4626-428c-9916-fdaacc4ed3d5",
      "nombre": "Producto 2",
      "valor": 24.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "1a35755c-54c1-4039-b139-0cbbfbd0872e",
+     "id": "d580b035-8615-4c22-b727-b4131df1b157",
      "nombre": "Producto 3",
      "valor": 39.99,
      "cant": 1,
@@ -1766,10 +1766,10 @@
    ]
   },
   {
-   "id": "7bca9d71-e418-4502-81cb-1ef81fee81ad",
+   "id": "1cd5f314-3791-4a1e-8fbc-0cd0fd972c48",
    "code": "ENV-039",
    "tracking": "TRK100494",
-   "casillero": "Casillero Tres",
+   "casillero": "Casillero Tres (España · Lugo)",
    "tienda": "Tienda D",
    "tipo": "Sin definir",
    "fechaPedido": "2026-09-20",
@@ -1785,21 +1785,21 @@
    "prealertaFecha": "2026-09-20",
    "productos": [
     {
-     "id": "8946f68a-db64-41b7-bdaa-c48dd312f0c8",
+     "id": "46ee072c-6ba2-4879-a812-f4da83923237",
      "nombre": "Producto 1",
      "valor": 9.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "f2a9d849-88d1-4fdb-b001-02695eca41c9",
+     "id": "70a1d0be-0e49-4617-af26-1be7c9c4e27b",
      "nombre": "Producto 2",
      "valor": 24.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "815e1c80-0689-4c6a-a25a-1f51a4e54ab7",
+     "id": "8772504b-4e8b-4da4-b0b0-170e5c5a4942",
      "nombre": "Producto 3",
      "valor": 39.99,
      "cant": 1,
@@ -1808,7 +1808,7 @@
    ]
   },
   {
-   "id": "6b53b228-477c-46f9-963a-4f645ba8011d",
+   "id": "99c05715-db85-4e2f-a57d-ce3f62df98f5",
    "code": "ENV-040",
    "tracking": "TRK100507",
    "casillero": "",
@@ -1827,21 +1827,21 @@
    "prealertaFecha": "2026-09-18",
    "productos": [
     {
-     "id": "cf743bba-3f86-4351-bfb3-239f30fbfb7d",
+     "id": "38738b5b-6935-44eb-ba4a-fa76d81443eb",
      "nombre": "Producto 1",
      "valor": 9.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "ac6e7151-697d-45f1-810b-db431ea85084",
+     "id": "0255b23e-d909-4154-8b0a-895bc6694c6d",
      "nombre": "Producto 2",
      "valor": 24.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "b142d357-db99-4bf8-b2ac-52f22f872aa2",
+     "id": "51c421d1-3664-4b24-a783-630e2a6f7651",
      "nombre": "Producto 3",
      "valor": 39.99,
      "cant": 1,
@@ -1850,10 +1850,10 @@
    ]
   },
   {
-   "id": "9893e82f-f1f4-434d-a3c4-f74e99c2f4f6",
+   "id": "e4d46ef8-1e0a-49d1-8df0-16e826d534c4",
    "code": "ENV-041",
    "tracking": "TRK100520",
-   "casillero": "Casillero Dos",
+   "casillero": "Casillero Dos (Colombia · Cúcuta)",
    "tienda": "Tienda A",
    "tipo": "Marítimo",
    "fechaPedido": "2026-09-16",
@@ -1869,21 +1869,21 @@
    "prealertaFecha": "",
    "productos": [
     {
-     "id": "12a0a236-346c-4806-ac2a-e45fc69e7066",
+     "id": "0268ba7e-1860-46f1-8f2a-d2d2de93a8d3",
      "nombre": "Producto 1",
      "valor": 9.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "aeadbe1e-026b-4507-af98-942df2f94237",
+     "id": "8d9bcda0-1d23-4fa1-937e-f1d242b8f6f6",
      "nombre": "Producto 2",
      "valor": 24.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "cbcc5138-34ee-4254-a02f-e7e8045d1168",
+     "id": "3cd9fea8-407f-4b13-baa1-6185b049e8c5",
      "nombre": "Producto 3",
      "valor": 39.99,
      "cant": 1,
@@ -1892,10 +1892,10 @@
    ]
   },
   {
-   "id": "8aae35c0-b8de-40b5-84d8-70c745b59d6f",
+   "id": "c683169a-8e1a-42b3-a840-2a97390abe3b",
    "code": "ENV-042",
    "tracking": "TRK100533",
-   "casillero": "Casillero Tres",
+   "casillero": "Casillero Tres (España · Lugo)",
    "tienda": "Tienda B",
    "tipo": "Sin definir",
    "fechaPedido": "2026-09-14",
@@ -1911,21 +1911,21 @@
    "prealertaFecha": "2026-09-14",
    "productos": [
     {
-     "id": "980d6d88-60cb-4287-87e8-5b91df880088",
+     "id": "778f2574-f47b-41f0-bad0-e494c427f3da",
      "nombre": "Producto 1",
      "valor": 9.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "7c78765e-4820-44eb-9074-f8f5f4fe06f8",
+     "id": "54ffaf88-35ef-4b25-8f2d-e277b0ab2d66",
      "nombre": "Producto 2",
      "valor": 24.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "d195f20b-2214-4a19-a2d3-fc802795e23c",
+     "id": "111133b5-99c1-4b11-9750-f7ea9526b4de",
      "nombre": "Producto 3",
      "valor": 39.99,
      "cant": 1,
@@ -1934,7 +1934,7 @@
    ]
   },
   {
-   "id": "83e43288-cf51-4dc9-b467-f68a7e7b93a5",
+   "id": "b6ceefe1-f488-4acc-9fbe-b4a33fc05266",
    "code": "ENV-043",
    "tracking": "TRK100546",
    "casillero": "",
@@ -1953,21 +1953,21 @@
    "prealertaFecha": "2026-09-12",
    "productos": [
     {
-     "id": "1c1d581a-fb9b-4756-9ed7-663df406b94f",
+     "id": "51f23e0d-7005-49da-b4a0-2fb5b9a37cfd",
      "nombre": "Producto 1",
      "valor": 9.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "7ce52cd8-12c2-4348-bae7-e8b6e7ccfdef",
+     "id": "c64856b4-12d9-4523-b322-b1c056dbffef",
      "nombre": "Producto 2",
      "valor": 24.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "c5b358c8-de4b-471c-9350-044de04a5074",
+     "id": "351746b9-f2cd-4ee2-8f08-1abb5849ee47",
      "nombre": "Producto 3",
      "valor": 39.99,
      "cant": 1,
@@ -1976,10 +1976,10 @@
    ]
   },
   {
-   "id": "a7474d6c-1c3e-420f-9249-16f6bafea172",
+   "id": "486abde7-3db8-4354-9b45-96d248a74d3b",
    "code": "ENV-044",
    "tracking": "TRK100559",
-   "casillero": "Casillero Dos",
+   "casillero": "Casillero Dos (Colombia · Cúcuta)",
    "tienda": "Tienda D",
    "tipo": "Marítimo",
    "fechaPedido": "2026-09-10",
@@ -1995,21 +1995,21 @@
    "prealertaFecha": "2026-09-10",
    "productos": [
     {
-     "id": "31f20044-bc95-497b-a889-db0409ccf44d",
+     "id": "ee751aab-8892-4b89-a230-9ff0cf3c908b",
      "nombre": "Producto 1",
      "valor": 9.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "5e70cea7-937f-48d6-a18e-95c3b20bf7d9",
+     "id": "227b8609-deff-45d8-b1bb-44131983a60b",
      "nombre": "Producto 2",
      "valor": 24.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "b278f448-3c74-4b7b-b3a1-7d8635207f59",
+     "id": "05c24c0d-ea79-4a56-9100-d6af5989a9db",
      "nombre": "Producto 3",
      "valor": 39.99,
      "cant": 1,
@@ -2018,10 +2018,10 @@
    ]
   },
   {
-   "id": "ff0ae826-ad78-4dc0-b3d4-d6e3b799df16",
+   "id": "1b3723ca-940b-4f11-9d51-518b0f0cc94b",
    "code": "ENV-045",
    "tracking": "TRK100572",
-   "casillero": "Casillero Tres",
+   "casillero": "Casillero Tres (España · Lugo)",
    "tienda": "Tienda E",
    "tipo": "Sin definir",
    "fechaPedido": "2026-09-08",
@@ -2037,21 +2037,21 @@
    "prealertaFecha": "",
    "productos": [
     {
-     "id": "eb25f2d9-cdac-49f3-a6cc-362d000d752c",
+     "id": "ab26224f-a0df-4529-8a16-5e33e8687945",
      "nombre": "Producto 1",
      "valor": 9.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "3e408c47-9818-4094-b05d-28bbae0cb944",
+     "id": "999438a5-83be-48a0-b168-c6d03994be5d",
      "nombre": "Producto 2",
      "valor": 24.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "0838db05-4ab6-45d1-88b7-27b36e4df089",
+     "id": "c9fcbd35-adab-48ef-85f2-5b5573a97536",
      "nombre": "Producto 3",
      "valor": 39.99,
      "cant": 1,
@@ -2060,7 +2060,7 @@
    ]
   },
   {
-   "id": "de3b08ee-3320-4beb-b46f-75fcf3ea068e",
+   "id": "c79cb4dd-01c9-443f-83c4-c21ec65f47c2",
    "code": "ENV-046",
    "tracking": "",
    "casillero": "",
@@ -2079,21 +2079,21 @@
    "prealertaFecha": "2026-09-06",
    "productos": [
     {
-     "id": "23316282-62f0-4f14-a51a-2c3c52cc5d0c",
+     "id": "61a2fcc2-cff1-4e90-b9f9-3c821a8a0730",
      "nombre": "Producto 1",
      "valor": 9.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "3f9b67f3-f4d2-4804-81ee-078b90c61c74",
+     "id": "118487e7-545f-499b-bbdd-cd97745c14a4",
      "nombre": "Producto 2",
      "valor": 24.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "9e3944ef-8c80-4277-a0fa-423d4a3bb81e",
+     "id": "3c40ee27-2f89-4b2f-8cf1-2927f57a9e75",
      "nombre": "Producto 3",
      "valor": 39.99,
      "cant": 1,
@@ -2102,10 +2102,10 @@
    ]
   },
   {
-   "id": "d381b6d5-9721-4803-9c28-9704dc05ae6d",
+   "id": "971c0b7f-022c-4782-ab8a-e01f2ad922b4",
    "code": "ENV-047",
    "tracking": "TRK100598",
-   "casillero": "Casillero Dos",
+   "casillero": "Casillero Dos (Colombia · Cúcuta)",
    "tienda": "Tienda B",
    "tipo": "Marítimo",
    "fechaPedido": "2026-09-04",
@@ -2121,21 +2121,21 @@
    "prealertaFecha": "2026-09-04",
    "productos": [
     {
-     "id": "85fd0241-2421-48c5-b614-98f4c4e9c1a6",
+     "id": "04b227cc-e86b-4477-987b-a1e47f29cfa6",
      "nombre": "Producto 1",
      "valor": 9.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "d8d21276-d6ba-4def-bad1-67652cb89642",
+     "id": "d965e2f1-1301-4b8e-b2c7-449bfead286b",
      "nombre": "Producto 2",
      "valor": 24.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "95871399-6960-46ee-8fff-da0923c12977",
+     "id": "c0d4fa8b-1276-4d7c-ac43-9611bc362842",
      "nombre": "Producto 3",
      "valor": 39.99,
      "cant": 1,
@@ -2144,10 +2144,10 @@
    ]
   },
   {
-   "id": "f4987ff5-bfa9-42e6-992c-1a00e6a835de",
+   "id": "099aa0bf-631e-41ca-90d8-109590167e79",
    "code": "ENV-048",
    "tracking": "TRK100611",
-   "casillero": "Casillero Tres",
+   "casillero": "Casillero Tres (España · Lugo)",
    "tienda": "Tienda C",
    "tipo": "Sin definir",
    "fechaPedido": "2026-09-02",
@@ -2163,21 +2163,21 @@
    "prealertaFecha": "2026-09-02",
    "productos": [
     {
-     "id": "ac291a43-86bf-40ed-9017-00341d367cb5",
+     "id": "9cdd9d57-fea4-4d3f-b9ac-e082f36c2bc2",
      "nombre": "Producto 1",
      "valor": 9.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "6a24c913-9ea7-4aa4-b267-5df3900fa2a3",
+     "id": "b0c8335a-51dc-4c0f-a5b4-1c6a001ec276",
      "nombre": "Producto 2",
      "valor": 24.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "3464c58e-8a31-437d-99e4-9cc4017e31ad",
+     "id": "5a66eee3-b3ea-4a81-b2ce-f934630cde8b",
      "nombre": "Producto 3",
      "valor": 39.99,
      "cant": 1,
@@ -2186,7 +2186,7 @@
    ]
   },
   {
-   "id": "4cbb3056-73a9-4c3b-9a50-c9e07d713e30",
+   "id": "68f074b5-5a67-47b3-ba91-ff7d78629b33",
    "code": "ENV-049",
    "tracking": "TRK100624",
    "casillero": "",
@@ -2205,21 +2205,21 @@
    "prealertaFecha": "",
    "productos": [
     {
-     "id": "bf215323-cf48-44c3-ad92-87394011d7f2",
+     "id": "5aa81d21-3c61-4b89-ba93-a0001ac54bad",
      "nombre": "Producto 1",
      "valor": 9.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "f40feea6-ffd5-40ae-97c0-3565386ff569",
+     "id": "5919053c-8268-4682-9ad4-dab3c3771cfb",
      "nombre": "Producto 2",
      "valor": 24.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "6fc9d722-d937-49b6-9ce1-87f18bb7b072",
+     "id": "04200f88-04e1-4cf8-b171-af0807f23607",
      "nombre": "Producto 3",
      "valor": 39.99,
      "cant": 1,
@@ -2228,10 +2228,10 @@
    ]
   },
   {
-   "id": "b537d58b-04e8-4f6c-9623-3a6f09bc039b",
+   "id": "254632c8-558a-40af-a55d-08f37eed5f6a",
    "code": "ENV-050",
    "tracking": "TRK100637",
-   "casillero": "Casillero Dos",
+   "casillero": "Casillero Dos (Colombia · Cúcuta)",
    "tienda": "Tienda E",
    "tipo": "Marítimo",
    "fechaPedido": "2026-08-29",
@@ -2247,21 +2247,21 @@
    "prealertaFecha": "2026-08-29",
    "productos": [
     {
-     "id": "1c3ec07f-d1bc-4db8-b08d-ea6a7f0b0c21",
+     "id": "ef56e5fd-a1ff-4f04-9fcb-ee4cff7d7a90",
      "nombre": "Producto 1",
      "valor": 9.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "534ecd38-a224-44ed-9185-3d8dd2c3d78b",
+     "id": "6197770b-63e5-47bd-9706-0fc5b0d613c1",
      "nombre": "Producto 2",
      "valor": 24.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "c0f06f38-b4e5-4de8-96a8-da83dd3e7f29",
+     "id": "4c23f99a-08cc-47fe-97cb-0495b4aeb2c9",
      "nombre": "Producto 3",
      "valor": 39.99,
      "cant": 1,
@@ -2270,10 +2270,10 @@
    ]
   },
   {
-   "id": "4044474f-c5c0-4216-8f03-934e8ca63e19",
+   "id": "35e28e86-9da6-4709-a607-3001b9afdfe8",
    "code": "ENV-051",
    "tracking": "TRK100650",
-   "casillero": "Casillero Tres",
+   "casillero": "Casillero Tres (España · Lugo)",
    "tienda": "Tienda A",
    "tipo": "Sin definir",
    "fechaPedido": "2026-08-27",
@@ -2289,21 +2289,21 @@
    "prealertaFecha": "2026-08-27",
    "productos": [
     {
-     "id": "b3c81033-e4fa-4efa-aa9d-d095c98df465",
+     "id": "a7244887-61a7-46b0-9a14-eda188ef41a3",
      "nombre": "Producto 1",
      "valor": 9.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "32519bb4-0862-4197-9c1e-48a5df74a4b8",
+     "id": "b7addc87-8299-48c1-82cc-4507d1c7db83",
      "nombre": "Producto 2",
      "valor": 24.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "25273b57-ac89-4545-b761-cb7eedf65f51",
+     "id": "3f4c69dd-f411-4c58-a8af-990b8c51fd70",
      "nombre": "Producto 3",
      "valor": 39.99,
      "cant": 1,
@@ -2312,7 +2312,7 @@
    ]
   },
   {
-   "id": "80f4c420-5898-4779-a96e-a9618754cad9",
+   "id": "98bb1d3a-2821-482a-a6dd-e1c927a211f8",
    "code": "ENV-052",
    "tracking": "TRK100663",
    "casillero": "",
@@ -2331,21 +2331,21 @@
    "prealertaFecha": "2026-08-25",
    "productos": [
     {
-     "id": "c1662be5-0533-4eae-8270-cb7a1650c727",
+     "id": "fd48aadc-0550-451a-94f0-f00943cae26d",
      "nombre": "Producto 1",
      "valor": 9.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "f0a77498-caa4-4a44-81e2-04316c5dd821",
+     "id": "eaab4cde-a626-4d10-914a-fd382c035cf8",
      "nombre": "Producto 2",
      "valor": 24.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "a9f197ef-03d1-4a7a-b332-b4b37d5e2905",
+     "id": "01ac8947-d16f-4529-9751-72e7e91fe79b",
      "nombre": "Producto 3",
      "valor": 39.99,
      "cant": 1,
@@ -2354,10 +2354,10 @@
    ]
   },
   {
-   "id": "11772a23-27c3-483c-b6c5-d787d67ae873",
+   "id": "4ff4ed19-38bd-4e0f-8f39-04a93bf28909",
    "code": "ENV-053",
    "tracking": "TRK100676",
-   "casillero": "Casillero Dos",
+   "casillero": "Casillero Dos (Colombia · Cúcuta)",
    "tienda": "Tienda C",
    "tipo": "Marítimo",
    "fechaPedido": "2026-08-23",
@@ -2373,21 +2373,21 @@
    "prealertaFecha": "",
    "productos": [
     {
-     "id": "5c673aff-d8bf-41d7-8db5-862d2369bd59",
+     "id": "191fb706-d81a-488e-9bb5-ab503223ab79",
      "nombre": "Producto 1",
      "valor": 9.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "cefd7d61-9331-4da0-8faa-ba9587480352",
+     "id": "3e2ca4e6-c415-42a0-a8b7-2f77c9357929",
      "nombre": "Producto 2",
      "valor": 24.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "0d30f364-78c2-4292-b2ca-139aae5438bf",
+     "id": "62d33f30-c20a-42cd-9642-c9b855e05033",
      "nombre": "Producto 3",
      "valor": 39.99,
      "cant": 1,
@@ -2396,10 +2396,10 @@
    ]
   },
   {
-   "id": "3a8198b0-cfd6-4091-8bbe-e1cd525e3b4b",
+   "id": "c477ce2a-5d40-4cde-af53-9bacc267ce53",
    "code": "ENV-054",
    "tracking": "TRK100689",
-   "casillero": "Casillero Tres",
+   "casillero": "Casillero Tres (España · Lugo)",
    "tienda": "Tienda D",
    "tipo": "Sin definir",
    "fechaPedido": "2026-08-21",
@@ -2415,21 +2415,21 @@
    "prealertaFecha": "2026-08-21",
    "productos": [
     {
-     "id": "1512ab98-56c3-4ced-b9be-13c26f7d044a",
+     "id": "b33defe0-0508-4534-9e45-807a349012e5",
      "nombre": "Producto 1",
      "valor": 9.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "07d195a5-a3b7-49af-bc20-45cec3e69d07",
+     "id": "9e70a0be-c69e-40be-a1a1-114ff9b1f588",
      "nombre": "Producto 2",
      "valor": 24.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "62a398f7-6e11-4c0c-ab7d-58e50d8314fd",
+     "id": "437a0acb-253f-4aeb-b093-bba8d13dd8d7",
      "nombre": "Producto 3",
      "valor": 39.99,
      "cant": 1,
@@ -2438,7 +2438,7 @@
    ]
   },
   {
-   "id": "6c7c26dd-4440-4b65-ba5b-1af6bc13dcbd",
+   "id": "183041e6-1a96-4e99-8c9c-7a892421697e",
    "code": "ENV-055",
    "tracking": "",
    "casillero": "",
@@ -2457,21 +2457,21 @@
    "prealertaFecha": "2026-08-19",
    "productos": [
     {
-     "id": "4760baa0-f1cb-4d19-ba70-26b962b394a4",
+     "id": "669edbb9-997a-487e-8ec5-92759a41ac45",
      "nombre": "Producto 1",
      "valor": 9.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "4d4e1595-1e15-4f32-b50f-780b0bbeca64",
+     "id": "82ae0842-c1b4-42d0-b022-20ab2fbb0402",
      "nombre": "Producto 2",
      "valor": 24.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "707c856e-5877-47e2-bb1e-0aec8d5f9a96",
+     "id": "27ff2c38-5509-4e98-ba82-1ccd8c73bf42",
      "nombre": "Producto 3",
      "valor": 39.99,
      "cant": 1,
@@ -2480,10 +2480,10 @@
    ]
   },
   {
-   "id": "3771789f-679a-43a6-bc02-4dd151c89d0c",
+   "id": "f1755ce1-92fd-4b54-8311-116f9837749d",
    "code": "ENV-056",
    "tracking": "TRK100715",
-   "casillero": "Casillero Dos",
+   "casillero": "Casillero Dos (Colombia · Cúcuta)",
    "tienda": "Tienda A",
    "tipo": "Marítimo",
    "fechaPedido": "2026-08-17",
@@ -2499,21 +2499,21 @@
    "prealertaFecha": "2026-08-17",
    "productos": [
     {
-     "id": "50e4be35-fdca-42dd-89d8-af67a7d943fb",
+     "id": "58dcbb49-1edd-4f80-a60a-68bf222db886",
      "nombre": "Producto 1",
      "valor": 9.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "62dd85be-3acd-48eb-8412-a1381fbe24c0",
+     "id": "53db27bb-711c-49b1-a42a-9e72ba01ced5",
      "nombre": "Producto 2",
      "valor": 24.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "d646f601-7710-4feb-a460-a5aeb7b379bb",
+     "id": "9fab9afa-18ef-44c7-8362-c126507da5da",
      "nombre": "Producto 3",
      "valor": 39.99,
      "cant": 1,
@@ -2522,10 +2522,10 @@
    ]
   },
   {
-   "id": "cac594d2-5c3a-4137-9e71-7b462a04b8b8",
+   "id": "6e8b931f-bdba-4623-803b-f1c655ebdeb5",
    "code": "ENV-057",
    "tracking": "TRK100728",
-   "casillero": "Casillero Tres",
+   "casillero": "Casillero Tres (España · Lugo)",
    "tienda": "Tienda B",
    "tipo": "Sin definir",
    "fechaPedido": "2026-08-15",
@@ -2541,21 +2541,21 @@
    "prealertaFecha": "",
    "productos": [
     {
-     "id": "6e64e453-9079-4099-aba2-0d48041ac332",
+     "id": "36c27054-0d68-4ca6-9877-ee40dd25bca4",
      "nombre": "Producto 1",
      "valor": 9.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "72366da3-74d8-4f0a-bc41-cca0c55922d8",
+     "id": "ad8cd98b-c944-4421-8479-c609c2d02806",
      "nombre": "Producto 2",
      "valor": 24.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "efff0422-1c09-46a9-9753-9e588e6b4048",
+     "id": "7f467c0e-393a-4afe-a948-dc37b07c422c",
      "nombre": "Producto 3",
      "valor": 39.99,
      "cant": 1,
@@ -2564,7 +2564,7 @@
    ]
   },
   {
-   "id": "7ed84b51-f5ae-4754-b046-f3fc47613a5b",
+   "id": "1e250d72-dca7-47b4-a34a-c15ab443a03b",
    "code": "ENV-058",
    "tracking": "TRK100741",
    "casillero": "",
@@ -2583,21 +2583,21 @@
    "prealertaFecha": "2026-08-13",
    "productos": [
     {
-     "id": "cc83d535-7886-4b46-a312-7f02ec92cecb",
+     "id": "3d0c711d-66f8-4d4c-8d84-2c4dd87b3bdb",
      "nombre": "Producto 1",
      "valor": 9.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "b96bff58-2b88-4e33-b969-55213304b8c6",
+     "id": "c25fa103-a671-4b53-a317-9fe36568da0d",
      "nombre": "Producto 2",
      "valor": 24.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "9e6d3c67-4dd0-4a53-9e4b-bc6885a27358",
+     "id": "ffa709fc-0f45-428a-a7bd-e646ac8df86b",
      "nombre": "Producto 3",
      "valor": 39.99,
      "cant": 1,
@@ -2606,10 +2606,10 @@
    ]
   },
   {
-   "id": "b835e3fa-3021-4df9-a644-a2500b9a075c",
+   "id": "b6d25d74-7d53-444d-ad87-d2120e512196",
    "code": "ENV-059",
    "tracking": "TRK100754",
-   "casillero": "Casillero Dos",
+   "casillero": "Casillero Dos (Colombia · Cúcuta)",
    "tienda": "Tienda D",
    "tipo": "Marítimo",
    "fechaPedido": "2026-08-11",
@@ -2625,21 +2625,21 @@
    "prealertaFecha": "2026-08-11",
    "productos": [
     {
-     "id": "929ac584-6015-4398-a3b7-5541c674361f",
+     "id": "41c1549a-39bf-4fbe-9ef7-06fd40d1d2b9",
      "nombre": "Producto 1",
      "valor": 9.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "bf08c17d-9f80-4a10-837b-e7b2424f3930",
+     "id": "ae6bb95a-eb67-44df-b434-0b9d218e16f7",
      "nombre": "Producto 2",
      "valor": 24.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "e4a53561-9f5d-467e-aadc-168396d94fbb",
+     "id": "bc87abb5-deb6-4cf3-9b9d-84a09520890a",
      "nombre": "Producto 3",
      "valor": 39.99,
      "cant": 1,
@@ -2648,10 +2648,10 @@
    ]
   },
   {
-   "id": "12a6d08f-16ce-4305-b1b5-b6e03b16fd55",
+   "id": "7326b766-e00b-412b-b87c-88e8084a97f7",
    "code": "ENV-060",
    "tracking": "TRK100767",
-   "casillero": "Casillero Tres",
+   "casillero": "Casillero Tres (España · Lugo)",
    "tienda": "Tienda E",
    "tipo": "Sin definir",
    "fechaPedido": "2026-08-09",
@@ -2667,21 +2667,21 @@
    "prealertaFecha": "2026-08-09",
    "productos": [
     {
-     "id": "e58a6953-bb3a-4f5b-b0a7-0193fe87d6b0",
+     "id": "d81a6bb4-afa3-4480-ad14-3c6f824e4358",
      "nombre": "Producto 1",
      "valor": 9.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "33b47c69-c049-4443-b166-d3aa3b7c00b4",
+     "id": "3f0e4ea7-f4a1-4eaf-b2d4-964b1e1b9f43",
      "nombre": "Producto 2",
      "valor": 24.99,
      "cant": 1,
      "imagen": ""
     },
     {
-     "id": "f2aa911b-c792-4071-b1bd-fb74952118ad",
+     "id": "610f857b-fb73-4d07-b153-fa94c8434652",
      "nombre": "Producto 3",
      "valor": 39.99,
      "cant": 1,
@@ -2692,8 +2692,8 @@
  ],
  "direcciones": [
   {
-   "id": "b56f085b-1b4b-4bae-8830-7962681cacb6",
-   "nombre": "Casillero Uno",
+   "id": "66f9299f-4428-4b19-baba-bf397411eefe",
+   "nombre": "Casillero Uno (USA · Miami)",
    "subtitulo": "Miami, USA",
    "filas": [
     {
@@ -2723,8 +2723,8 @@
    ]
   },
   {
-   "id": "35ea8052-b9d4-458b-9208-2421149d1e53",
-   "nombre": "Casillero Dos",
+   "id": "accf3caf-5369-4ac4-9438-563579dbfb56",
+   "nombre": "Casillero Dos (Colombia · Cúcuta)",
    "subtitulo": "Delaware, USA",
    "filas": [
     {
@@ -2754,8 +2754,8 @@
    ]
   },
   {
-   "id": "ab8b1beb-5916-4ff1-9270-6d5338dc7b13",
-   "nombre": "Casillero Tres",
+   "id": "67be2d04-48d1-47ca-bd4b-f53cda92e72d",
+   "nombre": "Casillero Tres (España · Lugo)",
    "subtitulo": "Madrid, ES",
    "filas": [
     {
@@ -2785,8 +2785,8 @@
    ]
   },
   {
-   "id": "33c814b0-0bc8-4510-818d-740ae29b9cd0",
-   "nombre": "Casillero Uno",
+   "id": "c30c8771-22ea-4513-a2e3-f2db6629ff66",
+   "nombre": "Casillero Uno (USA · Miami)",
    "subtitulo": "Miami, USA",
    "filas": [
     {
@@ -2816,8 +2816,8 @@
    ]
   },
   {
-   "id": "0c81d972-1284-4d28-b091-f63275dfa9ef",
-   "nombre": "Casillero Dos",
+   "id": "86644c03-3894-4c7c-89a7-8c8d8707ceac",
+   "nombre": "Casillero Dos (Colombia · Cúcuta)",
    "subtitulo": "Delaware, USA",
    "filas": [
     {
@@ -2847,8 +2847,8 @@
    ]
   },
   {
-   "id": "268a4733-a2f5-45b5-9be4-9389ced13232",
-   "nombre": "Casillero Tres",
+   "id": "a6b13d99-2ec8-4e95-bd01-e7b0c2ffd315",
+   "nombre": "Casillero Tres (España · Lugo)",
    "subtitulo": "Madrid, ES",
    "filas": [
     {
