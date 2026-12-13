@@ -554,7 +554,8 @@ function accionRapida(e){
   if (!e.fechaPedido) return '';
   if (!e.fechaCasillero)
     return `<button class="qa" data-quick="casillero" data-id="${esc(e.id)}" title="Marcar hoy como llegada al casillero">Marcar llegada</button>`;
-  if (!e.fechaEntrega)
+  // Solo tiene sentido cuando el paquete ya salió hacia VZLA.
+  if (statusOf(e) === 'En tránsito a VZLA')
     return `<button class="qa" data-quick="entrega" data-id="${esc(e.id)}" title="Marcar hoy como recibido en VZLA">Marcar recibido</button>`;
   return '';
 }
@@ -1162,7 +1163,7 @@ function showPrev(id, card){
   if (!imgs.length) return;
   const el = $('#hoverPrev');
   if (!el) return;
-  const shown = imgs.slice(0, 6);
+  const shown = imgs.slice(0, 12);
   const extra = imgs.length - shown.length;
   el.innerHTML = `<div class="hp-cap">${imgs.length} imagen${imgs.length===1?'':'es'}${extra>0?' · +'+extra+' más':''}</div>
     <div class="hp-grid">${shown.map(p => `<div class="hp-item"><img src="${p.imagen}" alt=""></div>`).join('')}</div>`;
