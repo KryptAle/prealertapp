@@ -200,7 +200,7 @@ async fn sync_test(app: tauri::AppHandle) -> std::result::Result<String, String>
 
 /// Escribe un respaldo JSON en la ruta indicada (carpeta elegida en Ajustes).
 #[tauri::command]
-fn export_json(path: String, contents: String) -> Result<String, String> {
+fn export_json(path: String, contents: String) -> std::result::Result<String, String> {
     let ruta = std::path::PathBuf::from(&path);
     if let Some(dir) = ruta.parent() {
         std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
