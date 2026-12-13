@@ -12,7 +12,7 @@
 use crate::blobs;
 use crate::model::{AppStateDoc, Direccion, Envio, Fila, Marketplace, Producto};
 use crate::sync::{
-    self, DireccionRow, Entity, EnvioRow, FilaRow, MergeReport, ProductoRow, RemoteOp,
+    self, DireccionRow, Entity, EnvioRow, FilaRow, MarketplaceRow, MergeReport, ProductoRow, RemoteOp,
 };
 use crate::{Result};
 use chrono::{SecondsFormat, Utc};
@@ -85,6 +85,17 @@ CREATE TABLE IF NOT EXISTS direcciones (
     deleted     INTEGER NOT NULL DEFAULT 0
 );
 
+CREATE TABLE IF NOT EXISTS marketplaces (
+    id          TEXT PRIMARY KEY,
+    nombre      TEXT NOT NULL DEFAULT '',
+    pais        TEXT NOT NULL DEFAULT '',
+    orden       INTEGER NOT NULL DEFAULT 0,
+    fingerprint TEXT NOT NULL DEFAULT '',
+    updated_at  TEXT NOT NULL DEFAULT '',
+    updated_seq INTEGER NOT NULL DEFAULT 0,
+    deleted     INTEGER NOT NULL DEFAULT 0
+);
+
 CREATE TABLE IF NOT EXISTS direccion_filas (
     id          TEXT PRIMARY KEY,
     dir_id      TEXT NOT NULL,
@@ -129,7 +140,7 @@ pub fn init(conn: &Connection) -> Result<()> {
 /// Añade columnas nuevas a bases creadas por versiones anteriores.
 /// `ALTER TABLE` falla si la columna ya existe; ese caso se ignora.
 fn migrate(conn: &Connection) -> Result<()> {
-    for table in ["envios", "productos", "direcciones", "direccion_filas"] {
+    for table in ["envios", "productos", "direcciones", "direccion_filas", "marketplaces"] {
         let sql = format!("ALTER TABLE {table} ADD COLUMN device_id TEXT NOT NULL DEFAULT ''");
         let _ = conn.execute(&sql, []);
     }
@@ -504,16 +515,53 @@ pub fn save_state(conn: &mut Connection, blobs_dir: &Path, doc: &AppStateDoc) ->
     }
 
     // Marca de dispositivo para las filas escritas en este guardado.
-    for table in ["envios", "productos", "direcciones", "direccion_filas"] {
+    for table in ["envios", "productos", "direcciones", "direccion_filas", "marketplaces"] {
         tx.execute(
             &format!("UPDATE {table} SET device_id = ?1 WHERE updated_seq = ?2 AND device_id = ''"),
             params![device, seq],
         )?;
     }
 
-    // Las tiendas se guardan como configuración del equipo.
-    if let Ok(json) = serde_json::to_string(&doc.marketplaces) {
-        meta_set(&tx, "marketplaces", &json)?;
+    /* ---------- marketplaces ---------- */
+    for (orden, m) in doc.marketplaces.iter().enumerate() {
+        if m.id.is_empty() {
+            continue;
+        }
+        let fp = fingerprint(&[m.nombre.clone(), m.pais.clone()]);
+        let prev: Option<String> = tx
+            .query_row(
+                "SELECT fingerprint FROM marketplaces WHERE id = ?1",
+                params![m.id],
+                |r| r.get(0),
+            )
+            .optional()?;
+
+        if prev.as_deref() != Some(fp.as_str()) {
+            tx.execute(
+                "INSERT INTO marketplaces (id, nombre, pais, orden, fingerprint, updated_at, updated_seq, deleted)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 0)
+                 ON CONFLICT(id) DO UPDATE SET
+                    nombre = excluded.nombre, pais = excluded.pais,
+                    orden = excluded.orden, fingerprint = excluded.fingerprint,
+                    updated_at = excluded.updated_at, updated_seq = excluded.updated_seq,
+                    deleted = 0",
+                params![m.id, m.nombre, m.pais, orden as i64, fp, now, seq],
+            )?;
+            cambios += 1;
+        }
+    }
+
+    let mks_keep: HashSet<&str> = doc.marketplaces.iter().map(|m| m.id.as_str()).collect();
+    let mks_vivas = live_ids(&tx, "SELECT id FROM marketplaces WHERE deleted = 0", params![])?;
+    for id in mks_vivas {
+        if !mks_keep.contains(id.as_str()) {
+            tx.execute(
+                "UPDATE marketplaces SET deleted = 1, fingerprint = '', updated_at = ?1, updated_seq = ?2
+                 WHERE id = ?3",
+                params![now, seq, id],
+            )?;
+            cambios += 1;
+        }
     }
 
     meta_set(&tx, "initialized", "1")?;
@@ -691,10 +739,24 @@ pub fn load_state(conn: &Connection, blobs_dir: &Path) -> Result<Option<AppState
         }
     }
 
-    // Las tiendas viven en la configuración del equipo (meta) por ahora.
-    let marketplaces: Vec<Marketplace> = meta_get_str(conn, "marketplaces")?
-        .and_then(|s| serde_json::from_str(&s).ok())
-        .unwrap_or_default();
+    let mut marketplaces: Vec<Marketplace> = Vec::new();
+    {
+        let mut stmt = conn.prepare(
+            "SELECT id, nombre, pais FROM marketplaces WHERE deleted = 0 ORDER BY orden",
+        )?;
+        let rows = stmt.query_map([], |r| {
+            Ok(Marketplace { id: r.get(0)?, nombre: r.get(1)?, pais: r.get(2)? })
+        })?;
+        for row in rows {
+            marketplaces.push(row?);
+        }
+    }
+    // Primera vez con tabla vacía: se recupera lo guardado en la configuración.
+    if marketplaces.is_empty() {
+        if let Some(s) = meta_get_str(conn, "marketplaces")? {
+            marketplaces = serde_json::from_str(&s).unwrap_or_default();
+        }
+    }
 
     Ok(Some(AppStateDoc {
         version: Some(1),
@@ -869,6 +931,35 @@ pub fn export_ops(conn: &Connection, after_seq: i64, limit: usize) -> Result<Vec
         }
     }
 
+    {
+        let mut stmt = conn.prepare(
+            "SELECT id, nombre, pais, orden, fingerprint, updated_at, updated_seq,
+                    device_id, deleted
+             FROM marketplaces WHERE updated_seq > ?1 ORDER BY updated_seq LIMIT ?2",
+        )?;
+        let rows = stmt.query_map(params![after_seq, lim], |r| {
+            let data = MarketplaceRow {
+                id: r.get(0)?,
+                nombre: r.get(1)?,
+                pais: r.get(2)?,
+                orden: r.get(3)?,
+                fingerprint: r.get(4)?,
+            };
+            Ok(RemoteOp {
+                entity: Entity::Marketplace,
+                id: data.id.clone(),
+                updated_at: r.get(5)?,
+                updated_seq: r.get(6)?,
+                device_id: r.get(7)?,
+                deleted: r.get::<_, i64>(8)? != 0,
+                data: serde_json::to_value(data).unwrap_or(serde_json::Value::Null),
+            })
+        })?;
+        for row in rows {
+            ops.push(row?);
+        }
+    }
+
     Ok(ops)
 }
 
@@ -946,6 +1037,19 @@ pub fn apply_ops(conn: &mut Connection, ops: &[RemoteOp]) -> Result<MergeReport>
                     params![
                         d.id, d.nombre, d.subtitulo, d.orden, d.fingerprint,
                         op.updated_at, op.updated_seq, op.device_id, i64::from(op.deleted)
+                    ],
+                )?;
+            }
+            Entity::Marketplace => {
+                let d: MarketplaceRow = serde_json::from_value(op.data.clone())?;
+                tx.execute(
+                    "INSERT OR REPLACE INTO marketplaces
+                     (id, nombre, pais, orden, fingerprint, updated_at, updated_seq, device_id, deleted)
+                     VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9)",
+                    params![
+                        d.id, d.nombre, d.pais, d.orden, d.fingerprint,
+                        op.updated_at, op.updated_seq, op.device_id,
+                        i64::from(op.deleted)
                     ],
                 )?;
             }

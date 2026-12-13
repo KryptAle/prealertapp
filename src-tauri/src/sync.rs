@@ -21,6 +21,7 @@ pub enum Entity {
     Producto,
     Direccion,
     Fila,
+    Marketplace,
 }
 
 impl Entity {
@@ -30,6 +31,7 @@ impl Entity {
             Entity::Producto => "producto",
             Entity::Direccion => "direccion",
             Entity::Fila => "fila",
+            Entity::Marketplace => "marketplace",
         }
     }
 
@@ -39,6 +41,7 @@ impl Entity {
             "producto" => Some(Entity::Producto),
             "direccion" => Some(Entity::Direccion),
             "fila" => Some(Entity::Fila),
+            "marketplace" => Some(Entity::Marketplace),
             _ => None,
         }
     }
@@ -94,6 +97,16 @@ pub struct ProductoRow {
     pub cant: Option<f64>,
     pub orden: i64,
     pub imagen_hash: Option<String>,
+    pub fingerprint: String,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct MarketplaceRow {
+    pub id: String,
+    pub nombre: String,
+    pub pais: String,
+    pub orden: i64,
     pub fingerprint: String,
 }
 
