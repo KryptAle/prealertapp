@@ -291,6 +291,11 @@
   .inp.sel{min-width:200px;cursor:pointer}
   .move-list{display:flex;flex-direction:column;gap:6px;max-height:240px;overflow:auto;margin:10px 0}
   .move-list .btn{justify-content:flex-start}
+  .pick{display:flex;align-items:center;gap:8px;padding:7px 8px;border:1px solid var(--line);border-radius:8px;cursor:pointer}
+  .pick span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .pick b{font-variant-numeric:tabular-nums;color:var(--muted);font-weight:600}
+  .pick input{width:16px;height:16px;accent-color:var(--accent)}
+  @media (max-width:780px){.solo-pc{display:none}}
   .chk-big{width:20px;height:20px;accent-color:var(--blue);cursor:pointer}
 
   /* --- estado de guardado / sincronización en la cabecera --- */
@@ -647,6 +652,11 @@
         <div class="aj-row">
           <div class="txt"><b>Exportar respaldo</b><span>Descarga un JSON con todos tus envíos, productos e imágenes.</span></div>
           <button class="btn" id="exportBtn2">Exportar</button>
+        </div>
+        <div class="aj-row solo-pc">
+          <div class="txt"><b>Carpeta de exportación</b><span>Si la eliges, Exportar guarda ahí el archivo sin preguntar.</span></div>
+          <input id="exportDir" class="inp" placeholder="C:\Respaldos" spellcheck="false">
+          <button class="btn" id="exportPick">Elegir…</button>
         </div>
         <div class="aj-row">
           <div class="txt"><b>Importar respaldo</b><span>Reemplaza los datos actuales con un archivo JSON.</span></div>

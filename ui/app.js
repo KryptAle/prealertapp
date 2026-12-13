@@ -1335,14 +1335,50 @@ document.addEventListener('drop', async ev => {
   if (file && file.type.indexOf('image/') === 0) await setImage(box.dataset.img, file);
 });
 
-function doExport(){
-  const blob = new Blob([JSON.stringify(state, null, 2)], { type:'application/json' });
+function exportDirGuardada(){ try { return localStorage.getItem('prealertapp.exportDir') || ''; } catch (e) { return ''; } }
+async function elegirCarpeta(){
+  const api = (window.__TAURI__ && window.__TAURI__.dialog) || null;
+  if (!api || !api.open){ toast('Escribe la ruta a mano'); const i = $('#exportDir'); if (i) i.focus(); return; }
+  try {
+    const dir = await api.open({ directory: true, multiple: false });
+    if (typeof dir === 'string' && dir){
+      localStorage.setItem('prealertapp.exportDir', dir);
+      const inp = $('#exportDir'); if (inp) inp.value = dir;
+      toast('Carpeta guardada');
+    }
+  } catch (e) { toast('No se pudo abrir el selector'); }
+}
+
+async function doExport(){
+  const json = JSON.stringify(state, null, 2);
+  const fecha = hoyLocal();
+  const esAndroid = /Android/i.test(navigator.userAgent);
+  const carpeta = exportDirGuardada();
+  // En PC, si hay carpeta elegida, se escribe ahí directamente.
+  if (TAURI && !esAndroid && carpeta){
+    try {
+      const sep = carpeta.indexOf('/') >= 0 && carpeta.indexOf('\\') < 0 ? '/' : '\\';
+      const ruta = carpeta.replace(/[\\/]+$/, '') + sep + 'prealertapp-' + fecha + '.json';
+      await TAURI.invoke('export_json', { path: ruta, contents: json });
+      toast('Respaldo guardado en ' + ruta);
+      return;
+    } catch (e) {
+      toast('No se pudo escribir en la carpeta: ' + (e.message || e));
+    }
+  }
+  const blob = new Blob([json], { type:'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = 'prealertapp-' + new Date().toISOString().slice(0,10) + '.json';
   a.click(); URL.revokeObjectURL(a.href);
   toast('Respaldo descargado');
 }
+$('#exportDir').value = exportDirGuardada();
+$('#exportDir').addEventListener('change', ev => {
+  localStorage.setItem('prealertapp.exportDir', ev.target.value.trim());
+  toast('Carpeta guardada');
+});
+$('#exportPick').addEventListener('click', elegirCarpeta);
 $('#exportBtn').addEventListener('click', doExport);
 $('#exportBtn2').addEventListener('click', doExport);
 $('#importBtn').addEventListener('click', () => $('#fileIn').click());
@@ -1394,29 +1430,42 @@ $('#qClear').addEventListener('click', () => {
 })();
 
 function moverProducto(key){
-  const partes = String(key).split(':');
-  const src = envioById(partes[0]);
-  const idx = Number(partes[1]);
-  if (!src || !src.productos || !src.productos[idx]) return;
+  const src = envioById(String(key).split(':')[0]);
+  if (!src || !src.productos || !src.productos.length) return;
   const destinos = state.envios.filter(e => e.id !== src.id);
   if (!destinos.length){ toast('No hay otro envío al que moverlo'); return; }
+  const marcados = new Set([Number(String(key).split(':')[1])]);
   const div = document.createElement('div');
   div.className = 'overlay';
-  div.innerHTML = '<div class="modal"><h3>Mover producto</h3>' +
-    '<p>“' + esc(src.productos[idx].nombre || 'Producto') + '” pasará a otro envío.</p>' +
-    '<div class="move-list">' + destinos.map(e =>
-      '<button class="btn sm plain" data-move-to="' + esc(e.id) + '">' + esc(e.code) + ' · ' + fmtDate(e.fechaPedido) + (e.tracking ? ' · ' + esc(e.tracking) : '') + '</button>').join('') +
-    '</div><div class="modal-actions"><button class="btn" data-move-cancel>Cancelar</button></div></div>';
+  div.innerHTML = '<div class="modal"><h3>Mover productos</h3>' +
+    '<p>Marca los que quieras pasar y elige el envío de destino.</p>' +
+    '<div class="move-list">' +
+      src.productos.map((p, i) =>
+        '<label class="pick"><input type="checkbox" data-pick="' + i + '"' + (marcados.has(i) ? ' checked' : '') + '>' +
+        '<span>' + esc(p.nombre || 'Producto') + '</span><b>' + fmtUsd(num(p.valor) * (num(p.cant) || 1)) + '</b></label>').join('') +
+    '</div>' +
+    '<div class="field"><label>Mover a</label><select id="mvDest">' +
+      destinos.map(e => '<option value="' + esc(e.id) + '">' + esc(e.code) + ' · ' + fmtDate(e.fechaPedido) + (e.tracking ? ' · ' + esc(e.tracking) : '') + '</option>').join('') +
+    '</select></div>' +
+    '<div class="modal-actions"><button class="btn" data-move-cancel>Cancelar</button>' +
+    '<button class="btn primary" data-move-go>Mover</button></div></div>';
   document.body.appendChild(div);
+  div.addEventListener('change', ev => {
+    const c = ev.target.closest('[data-pick]'); if (!c) return;
+    if (c.checked) marcados.add(Number(c.dataset.pick)); else marcados.delete(Number(c.dataset.pick));
+  });
   div.addEventListener('click', ev => {
     if (ev.target === div || ev.target.closest('[data-move-cancel]')){ div.remove(); return; }
-    const b = ev.target.closest('[data-move-to]'); if (!b) return;
-    const dst = envioById(b.dataset.moveTo); if (!dst) return;
-    const p = src.productos.splice(idx, 1)[0];
-    dst.productos = dst.productos || [];
-    dst.productos.push(p);
+    if (!ev.target.closest('[data-move-go]')) return;
+    const sel = div.querySelector('#mvDest');
+    const dst = sel ? envioById(sel.value) : null;
+    if (!dst) return;
+    const mover = src.productos.filter((p, i) => marcados.has(i));
+    if (!mover.length){ toast('No hay productos marcados'); return; }
+    src.productos = src.productos.filter((p, i) => !marcados.has(i));
+    dst.productos = (dst.productos || []).concat(mover);
     div.remove(); save(); render();
-    toast('Producto movido a ' + dst.code);
+    toast(mover.length + (mover.length === 1 ? ' producto movido a ' : ' productos movidos a ') + dst.code);
   });
 }
 

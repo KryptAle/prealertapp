@@ -198,11 +198,23 @@ async fn sync_test(app: tauri::AppHandle) -> std::result::Result<String, String>
     .map_err(|e| format!("tarea de prueba: {e}"))?
 }
 
+/// Escribe un respaldo JSON en la ruta indicada (carpeta elegida en Ajustes).
+#[tauri::command]
+fn export_json(path: String, contents: String) -> Result<String, String> {
+    let ruta = std::path::PathBuf::from(&path);
+    if let Some(dir) = ruta.parent() {
+        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    }
+    std::fs::write(&ruta, contents.as_bytes()).map_err(|e| e.to_string())?;
+    Ok(path)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 
 
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             let dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&dir)?;
@@ -230,7 +242,8 @@ pub fn run() {
             sync_set_config,
             sync_default_folder,
             sync_run,
-            sync_test
+            sync_test,
+            export_json
         ])
         .run(tauri::generate_context!())
         .expect("error fatal al arrancar Prealertapp");
