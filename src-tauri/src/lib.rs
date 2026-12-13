@@ -9,7 +9,7 @@ pub mod transport;
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 use std::sync::Mutex;
-use tauri::{Manager, State};
+use tauri::{Emitter, Manager, State};
 
 
 #[derive(Debug, thiserror::Error)]
@@ -199,6 +199,12 @@ async fn sync_test(app: tauri::AppHandle) -> std::result::Result<String, String>
 }
 
 /// Escribe un respaldo JSON en la ruta indicada (carpeta elegida en Ajustes).
+/// Cierra la app cuando el gesto atrás no tenía nada que cancelar.
+#[tauri::command]
+fn salir_app(app: tauri::AppHandle) {
+    app.exit(0);
+}
+
 #[tauri::command]
 fn export_json(path: String, contents: String) -> std::result::Result<String, String> {
     let ruta = std::path::PathBuf::from(&path);
@@ -243,8 +249,18 @@ pub fn run() {
             sync_default_folder,
             sync_run,
             sync_test,
-            export_json
+            export_json,
+            salir_app
         ])
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                #[cfg(target_os = "android")]
+                {
+                    api.prevent_close();
+                    let _ = window.emit("atras-android", ());
+                }
+            }
+        })
         .run(tauri::generate_context!())
         .expect("error fatal al arrancar Prealertapp");
 }

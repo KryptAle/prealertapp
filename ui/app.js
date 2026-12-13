@@ -108,7 +108,7 @@ function toggleCheck(id){
   renderRows();
 }
 
-let ignorarClickHasta = 0;
+let ignorarClick = false;
 
 function armarPulsacionLarga(){
   const cont = document.getElementById('rows');
@@ -118,14 +118,15 @@ function armarPulsacionLarga(){
 
   cont.addEventListener('pointerdown', ev => {
     const card = ev.target.closest('.row-card');
-    if (!card || ev.target.closest('input,select,button,textarea,label')) return;
+    if (!card || ev.target.closest('input,select,textarea')) return;
+    ignorarClick = false;
     x0 = ev.clientX; y0 = ev.clientY;
     soltar();
     pressTimer = setTimeout(() => {
       pressTimer = null;
       // El navegador manda un clic al soltar: hay que ignorarlo o la
       // selección recién hecha se deshace en el acto.
-      ignorarClickHasta = Date.now() + 800;
+      ignorarClick = true;
       modoSel = true;
       checked.add(card.dataset.id);
       armarAtras();
@@ -1059,7 +1060,7 @@ $('#rows').addEventListener('click', ev => {
     renderRows();
     return;
   }
-  if (Date.now() < ignorarClickHasta) return;
+  if (ignorarClick){ ignorarClick = false; return; }
   const qk = ev.target.closest('[data-quick]');
   if (qk){ ev.stopPropagation(); marcarHoy(qk.dataset.id, qk.dataset.quick === 'casillero' ? 'fechaCasillero' : 'fechaEntrega'); return; }
   const mv = ev.target.closest('[data-move]');
@@ -1485,6 +1486,18 @@ function moverProducto(key){
 }
 
 armarAtras();
+
+if (TAURI){
+  try {
+    window.__TAURI__.event.listen('atras-android', () => {
+      if (checked.size || modoSel){
+        checked.clear(); modoSel = false; renderRows();
+      } else {
+        TAURI.invoke('salir_app').catch(() => {});
+      }
+    });
+  } catch (e) { console.warn('evento atras', e); }
+}
 
 document.addEventListener('keydown', ev => {
   if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'k'){
