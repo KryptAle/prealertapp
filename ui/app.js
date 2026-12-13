@@ -1408,19 +1408,17 @@ $('#fileIn').addEventListener('change', async ev => {
   } catch (err) { toast('No se pudo importar: ' + err.message); }
   ev.target.value = '';
 });
-let guardiaAtras = false;
 function armarAtras(){
-  if (guardiaAtras) return;
-  guardiaAtras = true;
-  try { history.pushState({ sel: 1 }, ''); } catch (e) {}
+  // Se mantiene siempre un estado propio en el historial: así el gesto
+  // atrás del sistema lo consume la app y nunca cierra de golpe.
+  try { history.pushState({ app: 1 }, ''); } catch (e) {}
 }
 
 if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('popstate', () => {
-  guardiaAtras = false;
   if (checked.size || modoSel){
     checked.clear(); modoSel = false; renderRows();
-    armarAtras();
   }
+  armarAtras();
 });
 
 $('#qClear').addEventListener('click', () => {
@@ -1485,6 +1483,8 @@ function moverProducto(key){
     toast(mover.length + (mover.length === 1 ? ' producto movido a ' : ' productos movidos a ') + dst.code);
   });
 }
+
+armarAtras();
 
 document.addEventListener('keydown', ev => {
   if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'k'){
