@@ -2,8 +2,12 @@
 //
 // Se ejecuta como beforeBuildCommand de Tauri, que corre tanto en escritorio
 // como en Android. En escritorio no hay MainActivity y el script termina sin
-// hacer nada. Se usa para que el gesto atrás pregunte a la interfaz si hay algo
-// seleccionado: si lo hay, se quita y no se cierra la app; si no, se cierra.
+// hacer nada.
+//
+// El WebView consume la tecla atrás antes de que llegue a onBackPressed, así que
+// se intercepta en dispatchKeyEvent (y se deja también onBackPressed por si el
+// sistema usa el gesto). En ambos casos se pregunta a la interfaz: si hay algo
+// seleccionado se quita y no se cierra; si no, se cierra la actividad.
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -35,33 +39,42 @@ if (src.includes('__atrasAndroid')) {
   process.exit(0);
 }
 
-const imports = [
-  'import android.view.View',
-  'import android.view.ViewGroup',
-  'import android.webkit.WebView',
-  '',
-].join('\n');
-
 const paquete = src.match(/^package .+$/m);
 if (!paquete) {
   console.error('[patch-back] MainActivity sin declaración package');
   process.exit(1);
 }
+
+const faltan = ['android.view.KeyEvent', 'android.view.View', 'android.view.ViewGroup', 'android.webkit.WebView']
+  .filter((imp) => !src.includes('import ' + imp + '\n'));
+const imports = faltan.length ? faltan.map((i) => 'import ' + i).join('\n') + '\n' : '';
 src = src.slice(0, paquete.index + paquete[0].length + 1) + imports + src.slice(paquete.index + paquete[0].length + 1);
 
 const extra = [
   '',
-  '    override fun onBackPressed() {',
+  '    private fun avisarAtras() {',
   '        val web = buscarWebView(window.decorView)',
   '        if (web == null) {',
-  '            super.onBackPressed()',
+  '            finish()',
   '            return',
   '        }',
   '        web.evaluateJavascript("(window.__atrasAndroid ? window.__atrasAndroid() : \'salir\')") { res ->',
   '            if (res == null || !res.contains("seleccion")) {',
-  '                runOnUiThread { super.onBackPressed() }',
+  '                runOnUiThread { finish() }',
   '            }',
   '        }',
+  '    }',
+  '',
+  '    override fun dispatchKeyEvent(event: KeyEvent): Boolean {',
+  '        if (event.keyCode == KeyEvent.KEYCODE_BACK && event.action == KeyEvent.ACTION_UP) {',
+  '            avisarAtras()',
+  '            return true',
+  '        }',
+  '        return super.dispatchKeyEvent(event)',
+  '    }',
+  '',
+  '    override fun onBackPressed() {',
+  '        avisarAtras()',
   '    }',
   '',
   '    private fun buscarWebView(v: View?): WebView? {',
