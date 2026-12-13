@@ -45,12 +45,30 @@ if (!paquete) {
   process.exit(1);
 }
 
-const faltan = ['android.view.KeyEvent', 'android.view.View', 'android.view.ViewGroup', 'android.webkit.WebView']
-  .filter((imp) => !src.includes('import ' + imp + '\n'));
+const faltan = [
+  'android.os.Bundle',
+  'android.view.KeyEvent',
+  'android.view.View',
+  'android.view.ViewGroup',
+  'android.webkit.WebView',
+  'androidx.activity.OnBackPressedCallback',
+]
+  .filter((imp) => !new RegExp('import\\s+' + imp.replace(/\./g, '\\.') + '\\b').test(src));
 const imports = faltan.length ? faltan.map((i) => 'import ' + i).join('\n') + '\n' : '';
 src = src.slice(0, paquete.index + paquete[0].length + 1) + imports + src.slice(paquete.index + paquete[0].length + 1);
 
 const extra = [
+  '',
+  '    // Se registra al final del ciclo para quedar por delante del manejador',
+  '    // que instala Tauri: así decide si se cierra o solo se deselecciona.',
+  '    override fun onPostCreate(savedInstanceState: Bundle?) {',
+  '        super.onPostCreate(savedInstanceState)',
+  '        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {',
+  '            override fun handleOnBackPressed() {',
+  '                avisarAtras()',
+  '            }',
+  '        })',
+  '    }',
   '',
   '    private fun avisarAtras() {',
   '        val web = buscarWebView(window.decorView)',
