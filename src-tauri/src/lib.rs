@@ -257,7 +257,7 @@ pub fn run() {
                 #[cfg(target_os = "android")]
                 {
                     api.prevent_close();
-                    let _ = window.eval("window.__atrasAndroid && window.__atrasAndroid()");
+                    if let Some(w) = window.app_handle().get_webview_window("main") {`n                        let _ = w.eval("window.__atrasAndroid && window.__atrasAndroid()");`n                    }
                 }
             }
         })
