@@ -205,6 +205,46 @@ fn salir_app(app: tauri::AppHandle) {
     app.exit(0);
 }
 
+#[derive(serde::Serialize)]
+struct Tasas {
+    bcv: Option<f64>,
+    usdt: Option<f64>,
+}
+
+/// Pide el promedio de un endpoint de dolarapi; si falla devuelve None.
+fn promedio(url: &str) -> Option<f64> {
+    let texto = ureq::get(url)
+        .timeout(std::time::Duration::from_secs(12))
+        .call()
+        .ok()?
+        .into_string()
+        .ok()?;
+    let valor: serde_json::Value = serde_json::from_str(&texto).ok()?;
+    valor.get("promedio").and_then(|p| p.as_f64())
+}
+
+/// Tasa BCV y USDT (paralelo) del día indicado. No borra nada: si la API no
+/// responde, los campos que ya tenían valor se quedan como estaban.
+#[tauri::command]
+fn tasas_del_dia(fecha: String) -> std::result::Result<Tasas, String> {
+    let f = fecha.replace('-', "/");
+    if f.trim().is_empty() {
+        return Err("falta la fecha".into());
+    }
+    let bcv = promedio(&format!(
+        "https://ve.dolarapi.com/v1/historicos/dolares/oficial/{}",
+        f
+    ));
+    let usdt = promedio(&format!(
+        "https://ve.dolarapi.com/v1/historicos/dolares/paralelo/{}",
+        f
+    ));
+    if bcv.is_none() && usdt.is_none() {
+        return Err("la API no devolvió datos para esa fecha".into());
+    }
+    Ok(Tasas { bcv, usdt })
+}
+
 #[tauri::command]
 fn export_json(path: String, contents: String) -> std::result::Result<String, String> {
     let ruta = std::path::PathBuf::from(&path);
@@ -251,6 +291,7 @@ pub fn run() {
             sync_run,
             sync_test,
             export_json,
+            tasas_del_dia,
             salir_app
         ])
         .run(tauri::generate_context!())

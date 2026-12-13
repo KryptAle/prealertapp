@@ -172,6 +172,7 @@ function normalize(d){
     if (!e.tipo) e.tipo = 'Sin definir';
     for (const p of e.productos){ if (!p.imagen) p.imagen = ''; }
     if (typeof e.archivado !== 'boolean') e.archivado = false;
+    if (!e.fechaTasa) e.fechaTasa = e.fechaCasillero || '';
   }
   return d;
 }
@@ -258,6 +259,7 @@ const daysBetween = (a,b) => a && b ? Math.round((b-a)/86400000) : null;
 
 function statusOf(e){
   if (e.fechaEntrega) return 'Recibido en VZLA';
+  if (e.fechaEnvio) return 'En tránsito a VZLA';
   if ((e.casillero||'Sin registrar') === 'Sin registrar') return 'Sin casillero asignado';
   if (e.fechaCasillero) return 'En casillero (listo)';
   const d = daysBetween(dparse(e.fechaPedido), today());
@@ -634,8 +636,12 @@ function panelHtml(e){
           <input type="number" step="0.01" min="0" data-f="peso" value="${e.peso ?? ''}" placeholder="0.00"></div>
         <div class="field"><label>Costo de envío ($ BCV)</label>
           <input type="number" step="0.01" min="0" data-f="costoUsd" value="${e.costoUsd ?? ''}" placeholder="0.00"></div>
+        <div class="field"><label>Fecha de la tasa</label>
+          <input type="date" data-f="fechaTasa" value="${esc(e.fechaTasa || e.fechaCasillero || '')}"></div>
         <div class="field"><label>Tasa BCV</label>
           <input type="number" step="0.01" min="0" data-f="tasaBcv" value="${e.tasaBcv ?? ''}" placeholder="0.00"></div>
+        <div class="field"><label>&nbsp;</label>
+          <button class="btn sm" data-act="traertas" data-id="${esc(e.id)}">Traer tasas del día</button></div>
         <div class="field"><label>Tasa USDT</label>
           <input type="number" step="0.01" min="0" data-f="tasaUsdt" value="${e.tasaUsdt ?? ''}" placeholder="0.00"></div>
       </div>
@@ -923,6 +929,23 @@ function renderCasilleros(){
     </div>`).join('');
 }
 
+async function traerTasas(id, forzar){
+  const e = envioById(id); if (!e) return;
+  const fecha = e.fechaTasa || e.fechaCasillero || e.fechaPedido;
+  if (!fecha){ toast('Indica la fecha de la tasa'); return; }
+  try {
+    const t = await TAURI.invoke('tasas_del_dia', { fecha });
+    let puestos = 0;
+    if (t.bcv != null && (forzar || !e.tasaBcv)){ e.tasaBcv = Math.round(t.bcv * 100) / 100; puestos++; }
+    if (t.usdt != null && (forzar || !e.tasaUsdt)){ e.tasaUsdt = Math.round(t.usdt * 100) / 100; puestos++; }
+    if (!e.fechaTasa) e.fechaTasa = fecha;
+    save(); render();
+    toast(puestos ? 'Tasas del ' + fmtDate(fecha) + ' guardadas' : 'Ya tenías tasas: no se tocaron');
+  } catch (err) {
+    toast('No se pudieron traer las tasas: ' + (err.message || err));
+  }
+}
+
 function newCasillero(){
   state.direcciones = state.direcciones || [];
   const id = newId();
@@ -1061,6 +1084,8 @@ $('#rows').addEventListener('click', ev => {
     return;
   }
   if (ignorarClick){ ignorarClick = false; return; }
+  const tt = ev.target.closest('[data-act="traertas"]');
+  if (tt){ ev.stopPropagation(); traerTasas(tt.dataset.id, true); return; }
   const qk = ev.target.closest('[data-quick]');
   if (qk){ ev.stopPropagation(); marcarHoy(qk.dataset.id, qk.dataset.quick === 'casillero' ? 'fechaCasillero' : 'fechaEntrega'); return; }
   const mv = ev.target.closest('[data-move]');
@@ -1236,7 +1261,10 @@ $('#rows').addEventListener('input', ev => {
   const f = inp.dataset.f;
   if (f){
     e[f] = inp.type === 'number' ? (inp.value === '' ? null : num(inp.value)) : inp.value;
+    if (f === 'fechaCasillero' && !e.fechaTasa) e.fechaTasa = e.fechaCasillero;
     save(); refreshRow(id);
+    // Al fijar la llegada al casillero se piden las tasas de ese día si faltan.
+    if ((f === 'fechaCasillero' || f === 'fechaTasa') && !e.tasaBcv && !e.tasaUsdt) traerTasas(e.id, false);
   }
 });
 $('#rows').addEventListener('change', ev => {
