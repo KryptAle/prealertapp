@@ -242,7 +242,6 @@ const daysBetween = (a,b) => a && b ? Math.round((b-a)/86400000) : null;
 
 function statusOf(e){
   if (e.fechaEntrega) return 'Recibido en VZLA';
-  if (e.fechaEnvio) return 'En tránsito a VZLA';
   if ((e.casillero||'Sin registrar') === 'Sin registrar') return 'Sin casillero asignado';
   if (e.fechaCasillero) return 'En casillero (listo)';
   const d = daysBetween(dparse(e.fechaPedido), today());
@@ -257,8 +256,8 @@ function diasCasillero(e){
 function diasEsperando(e){
   if ((e.casillero||'Sin registrar') === 'Sin registrar') return null;
   const c = dparse(e.fechaCasillero);
-  if (!c || e.fechaEnvio) return null;
-  return daysBetween(c,today());
+  const fin = dparse(e.fechaEntrega);
+  return daysBetween(c, fin || today());
 }
 function diasTotal(e){
   const p = dparse(e.fechaPedido), k = dparse(e.fechaEntrega);
@@ -526,10 +525,33 @@ function preBadge(e){
     ${e.prealertado ? CHECK_ICON + 'Prealertado' : X_ICON + 'Sin prealerta'}</button>`;
 }
 
+function hoyLocal(){
+  const d = new Date();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const dia = String(d.getDate()).padStart(2, '0');
+  return d.getFullYear() + '-' + m + '-' + dia;
+}
+
+function accionRapida(e){
+  if (!e.fechaPedido) return '';
+  if (!e.fechaCasillero)
+    return `<button class="qa" data-quick="casillero" data-id="${esc(e.id)}">Llegó al casillero</button>`;
+  if (!e.fechaEntrega)
+    return `<button class="qa" data-quick="entrega" data-id="${esc(e.id)}">Recibido en VZLA</button>`;
+  return '';
+}
+
+function marcarHoy(id, campo){
+  const e = envioById(id); if (!e) return;
+  e[campo] = hoyLocal();
+  save(); render();
+  toast(campo === 'fechaCasillero' ? 'Marcado: llegó al casillero' : 'Marcado: recibido en VZLA');
+}
+
 const RECIBIDOS = ['En casillero (listo)', 'En tránsito a VZLA', 'Recibido en VZLA'];
 function recibido(e){ return RECIBIDOS.includes(statusOf(e)); }
 function thumbsHtml(e){
-  const imgs = (e.productos || []).filter(p => p.imagen).slice(0, 3);
+  const imgs = (e.productos || []).filter(p => p.imagen).slice(0, 9);
   return imgs.map(p => `<img src="${p.imagen}" alt="">`).join('');
 }
 
@@ -557,7 +579,7 @@ function rowHtml(e){
         ? `<span class="tipo">${TIPO_ICONS[e.tipo] || ''}${esc(e.tipo)}</span>` : ''}</div>
       <div class="cell c-cas${e.casillero?"":" cell-empty"}" title="${esc(e.casillero||'Sin registrar')}">${casilleroHtml(e.casillero)}</div>
       <div class="cell c-tie${e.tienda?"":" cell-empty"}" title="${esc(e.tienda||'Sin registrar')}">${esc(e.tienda || 'Sin registrar')}</div>
-      <div class="c-est"><span class="pill ${tone}" data-cell="estado">${esc(st)}</span></div>
+      <div class="c-est"><span class="pill ${tone}" data-cell="estado">${esc(st)}</span>${accionRapida(e)}</div>
       <div class="pkg c-paq"><b data-cell="prods">${prods} producto${prods===1?'':'s'}</b><span data-cell="valor">${fmtUsd(valorEnvio(e))}</span></div>
       <div class="dias c-dia"><b data-cell="dias">${diasB}</b><span>${diasL}</span></div>
       <div class="c-imgs">${thumbsHtml(e)}</div>
@@ -1022,6 +1044,8 @@ $('#rows').addEventListener('click', ev => {
     renderRows();
     return;
   }
+  const qk = ev.target.closest('[data-quick]');
+  if (qk){ ev.stopPropagation(); marcarHoy(qk.dataset.id, qk.dataset.quick === 'casillero' ? 'fechaCasillero' : 'fechaEntrega'); return; }
   const mv = ev.target.closest('[data-move]');
   if (mv){ ev.stopPropagation(); moverProducto(mv.dataset.move); return; }
   if (ev.target.closest('[data-act]')) return;         // botones del panel (otro listener)
@@ -1217,7 +1241,7 @@ $('#newBtn').addEventListener('click', () => {
   const last = state.envios[state.envios.length - 1];
   const e = {
     id: newId(), code: nextEnvioCode(), tracking:'', casillero:'Sin registrar', tienda:'Sin registrar',
-    fechaPedido: new Date().toISOString().slice(0,10),
+    fechaPedido: hoyLocal(),
     fechaCasillero:'', fechaEnvio:'', fechaEntrega:'',
     peso:null, costoUsd:null,
     tasaBcv: null,
@@ -1381,7 +1405,7 @@ function moverProducto(key){
   div.innerHTML = '<div class="modal"><h3>Mover producto</h3>' +
     '<p>“' + esc(src.productos[idx].nombre || 'Producto') + '” pasará a otro envío.</p>' +
     '<div class="move-list">' + destinos.map(e =>
-      '<button class="btn sm plain" data-move-to="' + esc(e.id) + '">' + esc(e.code) + ' · ' + fmtDate(e.fechaPedido) + '</button>').join('') +
+      '<button class="btn sm plain" data-move-to="' + esc(e.id) + '">' + esc(e.code) + ' · ' + fmtDate(e.fechaPedido) + (e.tracking ? ' · ' + esc(e.tracking) : '') + '</button>').join('') +
     '</div><div class="modal-actions"><button class="btn" data-move-cancel>Cancelar</button></div></div>';
   document.body.appendChild(div);
   div.addEventListener('click', ev => {
