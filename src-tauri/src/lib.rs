@@ -199,14 +199,6 @@ async fn sync_test(app: tauri::AppHandle) -> std::result::Result<String, String>
 }
 
 /// Escribe un respaldo JSON en la ruta indicada (carpeta elegida en Ajustes).
-static ATRAS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-
-/// Cuántas veces se pulsó atrás: la interfaz lo consulta cada medio segundo.
-#[tauri::command]
-fn atras_contador() -> u64 {
-    ATRAS.load(std::sync::atomic::Ordering::SeqCst)
-}
-
 /// Cierra la app cuando el gesto atrás no tenía nada que cancelar.
 #[tauri::command]
 fn salir_app(app: tauri::AppHandle) {
@@ -258,15 +250,14 @@ pub fn run() {
             sync_run,
             sync_test,
             export_json,
-            salir_app,
-            atras_contador
+            salir_app
         ])
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                 #[cfg(target_os = "android")]
                 {
                     api.prevent_close();
-                    ATRAS.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                    let _ = window.emit("atras-android", ());
                 }
             }
         })

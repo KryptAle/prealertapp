@@ -1487,26 +1487,17 @@ function moverProducto(key){
 
 armarAtras();
 
-// Android: Rust lleva la cuenta de los gestos atrás y aquí se consulta.
-// Es un sondeo corto: no depende de eventos ni de eval, que no resultaron
-// fiables en el WebView del teléfono.
-(() => {
-  if (!TAURI) return;
-  let visto = null;
-  setInterval(async () => {
-    try {
-      const n = await TAURI.invoke('atras_contador');
-      if (visto === null){ visto = n; return; }
-      if (n === visto) return;
-      visto = n;
+if (TAURI){
+  try {
+    window.__TAURI__.event.listen('atras-android', () => {
       if (checked.size || modoSel){
         checked.clear(); modoSel = false; renderRows();
       } else {
         TAURI.invoke('salir_app').catch(() => {});
       }
-    } catch (e) {}
-  }, 500);
-})();
+    });
+  } catch (e) { console.warn('evento atras', e); }
+}
 
 document.addEventListener('keydown', ev => {
   if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'k'){
