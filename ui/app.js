@@ -1487,17 +1487,16 @@ function moverProducto(key){
 
 armarAtras();
 
-if (TAURI){
-  try {
-    window.__TAURI__.event.listen('atras-android', () => {
-      if (checked.size || modoSel){
-        checked.clear(); modoSel = false; renderRows();
-      } else {
-        TAURI.invoke('salir_app').catch(() => {});
-      }
-    });
-  } catch (e) { console.warn('evento atras', e); }
-}
+// Android: Rust llama a esta función al pulsar atrás. Si hay selección la
+// quita; si no, cierra la app.
+window.__atrasAndroid = function(){
+  if (checked.size || modoSel){
+    checked.clear(); modoSel = false; renderRows();
+    return 'seleccion';
+  }
+  if (TAURI) TAURI.invoke('salir_app').catch(() => {});
+  return 'salir';
+};
 
 document.addEventListener('keydown', ev => {
   if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'k'){

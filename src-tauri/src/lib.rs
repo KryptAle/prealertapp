@@ -257,7 +257,7 @@ pub fn run() {
                 #[cfg(target_os = "android")]
                 {
                     api.prevent_close();
-                    let _ = window.emit("atras-android", ());
+                    let _ = window.eval("window.__atrasAndroid && window.__atrasAndroid()");
                 }
             }
         })
