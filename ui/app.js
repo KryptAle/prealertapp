@@ -1371,6 +1371,24 @@ async function doExport(){
   const fecha = hoyLocal();
   const esAndroid = /Android/i.test(navigator.userAgent);
   const carpeta = exportDirGuardada();
+  // En Android se pregunta dónde guardar con el selector del sistema y se
+  // escribe en el destino elegido (puede ser un content:// de SAF).
+  if (TAURI && esAndroid){
+    try {
+      const api = window.__TAURI__.dialog;
+      const destino = api && api.save
+        ? await api.save({ defaultPath: 'prealertapp-' + fecha + '.json', filters: [{ name: 'JSON', extensions: ['json'] }] })
+        : null;
+      if (!destino){ toast('Exportación cancelada'); return; }
+      await window.__TAURI__.fs.writeTextFile(destino, json);
+      toast('Respaldo guardado en el destino elegido');
+      return;
+    } catch (e) {
+      toast('No se pudo guardar: ' + (e.message || e));
+      return;
+    }
+  }
+
   // En PC, si hay carpeta elegida, se escribe ahí directamente.
   if (TAURI && !esAndroid && carpeta){
     try {
