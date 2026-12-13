@@ -9,7 +9,7 @@ pub mod transport;
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 use std::sync::Mutex;
-use tauri::{Emitter, Manager, State};
+use tauri::{Manager, State};
 
 
 #[derive(Debug, thiserror::Error)]
@@ -252,15 +252,6 @@ pub fn run() {
             export_json,
             salir_app
         ])
-        .on_window_event(|window, event| {
-            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
-                #[cfg(target_os = "android")]
-                {
-                    api.prevent_close();
-                    let _ = window.emit("atras-android", ());
-                }
-            }
-        })
         .run(tauri::generate_context!())
         .expect("error fatal al arrancar Prealertapp");
 }

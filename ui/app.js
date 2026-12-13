@@ -1487,17 +1487,15 @@ function moverProducto(key){
 
 armarAtras();
 
-if (TAURI){
-  try {
-    window.__TAURI__.event.listen('atras-android', () => {
-      if (checked.size || modoSel){
-        checked.clear(); modoSel = false; renderRows();
-      } else {
-        TAURI.invoke('salir_app').catch(() => {});
-      }
-    });
-  } catch (e) { console.warn('evento atras', e); }
-}
+// Android: el MainActivity llama a esta función al pulsar atrás.
+// Devuelve 'seleccion' si había algo marcado (y lo quita) o 'salir' si no.
+window.__atrasAndroid = function(){
+  if (checked.size || modoSel){
+    checked.clear(); modoSel = false; renderRows();
+    return 'seleccion';
+  }
+  return 'salir';
+};
 
 document.addEventListener('keydown', ev => {
   if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'k'){
