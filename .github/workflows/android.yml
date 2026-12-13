@@ -54,22 +54,7 @@ jobs:
         run: npx tauri android init
 
       - name: Inyectar botón atrás en MainActivity
-        run: |
-          set -e
-          F="src-tauri/gen/android/app/src/main/java/com/kryptale/prealertapp/MainActivity.kt"
-          if [ ! -f "$F" ]; then echo "no encontrado"; find src-tauri/gen/android -name MainActivity.kt; exit 1; fi
-          python3 - "$F" <<'PY'
-          import re, sys
-          p = sys.argv[1]
-          s = open(p).read()
-          if '__atrasAndroid' in s:
-              sys.exit(0)
-          imports = (
-              'import android.view.View' + chr(10) +
-              'import android.view.ViewGroup' + chr(10) +
-              'import android.webkit.WebView' + chr(10)
-          )
-          m = re.search(r'^package .+
+        run: python3 tools/patch-back.py
       - name: Instalar keystore de firma
         env:
           KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
