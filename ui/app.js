@@ -108,24 +108,39 @@ function toggleCheck(id){
   renderRows();
 }
 
+let ignorarClickHasta = 0;
+
 function armarPulsacionLarga(){
   const cont = document.getElementById('rows');
   if (!cont) return;
+  let x0 = 0, y0 = 0;
   const soltar = () => { clearTimeout(pressTimer); pressTimer = null; };
+
   cont.addEventListener('pointerdown', ev => {
     const card = ev.target.closest('.row-card');
-    if (!card || ev.target.closest('input,select,button,textarea')) return;
+    if (!card || ev.target.closest('input,select,button,textarea,label')) return;
+    x0 = ev.clientX; y0 = ev.clientY;
     soltar();
     pressTimer = setTimeout(() => {
+      pressTimer = null;
+      // El navegador manda un clic al soltar: hay que ignorarlo o la
+      // selección recién hecha se deshace en el acto.
+      ignorarClickHasta = Date.now() + 800;
       modoSel = true;
       checked.add(card.dataset.id);
       armarAtras();
       if (navigator.vibrate) navigator.vibrate(20);
       renderRows();
-    }, 420);
+    }, 480);
   });
-  ['pointerup','pointercancel','pointermove','pointerleave'].forEach(nombre =>
-    cont.addEventListener(nombre, soltar));
+
+  // Solo se cancela si el dedo se mueve de verdad (antes valía cualquier temblor).
+  cont.addEventListener('pointermove', ev => {
+    if (!pressTimer) return;
+    if (Math.abs(ev.clientX - x0) > 14 || Math.abs(ev.clientY - y0) > 14) soltar();
+  });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(n => cont.addEventListener(n, soltar));
+  window.addEventListener('scroll', soltar, { passive: true });
 }
 
 function normalize(d){
@@ -535,9 +550,9 @@ function hoyLocal(){
 function accionRapida(e){
   if (!e.fechaPedido) return '';
   if (!e.fechaCasillero)
-    return `<button class="qa" data-quick="casillero" data-id="${esc(e.id)}">Llegó al casillero</button>`;
+    return `<button class="qa" data-quick="casillero" data-id="${esc(e.id)}" title="Marcar hoy como llegada al casillero">Marcar llegada</button>`;
   if (!e.fechaEntrega)
-    return `<button class="qa" data-quick="entrega" data-id="${esc(e.id)}">Recibido en VZLA</button>`;
+    return `<button class="qa" data-quick="entrega" data-id="${esc(e.id)}" title="Marcar hoy como recibido en VZLA">Marcar recibido</button>`;
   return '';
 }
 
@@ -1044,6 +1059,7 @@ $('#rows').addEventListener('click', ev => {
     renderRows();
     return;
   }
+  if (Date.now() < ignorarClickHasta) return;
   const qk = ev.target.closest('[data-quick]');
   if (qk){ ev.stopPropagation(); marcarHoy(qk.dataset.id, qk.dataset.quick === 'casillero' ? 'fechaCasillero' : 'fechaEntrega'); return; }
   const mv = ev.target.closest('[data-move]');
@@ -1403,6 +1419,7 @@ if (typeof window !== 'undefined' && window.addEventListener) window.addEventLis
   guardiaAtras = false;
   if (checked.size || modoSel){
     checked.clear(); modoSel = false; renderRows();
+    armarAtras();
   }
 });
 
