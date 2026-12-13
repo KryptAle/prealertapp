@@ -976,6 +976,7 @@ pub fn apply_ops(conn: &mut Connection, ops: &[RemoteOp]) -> Result<MergeReport>
             Entity::Producto => "productos",
             Entity::Direccion => "direcciones",
             Entity::Fila => "direccion_filas",
+            Entity::Marketplace => "marketplaces",
         };
 
         if op.id.is_empty() {
