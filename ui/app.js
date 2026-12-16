@@ -178,6 +178,11 @@ function normalize(d){
   return d;
 }
 const TAURI = typeof window !== 'undefined' && window.__TAURI__ && window.__TAURI__.core;
+try {
+  if (typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent || '') && document.documentElement && document.documentElement.classList) {
+    document.documentElement.classList.add('android');
+  }
+} catch (e) {}
 const STORE = {
   async load(){
     if (TAURI){
@@ -661,9 +666,9 @@ function panelHtml(e){
         <div class="field"><label>Fecha de la tasa</label>
           <input type="date" data-f="fechaTasa" value="${esc(e.fechaTasa || e.fechaCasillero || '')}"></div>
         <div class="field"><label>Tasa BCV</label>
-          <input type="number" step="0.01" min="0" data-f="tasaBcv" value="${e.tasaBcv ?? ''}" placeholder="0.00"></div>
+          <input type="number" step="0.01" min="0" data-f="tasaBcv" value="${e.tasaBcv == null ? '' : num(e.tasaBcv).toFixed(2)}" placeholder="0.00"></div>
         <div class="field"><label>Tasa USDT</label>
-          <input type="number" step="0.01" min="0" data-f="tasaUsdt" value="${e.tasaUsdt ?? ''}" placeholder="0.00"></div>
+          <input type="number" step="0.01" min="0" data-f="tasaUsdt" value="${e.tasaUsdt == null ? '' : num(e.tasaUsdt).toFixed(2)}" placeholder="0.00"></div>
         <div class="field"><label>&nbsp;</label>
           <button class="btn sm" data-act="traertas" data-id="${esc(e.id)}">Traer tasas del día</button></div>
       </div>
@@ -765,13 +770,22 @@ function renderBulk(){
 
 const CAS_COLORS = {
   'Sin registrar':'#94A3B8',
-  'Zoom':'#7C3AED',
-  'Wedenvíos':'#EAB308',
-  'LibertyExpress USA':'#2563EB',
-  'LibertyExpress España':'#0D9488',
-  'One Way Cargo':'#EA580C',
-  'Otra':'#DB2777'
+  'Zoom':'#7C7CF0',
+  'Wedenvíos':'#E0B45C',
+  'LibertyExpress USA':'#8AB4F0',
+  'LibertyExpress España':'#77D3A2',
+  'One Way Cargo':'#F97316',
+  'Otra':'#E8928D'
 };
+const CAS_PALETA = ['#7C7CF0','#77D3A2','#E0B45C','#8AB4F0','#E8928D','#B49BF0','#F97316','#14B8A6','#EC4899','#60A5FA'];
+function colorCasillero(nombre, i){
+  const n = String(nombre || '');
+  if (CAS_COLORS[n]) return CAS_COLORS[n];
+  const claves = Object.keys(CAS_COLORS).filter(k => k !== 'Sin registrar' && k !== 'Otra');
+  const porNombre = claves.find(k => n.toLowerCase().includes(k.toLowerCase()));
+  if (porNombre) return CAS_COLORS[porNombre];
+  return CAS_PALETA[i % CAS_PALETA.length];
+}
 function donutHtml(items, total, cap){
   const R = 72, C = 2 * Math.PI * R, GAP = 2.4;
   if (!total) {
@@ -830,7 +844,7 @@ function renderResumen(){
 
   // dona: cantidad de envíos por casillero
   const donutItems = Object.entries(cas)
-    .map(([k, v]) => ({ label: k, value: v.n, color: CAS_COLORS[k] || '#64748B' }))
+    .map(([k, v], i) => ({ label: k, value: v.n, color: colorCasillero(k, i) }))
     .sort((a, b) => b.value - a.value);
   const totalEnvios = donutItems.reduce((a, b) => a + b.value, 0);
   const dHost = $('#donutCasillero');
@@ -958,8 +972,8 @@ async function traerTasas(id, forzar){
   try {
     const t = await TAURI.invoke('tasas_del_dia', { fecha });
     let puestos = 0;
-    if (t.bcv != null && (forzar || !e.tasaBcv)){ e.tasaBcv = Math.round(t.bcv * 100) / 100; puestos++; }
-    if (t.usdt != null && (forzar || !e.tasaUsdt)){ e.tasaUsdt = Math.round(t.usdt * 100) / 100; puestos++; }
+    if (t.bcv != null && (forzar || !e.tasaBcv)){ e.tasaBcv = t.bcv; puestos++; }
+    if (t.usdt != null && (forzar || !e.tasaUsdt)){ e.tasaUsdt = t.usdt; puestos++; }
     if (!e.fechaTasa) e.fechaTasa = fecha;
     save(); render(); refreshSheet();
     toast(puestos ? 'Tasas del ' + fmtDate(fecha) + ' guardadas' : 'Ya tenías tasas: no se tocaron');
