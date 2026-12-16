@@ -1168,7 +1168,11 @@ $('#q').addEventListener('input', ev => { query = ev.target.value; renderRows();
 /* un solo manejador: checkbox, fila completa o hoja del envío */
 document.addEventListener('click', ev => {
   if (ev.target.closest('#sheetBg') || ev.target.closest('#sheetClose')){ closeSheet(); return; }
-  if (ev.target.closest('#sheetSave')){ save(); toast('Guardado'); closeSheet(); return; }
+  if (ev.target.closest('#sheetSave')){
+    // Guardar confirma el guardado sin cerrar; la X (o Escape) es la que cierra.
+    flushSave().then(() => toast('Guardado'));
+    return;
+  }
   const hoyBtn = ev.target.closest('[data-hoy]');
   if (hoyBtn && sheetId){
     const e = envioById(sheetId);

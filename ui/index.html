@@ -549,7 +549,11 @@
 
   /* --- botones --- */
   .btn{border-radius:8px;background:var(--card);border-color:var(--line);color:var(--ink)}
+  html[data-theme="dark"] .btn{background:var(--card);border-color:var(--line);color:var(--ink)}
   .btn:hover,html[data-theme="dark"] .btn:hover{background:var(--panel-bg);border-color:var(--line)}
+  /* Guardar es el botón de texto del panel de Flutter: acento sin relleno */
+  #sheetSave,html[data-theme="dark"] #sheetSave{background:transparent;border-color:transparent;color:var(--accent);font-weight:700}
+  #sheetSave:hover,html[data-theme="dark"] #sheetSave:hover{background:var(--accent-soft);border-color:transparent}
   .btn.dark,html[data-theme="dark"] .btn.dark{background:var(--accent);border-color:var(--accent);color:#fff}
   .btn.dark:hover,html[data-theme="dark"] .btn.dark:hover{filter:brightness(.93);background:var(--accent);border-color:var(--accent)}
   .btn.plain:hover,html[data-theme="dark"] .btn.plain:hover{background:var(--panel-bg);color:var(--ink)}
@@ -604,6 +608,11 @@
   .row-card.tone-violet,html[data-theme="dark"] .row-card.tone-violet{border:1px solid var(--violet)}
   .row-card{cursor:default}
   .row-card.open,html[data-theme="dark"] .row-card.open{box-shadow:0 0 0 2px var(--accent-soft)}
+  /* el botón rápido (Marcar llegada/recibido) con aire respecto a la píldora */
+  .c-est{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
+  .c-est .qa,html[data-theme="dark"] .c-est .qa{margin-left:0;height:24px;border-radius:8px;
+    border-color:var(--line);background:var(--card);color:var(--accent);font-size:11px}
+  .c-est .qa:hover,html[data-theme="dark"] .c-est .qa:hover{background:var(--panel-bg)}
   .trk,html[data-theme="dark"] .trk{color:var(--ink)}
   .cell,html[data-theme="dark"] .cell{color:var(--ink)}
   .ord b{color:var(--ink)}

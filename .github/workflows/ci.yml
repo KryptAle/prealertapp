@@ -32,3 +32,6 @@ jobs:
 
       - name: Prueba de humo del frontend
         run: node tools/smoke.mjs
+
+      - name: Versiones sincronizadas
+        run: node tools/check_versions.mjs
