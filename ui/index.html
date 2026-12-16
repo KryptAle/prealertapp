@@ -7,18 +7,20 @@
 <title>Prealertapp · control de envíos</title>
 <style>
   :root{
-    --canvas:#F1F2F5; --card:#FFFFFF; --panel-bg:#FAFBFC;
-    --line:#E9EBEF; --line2:#F2F3F5;
-    --ink:#0F172A; --muted:#697386; --faint:#9AA1AE;
-    --rail1:#4338CA; --rail2:#312C99; --accent:#4F46E5;
-    --primary:#111827;
+    /* Paleta tomada de la app Flutter (theme.dart) */
+    --canvas:#F3F4F7; --card:#FFFFFF; --panel-bg:#F7F8FA;
+    --line:#E3E6EC; --line2:#F0F2F5;
+    --ink:#141B26; --muted:#5F6B7C; --faint:#8E97A6;
+    --rail1:#5B5BD6; --rail2:#5B5BD6; --accent:#5B5BD6;
+    --accent-soft:rgba(91,91,214,.12);
+    --primary:#5B5BD6;
     --green:#137333; --green-bg:#E6F4EA;
     --amber:#9A6700; --amber-bg:#FEF7E0;
     --blue:#1A73E8;  --blue-bg:#E8F0FE;
     --red:#C5221F;   --red-bg:#FCE8E6;
     --gray:#5F6368;  --gray-bg:#F1F3F4;
   --violet:#6D28D9; --violet-bg:#F3E8FF;
-    --radius:14px;
+    --radius:12px;
     --shadow:0 1px 2px rgba(15,23,42,.04), 0 1px 3px rgba(15,23,42,.06);
     --cols:38px 152px minmax(168px,1fr) 130px 120px 146px 130px 90px;
   }
@@ -359,12 +361,15 @@
 
   /* ================= TEMA OSCURO ================= */
   html[data-theme="dark"]{color-scheme:dark;
-    --canvas:#0B0F17;--card:#141A24;--panel-bg:#111926;
-    --line:#242C3A;--line2:#1C2331;
-    --ink:#E7EBF3;--muted:#93A1B5;--faint:#6C7A8F;--primary:#4F46E5;
-    --green:#5EE0A0;--green-bg:#123024;--amber:#F2C14E;--amber-bg:#332711;
-    --blue:#7AB4FF;--blue-bg:#122540;--red:#FF8A85;--red-bg:#3A1919;
-    --gray:#A5B0C2;--gray-bg:#1E2532;
+    /* Paleta oscura de la app Flutter */
+    --canvas:#191B20;--card:#20232A;--panel-bg:#1C1F26;
+    --line:#2E333C;--line2:#262A32;
+    --ink:#D9DDE5;--muted:#9BA3B0;--faint:#767E8B;--primary:#7C7CF0;
+    --accent:#7C7CF0;--accent-soft:rgba(124,124,240,.18);
+    --green:#77D3A2;--green-bg:#1E2F27;--amber:#E0B45C;--amber-bg:#2F291B;
+    --blue:#8AB4F0;--blue-bg:#1E2A3B;--red:#E8928D;--red-bg:#352223;
+    --gray:#A2AAB8;--gray-bg:#272B33;
+    --violet:#B49BF0;--violet-bg:#2A2438;
     --shadow:0 1px 2px rgba(0,0,0,.4),0 1px 3px rgba(0,0,0,.3);
   }
   html[data-theme="dark"] ::-webkit-scrollbar-thumb{background:#28313F;border-color:var(--canvas)}
@@ -522,6 +527,161 @@
   /* En pantallas táctiles la vista previa flotante no aplica */
   @media (hover: none){
     .hover-prev{display:none !important}
+  }
+  /* =====================================================================
+     TEMA FLUTTER: colores, radios, píldoras con punto, panel en hoja
+     aparte y recorrido equidistante (solo mira si la fecha está puesta).
+     ===================================================================== */
+  ::-webkit-scrollbar-thumb{background:var(--line);border-color:var(--canvas)}
+  html[data-theme="dark"] ::-webkit-scrollbar-thumb{background:var(--line);border-color:var(--canvas)}
+
+  /* --- rail como el NavigationRail de Flutter --- */
+  .rail{width:84px;flex:0 0 84px;background:var(--card);color:var(--ink);
+    border-right:1px solid var(--line);box-shadow:none}
+  .rail-logo{background:var(--accent-soft);color:var(--accent);
+    box-shadow:inset 0 0 0 1px transparent;border-radius:12px}
+  .rail-item{color:var(--muted);border-radius:12px}
+  .rail-item:hover{background:var(--panel-bg);color:var(--ink)}
+  .rail-item.on,html[data-theme="dark"] .rail-item.on{background:var(--accent-soft);color:var(--accent)}
+  .rail-foot{color:var(--faint);opacity:1}
+
+  .page-head h1{font-size:26px;font-weight:800;letter-spacing:-.02em}
+
+  /* --- botones --- */
+  .btn{border-radius:8px;background:var(--card);border-color:var(--line);color:var(--ink)}
+  .btn:hover,html[data-theme="dark"] .btn:hover{background:var(--panel-bg);border-color:var(--line)}
+  .btn.dark,html[data-theme="dark"] .btn.dark{background:var(--accent);border-color:var(--accent);color:#fff}
+  .btn.dark:hover,html[data-theme="dark"] .btn.dark:hover{filter:brightness(.93);background:var(--accent);border-color:var(--accent)}
+  .btn.plain:hover,html[data-theme="dark"] .btn.plain:hover{background:var(--panel-bg);color:var(--ink)}
+  .btn.danger,html[data-theme="dark"] .btn.danger{color:var(--red);border-color:var(--line);background:var(--card)}
+  .btn.danger:hover,html[data-theme="dark"] .btn.danger:hover{background:var(--red-bg);border-color:var(--line)}
+
+  /* --- campos --- */
+  .field input,.field select,.field textarea,.search-mini input,.search-big input,.inp,
+  .dir-h .dh,.dir-row input,.prod input{
+    background:var(--card);border:1px solid var(--line);border-radius:8px;color:var(--ink)
+  }
+  html[data-theme="dark"] .field input,
+  html[data-theme="dark"] .field select,
+  html[data-theme="dark"] .field textarea,
+  html[data-theme="dark"] .search-mini input,
+  html[data-theme="dark"] .search-big input,
+  html[data-theme="dark"] .inp{background:var(--card);border-color:var(--line);color:var(--ink)}
+  html[data-theme="dark"] .prod input:hover,
+  html[data-theme="dark"] .dir-row input:hover{background:var(--panel-bg);border-color:var(--line)}
+  .field input:focus,.field select:focus,.field textarea:focus,
+  .search-mini input:focus,.search-big input:focus,.inp:focus,
+  .dir-h .dh:focus,.dir-row input:focus,.prod input:focus{
+    border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft);background:var(--card)
+  }
+  html[data-theme="dark"] .field input:focus,
+  html[data-theme="dark"] .field select:focus,
+  html[data-theme="dark"] .field textarea:focus,
+  html[data-theme="dark"] .search-mini input:focus,
+  html[data-theme="dark"] .prod input:focus,
+  html[data-theme="dark"] .dir-row input:focus{background:var(--card);border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
+  .search-mini kbd,html[data-theme="dark"] .search-mini kbd{background:var(--panel-bg);border-color:var(--line);color:var(--faint)}
+
+  /* --- pestañas y filtros --- */
+  .tab.on{color:var(--accent);border-bottom-color:var(--accent)}
+  .tab .badge,html[data-theme="dark"] .tab .badge{background:var(--gray-bg);color:var(--gray)}
+  .tab.on .badge,html[data-theme="dark"] .tab.on .badge{background:var(--accent);color:#fff}
+  .fsel,html[data-theme="dark"] .fsel{color:var(--muted)}
+  .fsel select,html[data-theme="dark"] .fsel select{color:var(--muted)}
+  .fsel:hover,html[data-theme="dark"] .fsel:hover{background:var(--panel-bg);border-color:var(--line)}
+  .fbtn.on{background:var(--accent-soft);color:var(--accent);border-color:transparent}
+
+  /* --- píldoras con punto, como el EstadoPill de Flutter --- */
+  .pill{gap:6px;padding:0 10px;border-radius:7px;background:var(--gray-bg);color:var(--gray)}
+  .pill::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;flex:0 0 auto}
+
+  /* --- filas: borde del color del estado, fino --- */
+  .row-card.tone-blue,html[data-theme="dark"] .row-card.tone-blue{border:1px solid var(--blue)}
+  .row-card.tone-amber,html[data-theme="dark"] .row-card.tone-amber{border:1px solid var(--amber)}
+  .row-card.tone-green,html[data-theme="dark"] .row-card.tone-green{border:1px solid var(--green)}
+  .row-card.tone-red,html[data-theme="dark"] .row-card.tone-red{border:1px solid var(--red)}
+  .row-card.tone-gray,html[data-theme="dark"] .row-card.tone-gray{border:1px solid var(--gray)}
+  .row-card.tone-violet,html[data-theme="dark"] .row-card.tone-violet{border:1px solid var(--violet)}
+  .row-card{cursor:default}
+  .row-card.open,html[data-theme="dark"] .row-card.open{box-shadow:0 0 0 2px var(--accent-soft)}
+  .trk,html[data-theme="dark"] .trk{color:var(--ink)}
+  .cell,html[data-theme="dark"] .cell{color:var(--ink)}
+  .ord b{color:var(--ink)}
+  .main input[type=checkbox]{accent-color:var(--accent)}
+  .expbtn,html[data-theme="dark"] .expbtn{color:var(--faint)}
+  .expbtn:hover,html[data-theme="dark"] .expbtn:hover{background:var(--panel-bg);color:var(--ink)}
+  .empty .ico,html[data-theme="dark"] .empty .ico{background:var(--panel-bg)}
+
+  /* --- gráficos del resumen --- */
+  .rline .bar,html[data-theme="dark"] .rline .bar{background:var(--line)}
+  .rline .bar i,html[data-theme="dark"] .rline .bar i{background:var(--accent)}
+  .rline .lbl,html[data-theme="dark"] .rline .lbl{color:var(--ink)}
+  .stat.money b,html[data-theme="dark"] .stat.money b{color:var(--accent)}
+  .stat.money small,html[data-theme="dark"] .stat.money small{color:var(--muted)}
+  .toast,html[data-theme="dark"] .toast{background:var(--ink);color:var(--canvas)}
+
+  /* ================= HOJA DEL ENVÍO (panel aparte) ================= */
+  body.sheet-open{overflow:hidden}
+  .sheet-bg{position:fixed;inset:0;background:rgba(6,8,12,.55);z-index:70;
+    opacity:0;visibility:hidden;transition:opacity .18s ease, visibility .18s}
+  body.sheet-open .sheet-bg{opacity:1;visibility:visible}
+  .sheet{position:fixed;z-index:71;left:50%;top:50%;width:min(780px,calc(100vw - 32px));
+    max-height:min(88vh,940px);display:flex;flex-direction:column;
+    background:var(--card);border:1px solid var(--line);border-radius:16px;
+    box-shadow:0 24px 70px rgba(0,0,0,.45);
+    opacity:0;visibility:hidden;transform:translate(-50%,-48%) scale(.98);
+    transition:opacity .18s ease, transform .18s ease, visibility .18s}
+  body.sheet-open .sheet{opacity:1;visibility:visible;transform:translate(-50%,-50%) scale(1)}
+  .sheet-head{display:flex;align-items:center;gap:10px;padding:14px 18px;
+    border-bottom:1px solid var(--line);flex:0 0 auto}
+  .sheet-id{display:flex;align-items:center;gap:10px;flex:1;min-width:0}
+  .sheet-id b{font-size:16px;font-weight:700;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sheet-tools{display:flex;gap:8px;flex:0 0 auto}
+  .sheet-scroll{flex:1;min-height:0;overflow:auto;padding:16px 18px 22px}
+
+  /* bloques del panel, como en Flutter */
+  .panel-inner{padding:0}
+  .pblk{margin-bottom:18px}
+  .pblk > h4{margin:0 0 10px;font-size:10.5px;font-weight:700;letter-spacing:.7px;
+    text-transform:uppercase;color:var(--faint)}
+
+  /* --- recorrido: 4 hitos equidistantes; cada uno se pinta si su fecha existe --- */
+  .recorrido{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+  .hito{min-width:0}
+  .hline{position:relative;height:14px;margin-bottom:6px}
+  .hline::before{content:"";position:absolute;left:0;right:0;top:6px;height:2px;background:var(--line);border-radius:2px}
+  .hline i{position:absolute;right:0;top:0;width:12px;height:12px;border-radius:50%;
+    background:var(--card);border:2px solid var(--line);box-sizing:border-box;z-index:1}
+  .hito.hecho .hline::before{background:var(--accent)}
+  .hito.hecho .hline i{background:var(--accent);border-color:var(--accent)}
+  .hlbl{font-size:10.5px;font-weight:600;letter-spacing:.3px;text-transform:uppercase;
+    color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:6px}
+  .hito.hecho .hlbl{color:var(--muted);font-weight:700}
+  .hdate{display:flex;gap:6px;align-items:center}
+  .hdate input[type=date]{flex:1;min-width:0;height:34px;padding:0 8px;border-radius:8px;
+    border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:12.5px;outline:none}
+  .hdate input[type=date]:focus{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
+  html[data-theme="dark"] .hdate input[type=date]{color-scheme:dark}
+  .hbtn{flex:0 0 auto;height:34px;padding:0 10px;border-radius:8px;border:1px solid var(--line);
+    background:var(--card);color:var(--ink);font-weight:600;font-size:11.5px;cursor:pointer}
+  .hbtn:hover{background:var(--panel-bg)}
+  .hito.hecho .hbtn{display:none}
+
+  .sheet .field input,.sheet .field select,.sheet .field textarea{background:var(--card)}
+  .sheet .stats{margin-top:4px}
+
+  @media (max-width:780px){
+    .rail{background:var(--card);border-right:0;border-top:1px solid var(--line);box-shadow:none}
+    .rail-item{color:var(--muted)}
+    .rail-item.on,html[data-theme="dark"] .rail-item.on{background:var(--accent-soft);color:var(--accent)}
+
+    .sheet{left:0;right:0;top:auto;bottom:0;width:auto;max-height:92vh;
+      border-radius:18px 18px 0 0;border-bottom:0;transform:translateY(28px);
+      opacity:0;transition:opacity .18s ease, transform .18s ease, visibility .18s}
+    body.sheet-open .sheet{transform:translateY(0);opacity:1}
+    .sheet-head{padding:12px 14px}
+    .sheet-scroll{padding:12px 14px calc(18px + env(safe-area-inset-bottom,0px))}
+    .recorrido{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:14px}
   }
 </style>
 <script src="./boot-theme.js"></script>
@@ -725,6 +885,21 @@
     </section>
   </main>
 </div>
+
+<div class="sheet-bg" id="sheetBg"></div>
+<aside class="sheet" id="sheet" role="dialog" aria-modal="true" aria-hidden="true" aria-label="Envío">
+  <div class="sheet-head">
+    <div class="sheet-id">
+      <b id="sheetCode"></b>
+      <span class="pill gray" id="sheetPill"></span>
+    </div>
+    <div class="sheet-tools">
+      <button class="btn sm" id="sheetSave">Guardar</button>
+      <button class="btn sm plain" id="sheetClose" title="Cerrar" aria-label="Cerrar">✕</button>
+    </div>
+  </div>
+  <div class="sheet-scroll" id="sheetBody"></div>
+</aside>
 
 <div class="toast" id="toast"></div>
 <div class="hover-prev" id="hoverPrev"></div>
