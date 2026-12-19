@@ -304,6 +304,37 @@ function diasTotal(e){
   const p = dparse(e.fechaPedido), k = dparse(e.fechaEntrega);
   return (p && k) ? daysBetween(p,k) : null;
 }
+
+/* Días con etiquetas que se entienden:
+   - tarjeta: un solo dato según en qué punto está el envío
+   - hoja: tres fases del recorrido (al casillero, en casillero, en tránsito) */
+function diasTarjeta(e){
+  const p = dparse(e.fechaPedido), c = dparse(e.fechaCasillero), v = dparse(e.fechaEnvio), k = dparse(e.fechaEntrega);
+  const hoy = today();
+  if (!p) return { n: null, label: '', tip: 'Sin fecha de pedido' };
+  if (k) return { n: daysBetween(p,k), label: 'hasta recibido', tip: 'Total: días desde el pedido hasta recibido en VZLA' };
+  if (v) return { n: daysBetween(v,hoy), label: 'en tránsito', tip: 'Días desde que salió hacia VZLA (aún no llega)' };
+  if (c) return { n: daysBetween(c,hoy), label: 'en casillero', tip: 'Días desde que llegó al casillero (aún no sale hacia VZLA)' };
+  return { n: daysBetween(p,hoy), label: 'desde el pedido', tip: 'Días desde que hiciste el pedido (aún no llega al casillero)' };
+}
+function fasesDias(e){
+  const p = dparse(e.fechaPedido), c = dparse(e.fechaCasillero), v = dparse(e.fechaEnvio), k = dparse(e.fechaEntrega);
+  const hoy = today();
+  const yaSalio = !!(v || k); // si ya salió/recibió sin fecha de casillero, no está "esperando"
+  const cas = p ? (c ? daysBetween(p,c) : (yaSalio ? null : daysBetween(p,hoy))) : null;
+  const casLbl = (c || yaSalio) ? 'Días al casillero' : 'Esperando al casillero';
+  const esp = c ? (v ? daysBetween(c,v) : (k ? daysBetween(c,k) : daysBetween(c,hoy))) : null;
+  const tot = v ? (k ? daysBetween(v,k) : daysBetween(v,hoy)) : null;
+  return {
+    cas, casLbl,
+    esp, espLbl: 'Días en casillero',
+    tot, totLbl: 'Días en tránsito',
+    casTip: c ? 'Días desde el pedido hasta que llegó al casillero'
+              : 'Días desde el pedido esperando que llegue al casillero',
+    espTip: 'Días que estuvo o lleva en el casillero (desde que llegó hasta que salió hacia VZLA)',
+    totTip: 'Días que estuvo o lleva en tránsito desde que salió hacia VZLA'
+  };
+}
 function valorEnvio(e){ return (e.productos||[]).reduce((a,p) => a + num(p.valor) * (num(p.cant)||1), 0); }
 function costoBs(e){
   const t = num(e.tasaBcv), u = num(e.costoUsd);
@@ -650,11 +681,10 @@ function rowHtml(e){
   const st = statusOf(e);
   const tone = STATUS[st] || 'gray';
   const prods = (e.productos||[]).length;
-  const dEsp = diasEsperando(e), dCas = diasCasillero(e);
+  const dCard = diasTarjeta(e);
   const isOpen = expanded.has(e.id);
   const isChk = checked.has(e.id);
-  const diasB = dEsp !== null ? (dEsp + ' d') : (dCas !== null ? (dCas + ' d') : '—');
-  const diasL = dEsp !== null ? 'esperando' : (dCas !== null ? 'al casillero' : '');
+  const diasB = dCard.n !== null ? (dCard.n + ' d') : '—';
 
   return `<div class="row-card tone-${tone} ${isOpen?'open':''}" data-id="${esc(e.id)}">
     <div class="row-main">
@@ -668,7 +698,7 @@ function rowHtml(e){
       <div class="cell c-tie${e.tienda?"":" cell-empty"}" title="${esc(e.tienda||'Sin registrar')}">${esc(e.tienda || 'Sin registrar')}</div>
       <div class="c-est"><span class="pill ${tone}" data-cell="estado">${esc(st)}</span>${accionRapida(e)}</div>
       <div class="pkg c-paq"><b data-cell="prods">${prods} producto${prods===1?'':'s'}</b><span data-cell="valor">${fmtUsd(valorEnvio(e))}</span></div>
-      <div class="dias c-dia"><b data-cell="dias">${diasB}</b><span>${diasL}</span></div>
+      <div class="dias c-dia" title="${esc(dCard.tip)}"><b data-cell="dias">${diasB}</b><span data-cell="diasLbl">${esc(dCard.label)}</span></div>
       <div class="c-imgs">${thumbsHtml(e)}</div>
     </div>
   </div>`;
@@ -784,7 +814,7 @@ function abrirVolModal(id){
 }
 
 function panelHtml(e){
-  const dCas = diasCasillero(e), dEsp = diasEsperando(e), dTot = diasTotal(e);
+  const fd = fasesDias(e);
   const cBs = costoBs(e), cU = costoUsdt(e);
   const kg = num(e.peso);
   const vol = num(e.volumen);
@@ -855,12 +885,14 @@ function panelHtml(e){
     </div>
 
     <div class="stats">
-      <div class="stat"><b data-s="dCas">${dCas ?? '—'}</b><small>Días al casillero</small></div>
-      <div class="stat"><b data-s="dEsp">${dEsp ?? '—'}</b><small>Días esperando</small></div>
-      <div class="stat"><b data-s="dTot">${dTot ?? '—'}</b><small>Días a VZLA</small></div>
+      <div class="stat" title="${esc(fd.casTip)}"><b data-s="dCas">${fd.cas ?? '—'}</b><small data-s="dCasLbl">${esc(fd.casLbl)}</small></div>
+      <div class="stat" title="${esc(fd.espTip)}"><b data-s="dEsp">${fd.esp ?? '—'}</b><small data-s="dEspLbl">${esc(fd.espLbl)}</small></div>
+      <div class="stat" title="${esc(fd.totTip)}"><b data-s="dTot">${fd.tot ?? '—'}</b><small data-s="dTotLbl">${esc(fd.totLbl)}</small></div>
       <div class="stat money"><b data-s="cBs">${cBs!==null?fmtBs(cBs):'—'}</b><small>Costo en bolívares</small></div>
       <div class="stat money"><b data-s="cUsdt">${cU!==null?fmtUsd(cU):'—'}</b><small>Costo en USDT</small></div>
-      <div class="stat money"><b data-s="kgUsdt">${(porUnidad>0&&cU!==null)?fmtUsd(cU/porUnidad):'—'}</b><small data-s="kgLbl">Por ${usaVol ? 'm³' : 'kg'} · USDT</small></div>
+      <div class="stat money" data-s="kgCell" title="${usaVol
+        ? 'Costo del envío en USDT dividido entre el volumen (m³)'
+        : 'Costo del envío en USDT dividido entre el peso (kg)'}"><b data-s="kgUsdt">${(porUnidad>0&&cU!==null)?fmtUsd(cU/porUnidad):'—'}</b><small data-s="kgLbl">Costo por ${usaVol ? 'm³' : 'kg'} (USDT)</small></div>
     </div>
 
     <div class="sec">
@@ -1230,21 +1262,30 @@ function refreshRow(id){
     const pr = (e.productos||[]).length;
     const pEl = card.querySelector('[data-cell="prods"]'); if (pEl) pEl.textContent = pr + ' producto' + (pr===1?'':'s');
     const vEl = card.querySelector('[data-cell="valor"]'); if (vEl) vEl.textContent = fmtUsd(valorEnvio(e));
-    const dEsp = diasEsperando(e), dCas = diasCasillero(e);
+    const dCard = diasTarjeta(e);
     const dEl = card.querySelector('[data-cell="dias"]');
-    if (dEl) dEl.textContent = dEsp !== null ? (dEsp+' d') : (dCas !== null ? (dCas+' d') : '—');
+    if (dEl) dEl.textContent = dCard.n !== null ? (dCard.n+' d') : '—';
+    const dLbl = card.querySelector('[data-cell="diasLbl"]');
+    if (dLbl) dLbl.textContent = dCard.label;
+    const dCell = card.querySelector('.c-dia');
+    if (dCell) dCell.title = dCard.tip;
   }
   if (panel){
     const set = (k, v) => { const el = panel.querySelector(`[data-s="${k}"]`); if (el) el.textContent = v; };
-    set('dCas', diasCasillero(e) ?? '—');
-    set('dEsp', diasEsperando(e) ?? '—');
-    set('dTot', diasTotal(e) ?? '—');
+    const fd = fasesDias(e);
+    set('dCas', fd.cas ?? '—'); set('dCasLbl', fd.casLbl);
+    set('dEsp', fd.esp ?? '—'); set('dEspLbl', fd.espLbl);
+    set('dTot', fd.tot ?? '—'); set('dTotLbl', fd.totLbl);
     const cBs = costoBs(e), cU = costoUsdt(e), kg = num(e.peso), vol = num(e.volumen);
     const usaVol = !(kg > 0) && vol > 0;
     set('cBs', cBs !== null ? fmtBs(cBs) : '—');
     set('cUsdt', cU !== null ? fmtUsd(cU) : '—');
     set('kgUsdt', ((usaVol ? vol : kg) > 0 && cU!==null) ? fmtUsd(cU / (usaVol ? vol : kg)) : '—');
-    set('kgLbl', usaVol ? 'Por m³ · USDT' : 'Por kg · USDT');
+    set('kgLbl', usaVol ? 'Costo por m³ (USDT)' : 'Costo por kg (USDT)');
+    const kgCell = panel.querySelector('[data-s="kgCell"]');
+    if (kgCell) kgCell.title = usaVol
+      ? 'Costo del envío en USDT dividido entre el volumen (m³)'
+      : 'Costo del envío en USDT dividido entre el peso (kg)';
     set('total', fmtUsd(valorEnvio(e)));
 
     const pbtn = panel.querySelector('.p-actions [data-pre]');
@@ -1660,6 +1701,60 @@ document.querySelector('.rail').addEventListener('click', ev => {
   if (sheetId) closeSheet();
   view = b.dataset.view; render();
 });
+
+/* Android: deslizar el dedo a los lados cambia de panel (mismo orden del rail) */
+const ORDEN_VISTAS = ['envios','archivados','resumen','casilleros','marketplaces','ajustes'];
+function cambiarVistaGesto(dir){
+  const i = ORDEN_VISTAS.indexOf(view);
+  if (i < 0) return false;
+  const j = i + dir;
+  if (j < 0 || j >= ORDEN_VISTAS.length) return false;
+  if (sheetId) closeSheet();
+  if (document.body.classList.contains('buscar-abierto')) cerrarBusqueda();
+  view = ORDEN_VISTAS[j];
+  render();
+  const v = document.querySelector('.view.on');
+  if (v && document.documentElement.classList.contains('android')){
+    const clase = dir > 0 ? 'pp-desde-der' : 'pp-desde-izq';
+    v.classList.remove('pp-desde-der','pp-desde-izq');
+    void v.offsetWidth;
+    v.classList.add(clase);
+    setTimeout(() => v.classList.remove(clase), 240);
+  }
+  return true;
+}
+let gestoVista = null;
+document.addEventListener('touchstart', ev => {
+  gestoVista = null;
+  if (!document.documentElement.classList.contains('android')) return;
+  if (!ev.touches || ev.touches.length !== 1) return;
+  if (sheetId || modoSel || checked.size) return;
+  if (document.querySelector('.overlay')) return;
+  const target = ev.target;
+  if (target && target.closest && target.closest('.rail, .fab-col, .tabs, .undo-bar, .bulk, .search-mini, input, textarea, select, .sheet, .overlay')) return;
+  const t = ev.touches[0];
+  gestoVista = { x: t.clientX, y: t.clientY, t: Date.now() };
+}, { passive: true });
+document.addEventListener('touchmove', ev => {
+  const g = gestoVista;
+  if (!g || !ev.touches || ev.touches.length !== 1) return;
+  const t = ev.touches[0];
+  const dx = t.clientX - g.x, dy = t.clientY - g.y;
+  // Si el movimiento es claramente horizontal, el gesto es nuestro:
+  // se evita el scroll horizontal / navegación del navegador.
+  if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.3 && ev.cancelable) ev.preventDefault();
+}, { passive: false });
+document.addEventListener('touchend', ev => {
+  const g = gestoVista; gestoVista = null;
+  if (!g || !ev.changedTouches || !ev.changedTouches.length) return;
+  const t = ev.changedTouches[0];
+  const dx = t.clientX - g.x, dy = t.clientY - g.y;
+  if (Date.now() - g.t > 700) return;
+  if (Math.abs(dx) < 64) return;
+  if (Math.abs(dx) < Math.abs(dy) * 1.6) return;
+  cambiarVistaGesto(dx < 0 ? 1 : -1);
+}, { passive: true });
+document.addEventListener('touchcancel', () => { gestoVista = null; }, { passive: true });
 
 /* direcciones de casilleros */
 $('#dirGrid').addEventListener('input', ev => {
