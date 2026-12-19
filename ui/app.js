@@ -674,6 +674,115 @@ function rowHtml(e){
   </div>`;
 }
 
+/* ---------------- volumen por medidas (alto × largo × ancho) ---------------- */
+const FT3_A_M3 = 0.028316846592;
+const M3_A_FT3 = 1 / FT3_A_M3;
+const VOL_KEY = 'prealertapp.volDim';
+function volCacheGet(id){
+  try {
+    const all = JSON.parse(localStorage.getItem(VOL_KEY) || '{}');
+    return (all && all[id]) || null;
+  } catch (e) { return null; }
+}
+function volCacheSet(id, val){
+  try {
+    const all = JSON.parse(localStorage.getItem(VOL_KEY) || '{}');
+    if (val) all[id] = val; else delete all[id];
+    localStorage.setItem(VOL_KEY, JSON.stringify(all));
+  } catch (e) {}
+}
+function volLabel(e){
+  const v = num(e.volumen);
+  if (!(v > 0)) return { txt: 'Colocar medidas', has: false };
+  const c = volCacheGet(e.id);
+  const ft = c && c.mostrar === 'ft3';
+  const val = ft ? v * M3_A_FT3 : v;
+  const txt = val.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return { txt: txt + ' ' + (ft ? 'ft³' : 'm³'), has: true };
+}
+function cerrarVolModal(){
+  const ov = document.querySelector('.vol-overlay');
+  if (ov) ov.remove();
+  marcarAtrasNativo();
+}
+function abrirVolModal(id){
+  const e = envioById(id);
+  if (!e) return;
+  cerrarVolModal();
+  const c = volCacheGet(id) || {};
+  const ov = document.createElement('div');
+  ov.className = 'overlay vol-overlay';
+  ov.innerHTML = `<div class="modal vol-modal" role="dialog" aria-modal="true" aria-label="Volumen">
+    <h3>Volumen</h3>
+    <p>Escribe alto, largo y ancho. El resultado queda en el envío.</p>
+    <div class="fields vol-dims">
+      <div class="field"><label>Alto</label>
+        <input type="number" step="0.01" min="0" inputmode="decimal" id="volAlto" value="${c.a ?? ''}" placeholder="0.00"></div>
+      <div class="field"><label>Largo</label>
+        <input type="number" step="0.01" min="0" inputmode="decimal" id="volLargo" value="${c.l ?? ''}" placeholder="0.00"></div>
+      <div class="field"><label>Ancho</label>
+        <input type="number" step="0.01" min="0" inputmode="decimal" id="volAncho" value="${c.w ?? ''}" placeholder="0.00"></div>
+    </div>
+    <div class="fields">
+      <div class="field"><label>Medidas en</label>
+        <select id="volUnidad">
+          <option value="m"${(c.u || 'm') === 'm' ? ' selected' : ''}>Metros (m)</option>
+          <option value="ft"${c.u === 'ft' ? ' selected' : ''}>Pies (ft)</option>
+        </select></div>
+      <div class="field"><label>Mostrar en</label>
+        <select id="volMostrar">
+          <option value="m3"${(c.mostrar || 'm3') === 'm3' ? ' selected' : ''}>m³</option>
+          <option value="ft3"${c.mostrar === 'ft3' ? ' selected' : ''}>ft³</option>
+        </select></div>
+    </div>
+    <div class="vol-res" id="volRes"></div>
+    <div class="modal-actions">
+      ${num(e.volumen) > 0 ? '<button type="button" class="btn sm danger" id="volQuitar">Quitar volumen</button>' : ''}
+      <span class="vol-spacer"></span>
+      <button type="button" class="btn" id="volCancel">Cancelar</button>
+      <button type="button" class="btn dark" id="volAplicar">Usar volumen</button>
+    </div>
+  </div>`;
+  document.body.appendChild(ov);
+  const q = s => ov.querySelector(s);
+  const fmt = n => num(n).toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const calc = () => {
+    const a = num(q('#volAlto').value), l = num(q('#volLargo').value), w = num(q('#volAncho').value);
+    const u = q('#volUnidad').value;
+    const m3 = u === 'ft' ? a * l * w * FT3_A_M3 : a * l * w;
+    const ok = a > 0 && l > 0 && w > 0;
+    const res = q('#volRes');
+    res.textContent = ok
+      ? `Resultado: ${fmt(m3)} m³ · ${fmt(m3 * M3_A_FT3)} ft³`
+      : (num(e.volumen) > 0 ? 'Guardado: ' + volLabel(e).txt : 'Completa las tres medidas');
+    return { ok, m3, a, l, w, u };
+  };
+  ov.addEventListener('input', calc);
+  ov.addEventListener('change', calc);
+  ov.addEventListener('click', ev => {
+    if (ev.target === ov || ev.target.closest('#volCancel')){ cerrarVolModal(); return; }
+    if (ev.target.closest('#volQuitar')){
+      const snap = JSON.stringify(state);
+      e.volumen = null; volCacheSet(id, null);
+      save(); cerrarVolModal(); refreshSheet(); refreshRow(e.id);
+      ofrecerDeshacer('Volumen quitado', snap);
+      return;
+    }
+    if (ev.target.closest('#volAplicar')){
+      const r = calc();
+      if (!r.ok){ toast('Completa alto, largo y ancho'); return; }
+      const snap = JSON.stringify(state);
+      e.volumen = Math.round(r.m3 * 1e6) / 1e6;
+      volCacheSet(id, { a: r.a, l: r.l, w: r.w, u: r.u, mostrar: q('#volMostrar').value });
+      save(); cerrarVolModal(); refreshSheet(); refreshRow(e.id);
+      ofrecerDeshacer('Volumen guardado: ' + volLabel(e).txt, snap);
+    }
+  });
+  calc();
+  marcarAtrasNativo();
+  setTimeout(() => { const i = q('#volAlto'); if (i) i.focus(); }, 30);
+}
+
 function panelHtml(e){
   const dCas = diasCasillero(e), dEsp = diasEsperando(e), dTot = diasTotal(e);
   const cBs = costoBs(e), cU = costoUsdt(e);
@@ -682,6 +791,7 @@ function panelHtml(e){
   const usaVol = !(kg > 0) && vol > 0;
   const porUnidad = usaVol ? vol : kg;
   const st = statusOf(e), tone = STATUS[st] || 'gray';
+  const vlab = volLabel(e);
   const prods = e.productos || [];
   const total = valorEnvio(e);
   const HITOS = [
@@ -705,8 +815,11 @@ function panelHtml(e){
           <select data-f="tipo">${TIPOS.map(c => `<option ${c===(e.tipo||'Sin definir')?'selected':''}>${esc(c)}</option>`).join('')}</select></div>
         <div class="field"><label>Peso (kg)</label>
           <input type="number" step="0.01" min="0" data-f="peso" value="${e.peso ?? ''}" placeholder="0.00"></div>
-        <div class="field"><label>Volumen (m³)</label>
-          <input type="number" step="0.01" min="0" data-f="volumen" value="${e.volumen ?? ''}" placeholder="0.00"></div>
+        <div class="field"><label>Volumen</label>
+          <button type="button" class="vol-btn${vlab.has ? ' has' : ''}" data-vol="${esc(e.id)}" title="Alto × largo × ancho">
+            <span>${esc(vlab.txt)}</span>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+          </button></div>
       </div>
     </div>
 
@@ -833,6 +946,7 @@ function renderBulk(){
   const all = visible();
   const allChk = $('#chkAll');
   if (allChk) allChk.checked = all.length > 0 && all.every(e => checked.has(e.id));
+  marcarAtrasNativo();
 }
 
 const CAS_COLORS = {
@@ -1079,6 +1193,7 @@ function render(){
   else if (view === 'casilleros') renderCasilleros();
   else if (view === 'marketplaces') renderMarketplaces();
   else renderAjustes();
+  marcarAtrasNativo();
 }
 
 /* actualización fina: no re-renderiza para no perder el foco */
@@ -1091,7 +1206,12 @@ function refreshRow(id){
 
   if (card){
     const pill = card.querySelector('[data-cell="estado"]');
-    if (pill){ pill.textContent = st; pill.className = 'pill ' + tone; }
+    if (pill){
+      const cambio = pill.textContent !== st;
+      pill.textContent = st;
+      pill.className = 'pill ' + tone + (cambio ? ' bump' : '');
+      if (cambio) setTimeout(() => pill.classList.remove('bump'), 260);
+    }
     const tech = card.querySelector('.type');
     if (tech) tech.className = 'type ' + tone;
 
@@ -1252,6 +1372,8 @@ document.addEventListener('click', ev => {
     flushSave().then(() => toast('Guardado'));
     return;
   }
+  const volBtn = ev.target.closest('[data-vol]');
+  if (volBtn){ abrirVolModal(volBtn.dataset.vol); return; }
   const hoyBtn = ev.target.closest('[data-hoy]');
   if (hoyBtn && sheetId){
     const e = envioById(sheetId);
@@ -1515,18 +1637,23 @@ $('#newBtn').addEventListener('click', crearNuevo);
 (() => {
   const b = document.getElementById('fabBuscar');
   if (!b) return;
-  b.addEventListener('click', () => {
-    const abierto = document.body.classList.toggle('buscar-abierto');
-    const q = $('#q');
-    if (abierto){
-      if (q){ q.focus(); try { q.select(); } catch (e) {} }
-    } else {
-      query = '';
-      if (q) q.value = '';
-      renderRows();
-    }
-  });
+  b.addEventListener('click', alternarBusqueda);
 })();
+function alternarBusqueda(){
+  if (document.body.classList.contains('buscar-abierto')){ cerrarBusqueda(); return; }
+  document.body.classList.add('buscar-abierto');
+  const q = $('#q');
+  if (q){ q.focus(); try { q.select(); } catch (e) {} }
+  marcarAtrasNativo();
+}
+function cerrarBusqueda(){
+  document.body.classList.remove('buscar-abierto');
+  query = '';
+  const q = $('#q');
+  if (q) q.value = '';
+  renderRows();
+  marcarAtrasNativo();
+}
 
 document.querySelector('.rail').addEventListener('click', ev => {
   const b = ev.target.closest('[data-view]'); if (!b) return;
@@ -1760,8 +1887,23 @@ armarAtras();
 
 // Android: el MainActivity llama a esta función al pulsar atrás.
 // Devuelve 'seleccion' si había algo marcado (y lo quita) o 'salir' si no.
+// Avisa al MainActivity si hay algo que cerrar para que decida si puede
+// animar la salida predictiva (finish síncrono) o debe consumir el gesto.
+function marcarAtrasNativo(){
+  try {
+    const pb = window.prealertBack;
+    if (!pb || typeof pb.consumir !== 'function') return;
+    const vol = document.querySelector ? !!document.querySelector('.vol-overlay') : false;
+    const buscando = document.body && document.body.classList && document.body.classList.contains('buscar-abierto');
+    const consumir = !!vol || !!sheetId || !!buscando || checked.size > 0 || !!modoSel;
+    pb.consumir(consumir);
+  } catch (e) {}
+}
+window.__marcarAtrasNativo = marcarAtrasNativo;
 window.__atrasAndroid = function(){
+  if (document.querySelector('.vol-overlay')){ cerrarVolModal(); return 'seleccion'; }
   if (sheetId){ closeSheet(); return 'seleccion'; }
+  if (document.body.classList.contains('buscar-abierto')){ cerrarBusqueda(); return 'seleccion'; }
   if (checked.size || modoSel){
     checked.clear(); modoSel = false; renderRows();
     return 'seleccion';
@@ -1770,12 +1912,10 @@ window.__atrasAndroid = function(){
 };
 
 document.addEventListener('keydown', ev => {
+  if (ev.key === 'Escape' && document.querySelector('.vol-overlay')){ cerrarVolModal(); return; }
   if (ev.key === 'Escape' && sheetId){ closeSheet(); return; }
   if (ev.key === 'Escape' && document.body.classList.contains('buscar-abierto')){
-    document.body.classList.remove('buscar-abierto');
-    query = '';
-    const q = $('#q'); if (q) q.value = '';
-    renderRows();
+    cerrarBusqueda();
     return;
   }
   if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'k'){

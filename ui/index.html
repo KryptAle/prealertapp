@@ -630,19 +630,19 @@
   .ord-badges{display:none}
   .c-imgs:empty{display:none}
 
-  /* --- la tarjeta toma un fondo tenue del color de su estado --- */
-  .row-card.tone-green{background:rgba(19,115,51,.06)}
-  .row-card.tone-amber{background:rgba(154,103,0,.06)}
-  .row-card.tone-blue{background:rgba(26,115,232,.06)}
-  .row-card.tone-red{background:rgba(197,34,31,.06)}
-  .row-card.tone-gray{background:rgba(95,99,104,.05)}
-  .row-card.tone-violet{background:rgba(109,40,217,.06)}
-  html[data-theme="dark"] .row-card.tone-green{background:rgba(119,211,162,.08)}
-  html[data-theme="dark"] .row-card.tone-amber{background:rgba(224,180,92,.08)}
-  html[data-theme="dark"] .row-card.tone-blue{background:rgba(138,180,240,.08)}
-  html[data-theme="dark"] .row-card.tone-red{background:rgba(232,146,141,.08)}
-  html[data-theme="dark"] .row-card.tone-gray{background:rgba(162,170,184,.06)}
-  html[data-theme="dark"] .row-card.tone-violet{background:rgba(180,155,240,.08)}
+  /* --- la tarjeta toma un fondo del color de su estado (más marcado) --- */
+  .row-card.tone-green{background:rgba(19,115,51,.12)}
+  .row-card.tone-amber{background:rgba(154,103,0,.12)}
+  .row-card.tone-blue{background:rgba(26,115,232,.11)}
+  .row-card.tone-red{background:rgba(197,34,31,.11)}
+  .row-card.tone-gray{background:rgba(95,99,104,.09)}
+  .row-card.tone-violet{background:rgba(109,40,217,.12)}
+  html[data-theme="dark"] .row-card.tone-green{background:rgba(119,211,162,.17)}
+  html[data-theme="dark"] .row-card.tone-amber{background:rgba(224,180,92,.16)}
+  html[data-theme="dark"] .row-card.tone-blue{background:rgba(138,180,240,.16)}
+  html[data-theme="dark"] .row-card.tone-red{background:rgba(232,146,141,.16)}
+  html[data-theme="dark"] .row-card.tone-gray{background:rgba(162,170,184,.12)}
+  html[data-theme="dark"] .row-card.tone-violet{background:rgba(180,155,240,.17)}
 
   /* recorrido vertical en Android */
   html.android .recorrido{display:flex;flex-direction:column;gap:0}
@@ -724,6 +724,48 @@
   .sheet .field input,.sheet .field select,.sheet .field textarea{background:var(--card)}
   .sheet .stats{margin-top:4px}
 
+  /* --- volumen: barra-botón que abre las medidas (alto × largo × ancho) --- */
+  .vol-btn{width:100%;height:38px;padding:0 10px;border-radius:8px;border:1px solid var(--line);
+    background:var(--card);color:var(--faint);display:flex;align-items:center;justify-content:space-between;
+    gap:8px;font:inherit;font-size:13px;cursor:pointer;text-align:left;
+    transition:border-color .15s ease,background-color .15s ease,color .15s ease}
+  .vol-btn.has{color:var(--ink);font-weight:600}
+  .vol-btn:hover,html[data-theme="dark"] .vol-btn:hover{background:var(--panel-bg);border-color:var(--line)}
+  .vol-btn svg{flex:0 0 auto;color:var(--faint)}
+  .vol-res{font-size:12.5px;color:var(--muted);margin:0 0 14px;min-height:18px}
+  .vol-overlay{z-index:90}
+  .vol-modal .fields{margin-bottom:12px}
+  .vol-modal .vol-dims{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .vol-spacer{flex:1}
+
+  /* --- animaciones ligeras (solo transform/opacity, cortas) --- */
+  @keyframes pp-subir{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+  @keyframes pp-aparecer{from{opacity:0}to{opacity:1}}
+  @keyframes pp-escala{from{opacity:0;transform:translateY(6px) scale(.985)}to{opacity:1;transform:none}}
+  @keyframes pp-fab{from{opacity:0;transform:translateY(10px) scale(.9)}to{opacity:1;transform:none}}
+  @keyframes pp-pulso{0%{transform:scale(.82);opacity:0}60%{transform:scale(1.12);opacity:1}100%{transform:scale(1);opacity:1}}
+  .view.on{animation:pp-aparecer .16s ease both}
+  .row-card{transition:border-color .16s ease,background-color .16s ease,box-shadow .16s ease;
+    animation:pp-subir .16s ease both}
+  .row-card:hover{border-color:var(--line)}
+  .btn{transition:background-color .15s ease,border-color .15s ease,color .15s ease,transform .1s ease}
+  .btn:active{transform:scale(.97)}
+  .rail-item{transition:background-color .16s ease,color .16s ease,transform .12s ease}
+  .rail-item:active{transform:scale(.94)}
+  .pill{transition:background-color .18s ease,color .18s ease}
+  .tab{transition:color .15s ease,border-color .15s ease}
+  .fab{transition:transform .12s ease,box-shadow .16s ease,background-color .15s ease,color .15s ease}
+  .fab:active{transform:scale(.92)}
+  .fab-col{animation:pp-fab .2s ease both}
+  .overlay{animation:pp-aparecer .15s ease both}
+  .modal{animation:pp-escala .18s ease both}
+  .pill.bump{animation:pp-pulso .22s ease}
+  body.buscar-abierto #fabBuscar,html[data-theme="dark"] body.buscar-abierto #fabBuscar{
+    background:var(--accent);border-color:var(--accent);color:#fff}
+  @media (prefers-reduced-motion: reduce){
+    *,*::before,*::after{animation:none !important;transition-duration:.001ms !important}
+  }
+
   /* --- deshacer (5 s) y botones flotantes del teléfono --- */
   .undo-bar{position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(16px);
     z-index:85;display:flex;align-items:center;gap:12px;padding:10px 12px 10px 16px;
@@ -749,13 +791,15 @@
     .row-main .c-cas{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.35}
     .row-main .c-cas .cas-n,.row-main .c-cas .cas-d{display:inline;white-space:normal}
     .row-main .c-cas .cas-d{margin-left:4px}
-    /* insignias a la derecha del código */
-    .ord-badges{display:flex;align-items:center;gap:6px;margin-left:auto;flex:0 0 auto}
+    /* insignias pegadas al código (sin hueco enorme en medio) */
+    .ord-badges{display:flex;align-items:center;gap:6px;margin-left:0;flex:0 0 auto}
     .ord-badges .trk.none{margin-top:0}
     .ord-badges .pre{margin-top:0}
     .ord > .pre,html[data-theme="dark"] .ord > .pre{display:none}
     .row-main .c-trk .trk.none,html[data-theme="dark"] .row-main .c-trk .trk.none{display:none}
     /* cabecera limpia: búsqueda y Nuevo van en botones flotantes */
+    .page-head{padding-bottom:6px}
+    .page-head .brk{display:none}
     .page-head #newBtn{display:none}
     .page-head .search-mini{display:none}
     body.buscar-abierto .page-head .search-mini{display:block;order:8;flex:1 1 100%;max-width:none}

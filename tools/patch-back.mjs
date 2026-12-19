@@ -1,17 +1,60 @@
-// Añade a MainActivity de Android el manejo del botón atrás.
+// Añade a MainActivity de Android el manejo del botón atrás y activa el
+// "predictive back gesture" (Android 13+).
 //
 // Se ejecuta como beforeBuildCommand de Tauri, que corre tanto en escritorio
-// como en Android. En escritorio no hay MainActivity y el script termina sin
-// hacer nada.
+// como en Android. En escritorio no hay proyecto Android y el script termina
+// sin hacer nada.
 //
-// El WebView consume la tecla atrás antes de que llegue a onBackPressed, así que
-// se intercepta en dispatchKeyEvent (y se deja también onBackPressed por si el
-// sistema usa el gesto). En ambos casos se pregunta a la interfaz: si hay algo
-// seleccionado se quita y no se cierra; si no, se cierra la actividad.
+// Cómo funciona:
+// - El manifiesto activa android:enableOnBackInvokedCallback="true" para que
+//   Android 13+ use el gesto predictivo (previsualización al deslizar atrás).
+// - MainActivity registra un OnBackPressedCallback y expone un puente JS
+//   (window.prealertBack) para que la interfaz avise si hay algo que cerrar
+//   (hoja, submenú, búsqueda, selección). Si no hay nada, se llama a finish()
+//   de forma síncrona dentro del callback: así el sistema muestra la
+//   animación predictiva de salida. Si hay algo, se cierra por JS y la app
+//   sigue abierta.
+// - Si el puente todavía no está listo (o es un WebView viejo), se comporta
+//   como antes: se pregunta siempre a window.__atrasAndroid().
 import fs from 'node:fs';
 import path from 'node:path';
 
 const RAIZ = path.join('src-tauri', 'gen', 'android');
+
+if (!fs.existsSync(RAIZ)) {
+  console.log('[patch-back] sin proyecto Android: nada que hacer');
+  process.exit(0);
+}
+
+/* ---------- 1) manifiesto: activar el gesto predictivo ---------- */
+
+function parchearManifiesto() {
+  const manifiesto = path.join(RAIZ, 'app', 'src', 'main', 'AndroidManifest.xml');
+  if (!fs.existsSync(manifiesto)) {
+    console.log('[patch-back] sin AndroidManifest: nada que hacer');
+    return;
+  }
+  let m = fs.readFileSync(manifiesto, 'utf8');
+  if (m.includes('enableOnBackInvokedCallback')) {
+    console.log('[patch-back] el gesto predictivo ya estaba activado');
+    return;
+  }
+  const antes = m;
+  m = m.replace(
+    /<application\b/,
+    '<application\n        android:enableOnBackInvokedCallback="true"'
+  );
+  if (m === antes) {
+    console.error('[patch-back] no encontré la etiqueta <application>');
+    process.exit(1);
+  }
+  fs.writeFileSync(manifiesto, m);
+  console.log('[patch-back] gesto predictivo activado en AndroidManifest.xml');
+}
+
+parchearManifiesto();
+
+/* ---------- 2) MainActivity: atrás + puente JS ---------- */
 
 function buscarMainActivity(dir) {
   if (!fs.existsSync(dir)) return null;
@@ -29,7 +72,7 @@ function buscarMainActivity(dir) {
 
 const archivo = buscarMainActivity(RAIZ);
 if (!archivo) {
-  console.log('[patch-back] sin MainActivity: compilación de escritorio, nada que hacer');
+  console.log('[patch-back] sin MainActivity: nada que hacer');
   process.exit(0);
 }
 
@@ -50,6 +93,7 @@ const faltan = [
   'android.view.KeyEvent',
   'android.view.View',
   'android.view.ViewGroup',
+  'android.webkit.JavascriptInterface',
   'android.webkit.WebView',
   'androidx.activity.OnBackPressedCallback',
 ]
@@ -59,15 +103,50 @@ src = src.slice(0, paquete.index + paquete[0].length + 1) + imports + src.slice(
 
 const extra = [
   '',
+  '    // true = hay algo que cerrar en la interfaz (hoja, búsqueda, selección).',
+  '    // Arranca en true para portarse como antes si el puente JS no responde.',
+  '    private var puedeConsumirAtras = true',
+  '    private var jsAtrasListo = false',
+  '',
+  '    private inner class AtrasJs {',
+  '        @JavascriptInterface',
+  '        fun consumir(valor: Boolean) {',
+  '            runOnUiThread { puedeConsumirAtras = valor }',
+  '        }',
+  '    }',
+  '',
+  '    private fun prepararAtras(web: WebView) {',
+  '        if (jsAtrasListo) return',
+  '        try {',
+  '            web.addJavascriptInterface(AtrasJs(), "prealertBack")',
+  '            jsAtrasListo = true',
+  '        } catch (e: Exception) {',
+  '        }',
+  '    }',
+  '',
+  '    override fun onResume() {',
+  '        super.onResume()',
+  '        buscarWebView(window.decorView)?.let { prepararAtras(it) }',
+  '    }',
+  '',
   '    // Se registra al final del ciclo para quedar por delante del manejador',
   '    // que instala Tauri: así decide si se cierra o solo se deselecciona.',
   '    override fun onPostCreate(savedInstanceState: Bundle?) {',
   '        super.onPostCreate(savedInstanceState)',
+  '        buscarWebView(window.decorView)?.let { prepararAtras(it) }',
   '        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {',
   '            override fun handleOnBackPressed() {',
-  '                avisarAtras()',
+  '                decidirAtras()',
   '            }',
   '        })',
+  '    }',
+  '',
+  '    private fun decidirAtras() {',
+  '        if (puedeConsumirAtras) {',
+  '            avisarAtras()',
+  '        } else {',
+  '            finish()',
+  '        }',
   '    }',
   '',
   '    private fun avisarAtras() {',
@@ -76,6 +155,7 @@ const extra = [
   '            finish()',
   '            return',
   '        }',
+  '        prepararAtras(web)',
   '        web.evaluateJavascript("(window.__atrasAndroid ? window.__atrasAndroid() : \'salir\')") { res ->',
   '            if (res == null || !res.contains("seleccion")) {',
   '                runOnUiThread { finish() }',
@@ -85,14 +165,14 @@ const extra = [
   '',
   '    override fun dispatchKeyEvent(event: KeyEvent): Boolean {',
   '        if (event.keyCode == KeyEvent.KEYCODE_BACK && event.action == KeyEvent.ACTION_UP) {',
-  '            avisarAtras()',
+  '            decidirAtras()',
   '            return true',
   '        }',
   '        return super.dispatchKeyEvent(event)',
   '    }',
   '',
   '    override fun onBackPressed() {',
-  '        avisarAtras()',
+  '        decidirAtras()',
   '    }',
   '',
   '    private fun buscarWebView(v: View?): WebView? {',
