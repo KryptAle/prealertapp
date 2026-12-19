@@ -747,6 +747,11 @@
     transition:none !important}
   html.atras-arrastrando .sheet,html.atras-arrastrando .sheet-bg,html.atras-arrastrando .vol-overlay .modal,
   html.atras-arrastrando .search-mini,html.atras-arrastrando .bulk{will-change:transform,opacity}
+  /* salir de la app: la pantalla se encoge sobre un fondo neutro (back-to-home) */
+  html.atras-saliendo{background:radial-gradient(circle at 50% 30%, #1b2433, #04070b 72%)}
+  html[data-theme="light"].atras-saliendo{background:radial-gradient(circle at 50% 30%, #ffffff, #dfe5ee 75%)}
+  html.atras-arrastrando body{transition:none !important;will-change:transform}
+  html.atras-saliendo:not(.atras-arrastrando) body{transition:transform .18s ease,border-radius .18s ease}
 
   /* --- animaciones ligeras (solo transform/opacity, cortas) --- */
   @keyframes pp-subir{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}

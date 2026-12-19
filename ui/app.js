@@ -2019,9 +2019,13 @@ let atrasUltimo = 0;          // último progreso (respaldo sin puente nativo)
 let atrasPintado = -1;        // último progreso aplicado al DOM
 let atrasRaf = 0;
 let atrasLimpiezaTimer = null;
+let atrasDir = 1;             // 1 = desde borde izquierdo, -1 = desde borde derecho
+let atrasUsarPuente = false;  // true si el puente nativo responde por frame
 function atrasInicioGesto(){
   clearTimeout(atrasLimpiezaTimer);
   if (atrasRaf){ cancelAnimationFrame(atrasRaf); atrasRaf = 0; }
+  if (atrasGesto) atrasRestaurar(atrasGesto);
+  document.documentElement.classList.remove('atras-saliendo');
   atrasGesto = null;
   const hoja = document.querySelector('.sheet');
   const vol = document.querySelector('.vol-overlay');
@@ -2040,7 +2044,26 @@ function atrasInicioGesto(){
     const bulk = document.querySelector('.bulk');
     if (bulk) atrasGesto = { tipo:'seleccion', el: bulk,
       base: getComputedStyle(bulk).transform, alto: bulk.offsetHeight || 56 };
+  } else {
+    // Nada que cerrar dentro de la app: el gesto saldría al inicio.
+    atrasGesto = { tipo:'salir', el: document.body };
+    document.documentElement.classList.add('atras-saliendo');
   }
+  // Puente nativo: dirección del borde y lectura de progreso por frame.
+  atrasDir = 1;
+  atrasUsarPuente = false;
+  try {
+    if (window.prealertBack && typeof window.prealertBack.edge === 'function'){
+      atrasDir = Number(window.prealertBack.edge()) === 1 ? -1 : 1;
+    }
+    if (window.prealertBack && typeof window.prealertBack.progreso === 'function'){
+      const prueba = Number(window.prealertBack.progreso());
+      if (isFinite(prueba)){
+        atrasUsarPuente = true;
+        if (typeof window.prealertBack.lectura === 'function') window.prealertBack.lectura(true);
+      }
+    }
+  } catch (e) { atrasUsarPuente = false; }
   atrasUltimo = 0;
   atrasPintado = -1;
   if (!atrasGesto) return;
@@ -2051,7 +2074,7 @@ function atrasInicioGesto(){
 }
 function atrasAplicar(p){
   const g = atrasGesto; if (!g) return;
-  const x = p * (window.innerWidth + 40);
+  const x = atrasDir * p * (window.innerWidth + 40);
   if (g.tipo === 'hoja'){
     g.el.style.transform = 'translateX(' + x + 'px)' + (g.base && g.base !== 'none' ? ' ' + g.base : '');
     if (g.bg) g.bg.style.opacity = String(Math.max(0, 1 - p));
@@ -2065,19 +2088,32 @@ function atrasAplicar(p){
   } else if (g.tipo === 'seleccion'){
     g.el.style.transform = 'translateY(' + (p * g.alto) + 'px)' + (g.base && g.base !== 'none' ? ' ' + g.base : '');
     g.el.style.opacity = String(Math.max(0, 1 - p));
+  } else if (g.tipo === 'salir'){
+    const dx = atrasDir * p * window.innerWidth * 0.10;
+    const s = 1 - 0.08 * p;
+    g.el.style.transform = 'translateX(' + dx + 'px) scale(' + s + ')';
+    g.el.style.borderRadius = (22 * p) + 'px';
+    g.el.style.overflow = 'hidden';
+    g.el.style.boxShadow = p > 0
+      ? '0 ' + (24 * p) + 'px ' + (70 * p) + 'px rgba(0,0,0,' + (0.5 * p) + ')'
+      : '';
   }
 }
 function atrasBucle(){
   atrasRaf = 0;
   const g = atrasGesto; if (!g) return;
   let p = atrasUltimo;
-  try {
-    // En Android se lee el progreso nativo una vez por frame (vsync).
-    if (window.prealertBack && typeof window.prealertBack.progreso === 'function'){
+  if (atrasUsarPuente){
+    try {
+      // En Android se lee el progreso nativo una vez por frame (vsync).
       const n = Number(window.prealertBack.progreso());
       if (isFinite(n)) p = n;
-    }
-  } catch (e) {}
+      else {
+        atrasUsarPuente = false;
+        try { window.prealertBack.lectura(false); } catch (e) {}
+      }
+    } catch (e) { atrasUsarPuente = false; }
+  }
   const q = Math.max(0, Math.min(1, p));
   if (Math.abs(q - atrasPintado) > 0.0005){
     atrasAplicar(q);
@@ -2099,6 +2135,11 @@ function atrasRestaurar(g){
   } else if (g.tipo === 'vol'){
     g.el.style.opacity = '';
     if (g.modal) g.modal.style.transform = '';
+  } else if (g.tipo === 'salir'){
+    g.el.style.transform = '';
+    g.el.style.borderRadius = '';
+    g.el.style.overflow = '';
+    g.el.style.boxShadow = '';
   } else {
     g.el.style.transform = '';
     g.el.style.opacity = '';
@@ -2110,7 +2151,7 @@ function atrasLimpiarGesto(){
   const g = atrasGesto;
   atrasGesto = null;
   atrasRestaurar(g);
-  document.documentElement.classList.remove('atras-arrastrando');
+  document.documentElement.classList.remove('atras-arrastrando','atras-saliendo');
 }
 function atrasCancelaGesto(){
   if (!atrasGesto) return;
