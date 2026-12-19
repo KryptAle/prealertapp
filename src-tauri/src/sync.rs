@@ -77,6 +77,7 @@ pub struct EnvioRow {
     pub fecha_envio: String,
     pub fecha_entrega: String,
     pub peso: Option<f64>,
+    pub volumen: Option<f64>,
     pub costo_usd: Option<f64>,
     pub tasa_bcv: Option<f64>,
     pub tasa_usdt: Option<f64>,

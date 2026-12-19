@@ -171,6 +171,7 @@ function normalize(d){
     for (const p of e.productos){ if (!p.id) p.id = newId(); }
     if (e.prealertado == null) e.prealertado = false;
     if (!e.tipo) e.tipo = 'Sin definir';
+    if (e.volumen === undefined) e.volumen = null;
     for (const p of e.productos){ if (!p.imagen) p.imagen = ''; }
     if (typeof e.archivado !== 'boolean') e.archivado = false;
     if (!e.fechaTasa) e.fechaTasa = e.fechaCasillero || '';
@@ -205,6 +206,7 @@ const STORE = {
 };
 
 let saveTimer = null;
+let programarSyncTimer = null;
 let dirty = false;        // cambios en pantalla que aún no están en disco
 let pendingSync = false;  // guardado en disco pero no subido a la nube
 let lastSync = '';
@@ -219,6 +221,7 @@ function save(){
     pendingSync = true;
     try { localStorage.setItem('prealertapp.pending', '1'); } catch (e) {}
     updateSyncBadge();
+    programarSync();
   }, 200);
 }
 
@@ -229,9 +232,23 @@ async function flushSave(){
   pendingSync = true;
   try { localStorage.setItem('prealertapp.pending', '1'); } catch (e) {}
   updateSyncBadge();
+  programarSync();
+}
+
+/// Tras cualquier cambio, sincroniza solo unos segundos después. Los botones
+/// siguen mostrando el estado (Guardar y sincronizar / Sincronizar cambios / Al día).
+function programarSync(){
+  if (!autoSync || !TAURI) return;
+  clearTimeout(programarSyncTimer);
+  programarSyncTimer = setTimeout(() => {
+    if (dirty || syncing){ programarSync(); return; }
+    if (!pendingSync) return;
+    syncRun({ silent: true });
+  }, 2500);
 }
 
 function syncState(){
+  if (syncing) return { k: 'pending', txt: 'Sincronizando…' };
   if (dirty) return { k: 'dirty', txt: 'Guardar y sincronizar' };
   if (pendingSync) return { k: 'pending', txt: 'Sincronizar cambios' };
   if (lastSync) return { k: 'ok', txt: 'Al día' };
@@ -349,6 +366,41 @@ function toast(msg){
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => t.classList.remove('show'), 2400);
 }
+
+/* ---------------- deshacer: 5 segundos para acciones importantes ---------------- */
+let undoSnapshot = null;
+let undoTimer = null;
+function ofrecerDeshacer(mensaje, snapshot){
+  undoSnapshot = snapshot;
+  const bar = document.getElementById('undoBar');
+  const txt = document.getElementById('undoText');
+  if (!bar || !txt) return;
+  txt.textContent = mensaje;
+  bar.classList.add('on');
+  document.body.classList.add('undo-on');
+  clearTimeout(undoTimer);
+  undoTimer = setTimeout(ocultarDeshacer, 5000);
+}
+function ocultarDeshacer(){
+  clearTimeout(undoTimer);
+  undoSnapshot = null;
+  const bar = document.getElementById('undoBar');
+  if (bar) bar.classList.remove('on');
+  document.body.classList.remove('undo-on');
+}
+function deshacerUltimo(){
+  if (!undoSnapshot) return;
+  const snap = undoSnapshot;
+  ocultarDeshacer();
+  try {
+    state = normalize(JSON.parse(snap));
+    checked.clear(); modoSel = false;
+    save(); render();
+    if (sheetId){ if (envioById(sheetId)) refreshSheet(); else closeSheet(); }
+    toast('Deshecho');
+  } catch (e) { toast('No se pudo deshacer'); }
+}
+(() => { const b = document.getElementById('undoBtn'); if (b) b.addEventListener('click', deshacerUltimo); })();
 
 /* ---------------- theme ---------------- */
 const THEME_KEY = 'prealertapp.theme';
@@ -569,9 +621,10 @@ function accionRapida(e){
 
 function marcarHoy(id, campo){
   const e = envioById(id); if (!e) return;
+  const snap = JSON.stringify(state);
   e[campo] = hoyLocal();
   save(); render();
-  toast(campo === 'fechaCasillero' ? 'Marcado: llegó al casillero' : 'Marcado: recibido en VZLA');
+  ofrecerDeshacer(campo === 'fechaCasillero' ? 'Marcado: llegó al casillero' : 'Marcado: recibido en VZLA', snap);
 }
 
 const RECIBIDOS = ['En casillero (listo)', 'En tránsito a VZLA', 'Recibido en VZLA'];
@@ -579,6 +632,18 @@ function recibido(e){ return RECIBIDOS.includes(statusOf(e)); }
 function thumbsHtml(e){
   const imgs = (e.productos || []).filter(p => p.imagen).slice(0, 9);
   return imgs.map(p => `<img src="${p.imagen}" alt="">`).join('');
+}
+
+function ordHtml(e){
+  const pre = e.tracking && !recibido(e) ? preBadge(e) : '';
+  return `<div class="ord-top">
+      <b>${esc(e.code || e.id)}</b>
+      <div class="ord-badges">
+        ${!e.tracking ? '<span class="trk none">sin tracking</span>' : pre}
+      </div>
+    </div>
+    <span>${fmtDate(e.fechaPedido)}</span>
+    ${pre}`;
 }
 
 function rowHtml(e){
@@ -594,11 +659,7 @@ function rowHtml(e){
   return `<div class="row-card tone-${tone} ${isOpen?'open':''}" data-id="${esc(e.id)}">
     <div class="row-main">
       <div class="c-chk"><input type="checkbox" data-chk="${esc(e.id)}" ${isChk?'checked':''}></div>
-      <div class="ord">
-        <b>${esc(e.code || e.id)}</b>
-        <span>${fmtDate(e.fechaPedido)}</span>
-        ${e.tracking && !recibido(e) ? preBadge(e) : ''}
-      </div>
+      <div class="ord">${ordHtml(e)}</div>
       <div class="c-trk">${e.tracking
         ? `<span class="trk" title="${esc(e.tracking)}">${esc(e.tracking)}</span>`
         : `<span class="trk none">sin tracking</span>`}${e.tipo && e.tipo !== 'Sin definir'
@@ -617,6 +678,10 @@ function panelHtml(e){
   const dCas = diasCasillero(e), dEsp = diasEsperando(e), dTot = diasTotal(e);
   const cBs = costoBs(e), cU = costoUsdt(e);
   const kg = num(e.peso);
+  const vol = num(e.volumen);
+  const usaVol = !(kg > 0) && vol > 0;
+  const porUnidad = usaVol ? vol : kg;
+  const st = statusOf(e), tone = STATUS[st] || 'gray';
   const prods = e.productos || [];
   const total = valorEnvio(e);
   const HITOS = [
@@ -628,7 +693,7 @@ function panelHtml(e){
 
   return `<div class="panel-inner" data-panel="${esc(e.id)}">
     <div class="pblk">
-      <h4>Paquete</h4>
+      <h4>Paquete <span class="pill ${tone} p-pill" data-pill-paquete>${esc(st)}</span></h4>
       <div class="fields">
         <div class="field f-wide"><label>Tracking</label>
           <input class="mono" data-f="tracking" value="${esc(e.tracking||'')}" placeholder="Número de guía del courier" spellcheck="false" autocomplete="off"></div>
@@ -640,6 +705,8 @@ function panelHtml(e){
           <select data-f="tipo">${TIPOS.map(c => `<option ${c===(e.tipo||'Sin definir')?'selected':''}>${esc(c)}</option>`).join('')}</select></div>
         <div class="field"><label>Peso (kg)</label>
           <input type="number" step="0.01" min="0" data-f="peso" value="${e.peso ?? ''}" placeholder="0.00"></div>
+        <div class="field"><label>Volumen (m³)</label>
+          <input type="number" step="0.01" min="0" data-f="volumen" value="${e.volumen ?? ''}" placeholder="0.00"></div>
       </div>
     </div>
 
@@ -680,7 +747,7 @@ function panelHtml(e){
       <div class="stat"><b data-s="dTot">${dTot ?? '—'}</b><small>Días a VZLA</small></div>
       <div class="stat money"><b data-s="cBs">${cBs!==null?fmtBs(cBs):'—'}</b><small>Costo en bolívares</small></div>
       <div class="stat money"><b data-s="cUsdt">${cU!==null?fmtUsd(cU):'—'}</b><small>Costo en USDT</small></div>
-      <div class="stat money"><b data-s="kgUsdt">${(kg>0&&cU!==null)?fmtUsd(cU/kg):'—'}</b><small>Por kg · USDT</small></div>
+      <div class="stat money"><b data-s="kgUsdt">${(porUnidad>0&&cU!==null)?fmtUsd(cU/porUnidad):'—'}</b><small data-s="kgLbl">Por ${usaVol ? 'm³' : 'kg'} · USDT</small></div>
     </div>
 
     <div class="sec">
@@ -969,6 +1036,7 @@ async function traerTasas(id, forzar){
   const e = envioById(id); if (!e) return;
   const fecha = e.fechaTasa || e.fechaCasillero || e.fechaPedido;
   if (!fecha){ toast('Indica la fecha de la tasa'); return; }
+  const snap = JSON.stringify(state);
   try {
     const t = await TAURI.invoke('tasas_del_dia', { fecha });
     let puestos = 0;
@@ -976,7 +1044,8 @@ async function traerTasas(id, forzar){
     if (t.usdt != null && (forzar || !e.tasaUsdt)){ e.tasaUsdt = t.usdt; puestos++; }
     if (!e.fechaTasa) e.fechaTasa = fecha;
     save(); render(); refreshSheet();
-    toast(puestos ? 'Tasas del ' + fmtDate(fecha) + ' guardadas' : 'Ya tenías tasas: no se tocaron');
+    if (puestos) ofrecerDeshacer('Tasas del ' + fmtDate(fecha) + ' guardadas', snap);
+    else toast('Ya tenías tasas: no se tocaron');
   } catch (err) {
     toast('No se pudieron traer las tasas: ' + (err.message || err));
   }
@@ -996,6 +1065,8 @@ function newCasillero(){
 }
 
 function render(){
+  document.body.classList.toggle('vista-envios', view === 'envios' || view === 'archivados');
+  if (!(view === 'envios' || view === 'archivados')) document.body.classList.remove('buscar-abierto');
   if (sheetId && (view !== 'envios' && view !== 'archivados')) closeSheet();
   if (sheetId && !envioById(sheetId)) closeSheet();
   renderHead();
@@ -1025,27 +1096,16 @@ function refreshRow(id){
     if (tech) tech.className = 'type ' + tone;
 
     // el tracking se edita en el panel: reflejarlo en la fila sin redibujar
-    const trkEl = card.querySelector('.trk');
+    const trkEl = card.querySelector('.c-trk .trk');
     if (trkEl){
       const t = (e.tracking || '').trim();
       trkEl.textContent = t || 'sin tracking';
       trkEl.classList.toggle('none', !t);
       if (t) trkEl.setAttribute('title', t); else trkEl.removeAttribute('title');
     }
-    // el badge de prealerta solo existe cuando hay tracking
+    // el código, la fecha y las insignias (sin tracking / prealerta) se rehacen
     const ordCell = card.querySelector('.ord');
-    if (ordCell){
-      const badge = ordCell.querySelector('.pre');
-      if (!e.tracking){
-        if (badge) badge.remove();
-      } else if (!badge){
-        ordCell.insertAdjacentHTML('beforeend', preBadge(e));
-      } else {
-        badge.className = 'pre ' + (e.prealertado ? 'on' : 'off');
-        badge.innerHTML = e.prealertado ? CHECK_ICON + 'Prealertado' : X_ICON + 'Sin prealerta';
-        badge.title = e.prealertado ? 'Quitar prealerta' : 'Marcar como prealertado';
-      }
-    }
+    if (ordCell) ordCell.innerHTML = ordHtml(e);
 
     const pr = (e.productos||[]).length;
     const pEl = card.querySelector('[data-cell="prods"]'); if (pEl) pEl.textContent = pr + ' producto' + (pr===1?'':'s');
@@ -1059,10 +1119,12 @@ function refreshRow(id){
     set('dCas', diasCasillero(e) ?? '—');
     set('dEsp', diasEsperando(e) ?? '—');
     set('dTot', diasTotal(e) ?? '—');
-    const cBs = costoBs(e), cU = costoUsdt(e), kg = num(e.peso);
+    const cBs = costoBs(e), cU = costoUsdt(e), kg = num(e.peso), vol = num(e.volumen);
+    const usaVol = !(kg > 0) && vol > 0;
     set('cBs', cBs !== null ? fmtBs(cBs) : '—');
     set('cUsdt', cU !== null ? fmtUsd(cU) : '—');
-    set('kgUsdt', (kg>0 && cU!==null) ? fmtUsd(cU/kg) : '—');
+    set('kgUsdt', ((usaVol ? vol : kg) > 0 && cU!==null) ? fmtUsd(cU / (usaVol ? vol : kg)) : '—');
+    set('kgLbl', usaVol ? 'Por m³ · USDT' : 'Por kg · USDT');
     set('total', fmtUsd(valorEnvio(e)));
 
     const pbtn = panel.querySelector('.p-actions [data-pre]');
@@ -1081,10 +1143,12 @@ function refreshRow(id){
 function updateSheetPill(e){
   if (!e || !sheetId || e.id !== sheetId) return;
   const pill = document.getElementById('sheetPill');
-  if (!pill) return;
   const st = statusOf(e), tone = STATUS[st] || 'gray';
-  pill.textContent = st;
-  pill.className = 'pill ' + tone;
+  if (pill){ pill.textContent = st; pill.className = 'pill ' + tone; }
+  document.querySelectorAll('[data-pill-paquete]').forEach(p => {
+    p.textContent = st;
+    p.className = 'pill ' + tone + ' p-pill';
+  });
 }
 
 function openSheet(id){
@@ -1154,10 +1218,11 @@ function toggleOpen(id){
 function togglePrealerta(id){
   const e = envioById(id); if (!e) return;
   if (!e.tracking && !e.prealertado){ toast('Añade el tracking antes de prealertar'); return; }
+  const snap = JSON.stringify(state);
   e.prealertado = !e.prealertado;
   e.prealertaFecha = e.prealertado ? new Date().toISOString().slice(0,10) : '';
   save(); renderTabs(); renderRows(); refreshSheet();
-  toast(e.prealertado ? 'Envío marcado como prealertado' : 'Prealerta quitada');
+  ofrecerDeshacer(e.prealertado ? 'Envío marcado como prealertado' : 'Prealerta quitada', snap);
 }
 
 /* ---------------- events ---------------- */
@@ -1192,6 +1257,7 @@ document.addEventListener('click', ev => {
     const e = envioById(sheetId);
     if (!e) return;
     const f = hoyBtn.dataset.hoy;
+    const snap = JSON.stringify(state);
     e[f] = hoyLocal();
     if (f === 'fechaCasillero' && !e.fechaTasa) e.fechaTasa = e.fechaCasillero;
     if (!e.fechaPedido) e.fechaPedido = hoyLocal();
@@ -1199,6 +1265,7 @@ document.addEventListener('click', ev => {
     refreshSheet();
     refreshRow(e.id);
     if ((f === 'fechaCasillero' || f === 'fechaTasa') && !e.tasaBcv && !e.tasaUsdt) traerTasas(e.id, false);
+    ofrecerDeshacer('Fecha de hoy marcada', snap);
     return;
   }
   if (!ev.target.closest('[data-img]') && pasteTarget){ pasteTarget = null; armImage(); }
@@ -1331,9 +1398,12 @@ document.addEventListener('click', ev => {
     const inputs = document.querySelectorAll(`[data-prods="${CSS.escape(id)}"] input[data-pf="nombre"]`);
     if (inputs.length) inputs[inputs.length-1].focus();
   } else if (kind === 'delprod' && e){
+    const snap = JSON.stringify(state);
     e.productos.splice(Number(act.dataset.del), 1);
     save(); renderRows(); refreshSheet();
+    ofrecerDeshacer('Producto quitado', snap);
   } else if (kind === 'dup' && e){
+    const snap = JSON.stringify(state);
     const copy = JSON.parse(JSON.stringify(e));
     copy.id = newId(); copy.code = nextEnvioCode(); copy.tracking = '';
     copy.fechaCasillero = ''; copy.fechaEnvio = ''; copy.fechaEntrega = '';
@@ -1342,13 +1412,14 @@ document.addEventListener('click', ev => {
     pasteTarget = null;
     save(); render();
     openSheet(copy.id);
-    toast('Envío duplicado');
+    ofrecerDeshacer('Envío duplicado', snap);
   } else if (kind === 'delenv' && e){
     if (!confirm('¿Eliminar el envío ' + (e.code || id) + ' y sus productos?')) return;
+    const snap = JSON.stringify(state);
     state.envios = state.envios.filter(x => x.id !== id);
     expanded.delete(id); checked.delete(id);
     if (sheetId === id) closeSheet();
-    save(); render(); toast('Envío eliminado');
+    save(); render(); ofrecerDeshacer('Envío eliminado', snap);
   }
 });
 
@@ -1356,21 +1427,23 @@ armarPulsacionLarga();
 $('#bulkClear').addEventListener('click', () => { checked.clear(); modoSel = false; document.body.classList.remove('sel-mode'); renderRows(); });
 $('#bulkArch').addEventListener('click', () => {
   if (!checked.size) return;
+  const snap = JSON.stringify(state);
   const seleccion = state.envios.filter(e => checked.has(e.id));
   const archivar = seleccion.some(e => !e.archivado);
   seleccion.forEach(e => { e.archivado = archivar; });
   const n = seleccion.length;
   checked.clear();
   save(); render();
-  toast(archivar ? n + ' archivado(s)' : n + ' devuelto(s) a Envíos');
+  ofrecerDeshacer(archivar ? n + ' archivado(s)' : n + ' devuelto(s) a Envíos', snap);
 });
 $('#bulkDel').addEventListener('click', () => {
   if (!checked.size) return;
   if (!confirm('¿Eliminar ' + checked.size + ' envío(s) y sus productos?')) return;
+  const snap = JSON.stringify(state);
   state.envios = state.envios.filter(e => !checked.has(e.id));
   checked.forEach(id => expanded.delete(id));
   checked.clear();
-  save(); render(); toast('Envíos eliminados');
+  save(); render(); ofrecerDeshacer('Envíos eliminados', snap);
 });
 
 /* inputs del panel (hoja) */
@@ -1411,7 +1484,7 @@ document.addEventListener('change', ev => {
   }
 });
 
-$('#newBtn').addEventListener('click', () => {
+function crearNuevo(){
   if (view === 'casilleros'){ newCasillero(); return; }
   if (view === 'marketplaces'){ nuevoMarketplace(); return; }
   const last = state.envios[state.envios.length - 1];
@@ -1419,7 +1492,7 @@ $('#newBtn').addEventListener('click', () => {
     id: newId(), code: nextEnvioCode(), tracking:'', casillero:'Sin registrar', tienda:'Sin registrar',
     fechaPedido: hoyLocal(),
     fechaCasillero:'', fechaEnvio:'', fechaEntrega:'',
-    peso:null, costoUsd:null,
+    peso:null, volumen:null, costoUsd:null,
     tasaBcv: null,
     tasaUsdt: null,
     tipo: last && last.tipo ? last.tipo : 'Sin definir',
@@ -1433,7 +1506,27 @@ $('#newBtn').addEventListener('click', () => {
   save(); render();
   openSheet(e.id);
   toast('Envío creado');
-});
+}
+$('#newBtn').addEventListener('click', crearNuevo);
+(() => {
+  const b = document.getElementById('fabNuevo');
+  if (b) b.addEventListener('click', crearNuevo);
+})();
+(() => {
+  const b = document.getElementById('fabBuscar');
+  if (!b) return;
+  b.addEventListener('click', () => {
+    const abierto = document.body.classList.toggle('buscar-abierto');
+    const q = $('#q');
+    if (abierto){
+      if (q){ q.focus(); try { q.select(); } catch (e) {} }
+    } else {
+      query = '';
+      if (q) q.value = '';
+      renderRows();
+    }
+  });
+})();
 
 document.querySelector('.rail').addEventListener('click', ev => {
   const b = ev.target.closest('[data-view]'); if (!b) return;
@@ -1655,10 +1748,11 @@ function moverProducto(key){
     if (!dst) return;
     const mover = src.productos.filter((p, i) => marcados.has(i));
     if (!mover.length){ toast('No hay productos marcados'); return; }
+    const snap = JSON.stringify(state);
     src.productos = src.productos.filter((p, i) => !marcados.has(i));
     dst.productos = (dst.productos || []).concat(mover);
     div.remove(); save(); render(); refreshSheet();
-    toast(mover.length + (mover.length === 1 ? ' producto movido a ' : ' productos movidos a ') + dst.code);
+    ofrecerDeshacer(mover.length + (mover.length === 1 ? ' producto movido a ' : ' productos movidos a ') + dst.code, snap);
   });
 }
 
@@ -1677,6 +1771,13 @@ window.__atrasAndroid = function(){
 
 document.addEventListener('keydown', ev => {
   if (ev.key === 'Escape' && sheetId){ closeSheet(); return; }
+  if (ev.key === 'Escape' && document.body.classList.contains('buscar-abierto')){
+    document.body.classList.remove('buscar-abierto');
+    query = '';
+    const q = $('#q'); if (q) q.value = '';
+    renderRows();
+    return;
+  }
   if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'k'){
     ev.preventDefault(); $('#q').focus(); $('#q').select();
   }
@@ -1723,19 +1824,31 @@ async function syncSave(){
 async function syncRunInner(silent){
   const btn = document.getElementById('sy_run');
   const out = document.getElementById('sy_status');
-  if (!TAURI){ toast('La sincronización solo funciona en la app instalada'); return; }
+  if (!TAURI){ if (!silent) toast('La sincronización solo funciona en la app instalada'); return; }
   const frase = (document.getElementById('sy_frase') || {}).value || '';
-  if (frase.trim().length < 8){ toast('La frase debe tener al menos 8 caracteres'); return; }
+  if (frase.trim().length < 8){ if (!silent) toast('La frase debe tener al menos 8 caracteres'); return; }
   await syncSave();
   await flushSave();
   if (btn) btn.disabled = true;
   if (out) out.textContent = 'Sincronizando…';
   try {
     const r = await TAURI.invoke('sync_run');
-    // Recargar desde la base: si no, la lista seguiría mostrando el estado
-    // anterior y lo sincronizado no aparecería hasta reiniciar.
-    const fresh = await STORE.load();
-    if (fresh) state = normalize(fresh);
+    // Recargar desde la base solo si llegaron cambios de otro equipo (o si la
+    // sincronización la pidió el usuario). En la automática silenciosa, lo
+    // normal es que solo se suban los cambios propios: recargar y redibujar
+    // ahí haría perder el foco mientras se escribe.
+    const aplicadas = Number(r && r.aplicadas) || 0;
+    if (!silent || aplicadas > 0){
+      const fresh = await STORE.load();
+      if (fresh) state = normalize(fresh);
+      render();
+      if (sheetId){
+        const bodySheet = document.getElementById('sheetBody');
+        const editando = bodySheet && bodySheet.contains(document.activeElement);
+        if (!envioById(sheetId)) closeSheet();
+        else if (!editando) refreshSheet();
+      }
+    }
     pendingSync = false;
     lastSync = new Date().toISOString();
     try { localStorage.removeItem('prealertapp.pending'); } catch (e) {}
@@ -1746,7 +1859,6 @@ async function syncRunInner(silent){
       out.textContent = `Enviadas ${r.enviadas} · aplicadas ${r.aplicadas} · omitidas ${r.omitidas}${img}`;
     }
     if (!silent) toast('Sincronizado');
-    render();
   } catch (e) {
     if (out) out.textContent = 'Error: ' + e;
     if (!silent) toast('Falló la sincronización');
@@ -1854,8 +1966,9 @@ async function syncRun(opts){
   const silent = !!(opts && opts.silent);
   if (syncing) return;            // no encadenar sincronizaciones
   syncing = true;
+  updateSyncBadge();
   try { await syncRunInner(silent); }
-  finally { syncing = false; }
+  finally { syncing = false; updateSyncBadge(); }
 }
 
 function scheduleAutoSync(){

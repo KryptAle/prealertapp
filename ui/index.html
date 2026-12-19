@@ -535,15 +535,17 @@
   ::-webkit-scrollbar-thumb{background:var(--line);border-color:var(--canvas)}
   html[data-theme="dark"] ::-webkit-scrollbar-thumb{background:var(--line);border-color:var(--canvas)}
 
-  /* --- rail como el NavigationRail de Flutter --- */
-  .rail{width:84px;flex:0 0 84px;background:var(--card);color:var(--ink);
-    border-right:1px solid var(--line);box-shadow:none}
-  .rail-logo{background:var(--accent-soft);color:var(--accent);
-    box-shadow:inset 0 0 0 1px transparent;border-radius:12px}
-  .rail-item{color:var(--muted);border-radius:12px}
-  .rail-item:hover{background:var(--panel-bg);color:var(--ink)}
-  .rail-item.on,html[data-theme="dark"] .rail-item.on{background:var(--accent-soft);color:var(--accent)}
-  .rail-foot{color:var(--faint);opacity:1}
+  /* --- rail como el NavigationRail de Flutter (solo escritorio; en el
+     teléfono manda la barra inferior original, a todo el ancho) --- */
+  @media (min-width:781px){
+    .rail{width:84px;flex:0 0 84px;background:var(--card);color:var(--ink);
+      border-right:1px solid var(--line);box-shadow:none}
+    .rail-logo{background:var(--accent-soft);color:var(--accent);border-radius:12px}
+    .rail-item{color:var(--muted);border-radius:12px}
+    .rail-item:hover{background:var(--panel-bg);color:var(--ink)}
+    .rail-item.on,html[data-theme="dark"] .rail-item.on{background:var(--accent-soft);color:var(--accent)}
+    .rail-foot{color:var(--faint);opacity:1}
+  }
 
   .page-head h1{font-size:26px;font-weight:800;letter-spacing:-.02em}
 
@@ -620,6 +622,28 @@
     font-size:10.5px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;line-height:1.4}
   .trk.none::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;flex:0 0 auto}
 
+  /* "sin tracking" arriba del tipo de envío, no al lado */
+  .c-trk{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0}
+  .c-trk .tipo{margin-top:0}
+  .ord-top{display:flex;align-items:center;gap:8px;min-width:0}
+  .ord-top b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .ord-badges{display:none}
+  .c-imgs:empty{display:none}
+
+  /* --- la tarjeta toma un fondo tenue del color de su estado --- */
+  .row-card.tone-green{background:rgba(19,115,51,.06)}
+  .row-card.tone-amber{background:rgba(154,103,0,.06)}
+  .row-card.tone-blue{background:rgba(26,115,232,.06)}
+  .row-card.tone-red{background:rgba(197,34,31,.06)}
+  .row-card.tone-gray{background:rgba(95,99,104,.05)}
+  .row-card.tone-violet{background:rgba(109,40,217,.06)}
+  html[data-theme="dark"] .row-card.tone-green{background:rgba(119,211,162,.08)}
+  html[data-theme="dark"] .row-card.tone-amber{background:rgba(224,180,92,.08)}
+  html[data-theme="dark"] .row-card.tone-blue{background:rgba(138,180,240,.08)}
+  html[data-theme="dark"] .row-card.tone-red{background:rgba(232,146,141,.08)}
+  html[data-theme="dark"] .row-card.tone-gray{background:rgba(162,170,184,.06)}
+  html[data-theme="dark"] .row-card.tone-violet{background:rgba(180,155,240,.08)}
+
   /* recorrido vertical en Android */
   html.android .recorrido{display:flex;flex-direction:column;gap:0}
   html.android .hito{display:grid;grid-template-columns:22px minmax(0,1fr);
@@ -670,7 +694,10 @@
   .panel-inner{padding:0}
   .pblk{margin-bottom:18px}
   .pblk > h4{margin:0 0 10px;font-size:10.5px;font-weight:700;letter-spacing:.7px;
-    text-transform:uppercase;color:var(--faint)}
+    text-transform:uppercase;color:var(--faint);display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .pblk > h4 .p-pill{display:none}
+  html.android .sheet-head .sheet-id .pill{display:none}
+  html.android .pblk > h4 .p-pill{display:inline-flex}
 
   /* --- recorrido: 4 hitos equidistantes; cada uno se pinta si su fecha existe --- */
   .recorrido{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
@@ -697,10 +724,45 @@
   .sheet .field input,.sheet .field select,.sheet .field textarea{background:var(--card)}
   .sheet .stats{margin-top:4px}
 
+  /* --- deshacer (5 s) y botones flotantes del teléfono --- */
+  .undo-bar{position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(16px);
+    z-index:85;display:flex;align-items:center;gap:12px;padding:10px 12px 10px 16px;
+    border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);
+    box-shadow:0 12px 34px rgba(0,0,0,.32);opacity:0;visibility:hidden;transition:.18s;font-size:13px;
+    max-width:calc(100vw - 24px)}
+  .undo-bar.on{opacity:1;visibility:visible;transform:translateX(-50%) translateY(0)}
+  .undo-bar .btn{height:32px}
+  .fab-col{display:none;position:fixed;right:16px;bottom:calc(78px + env(safe-area-inset-bottom,0px));
+    z-index:35;flex-direction:column;gap:10px;align-items:center}
+  .fab{width:52px;height:52px;border-radius:16px;border:1px solid var(--line);background:var(--card);
+    color:var(--ink);display:grid;place-items:center;box-shadow:0 10px 24px rgba(0,0,0,.28);cursor:pointer}
+  .fab:hover{background:var(--panel-bg)}
+  .fab.fab-accent{background:var(--accent);border-color:var(--accent);color:#fff}
+  .fab.fab-accent:hover{filter:brightness(.93)}
+
   @media (max-width:780px){
-    .rail{background:var(--card);border-right:0;border-top:1px solid var(--line);box-shadow:none}
+    .rail{width:auto;flex:0 0 auto;background:var(--card);border-right:0;border-top:1px solid var(--line);box-shadow:none}
     .rail-item{color:var(--muted)}
     .rail-item.on,html[data-theme="dark"] .rail-item.on{background:var(--accent-soft);color:var(--accent)}
+
+    /* casillero en una sola línea; solo se parte si es muy largo */
+    .row-main .c-cas{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.35}
+    .row-main .c-cas .cas-n,.row-main .c-cas .cas-d{display:inline;white-space:normal}
+    .row-main .c-cas .cas-d{margin-left:4px}
+    /* insignias a la derecha del código */
+    .ord-badges{display:flex;align-items:center;gap:6px;margin-left:auto;flex:0 0 auto}
+    .ord-badges .trk.none{margin-top:0}
+    .ord-badges .pre{margin-top:0}
+    .ord > .pre,html[data-theme="dark"] .ord > .pre{display:none}
+    .row-main .c-trk .trk.none,html[data-theme="dark"] .row-main .c-trk .trk.none{display:none}
+    /* cabecera limpia: búsqueda y Nuevo van en botones flotantes */
+    .page-head #newBtn{display:none}
+    .page-head .search-mini{display:none}
+    body.buscar-abierto .page-head .search-mini{display:block;order:8;flex:1 1 100%;max-width:none}
+    .fab-col{display:flex}
+    body:not(.vista-envios) .fab-col{display:none}
+    body.sel-mode .fab-col,body.undo-on .fab-col{display:none}
+    .undo-bar{bottom:calc(78px + env(safe-area-inset-bottom,0px))}
 
     .sheet{left:0;right:0;top:auto;bottom:0;width:auto;max-height:92vh;
       border-radius:18px 18px 0 0;border-bottom:0;transform:translateY(28px);
@@ -927,6 +989,20 @@
   </div>
   <div class="sheet-scroll" id="sheetBody"></div>
 </aside>
+
+<div class="fab-col" id="fabCol">
+  <button class="fab" id="fabBuscar" title="Buscar" aria-label="Buscar">
+    <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+  </button>
+  <button class="fab fab-accent" id="fabNuevo" title="Nuevo envío" aria-label="Nuevo envío">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+  </button>
+</div>
+
+<div class="undo-bar" id="undoBar" role="status" aria-live="polite">
+  <span id="undoText"></span>
+  <button class="btn sm" id="undoBtn">Deshacer</button>
+</div>
 
 <div class="toast" id="toast"></div>
 <div class="hover-prev" id="hoverPrev"></div>
