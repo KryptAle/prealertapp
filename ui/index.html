@@ -738,19 +738,37 @@
   .vol-modal .vol-dims{grid-template-columns:repeat(3,minmax(0,1fr))}
   .vol-spacer{flex:1}
 
+  /* --- gesto atrás: se desliza la capa de arriba y se ve la pantalla anterior --- */
+  .search-mini{transition:transform .16s ease,opacity .16s ease}
+  .vol-modal{transition:transform .16s ease,opacity .16s ease}
+  .vol-overlay{transition:opacity .16s ease}
+  html.atras-arrastrando .sheet,html.atras-arrastrando .sheet-bg,html.atras-arrastrando .vol-overlay,
+  html.atras-arrastrando .vol-overlay .modal,html.atras-arrastrando .search-mini,html.atras-arrastrando .bulk{
+    transition:none !important}
+  @media (max-width:780px){
+    body.atras-hoja.sheet-open .sheet{transform:translateX(var(--atras-x,0px))}
+  }
+  @media (min-width:781px){
+    body.atras-hoja.sheet-open .sheet{transform:translate(-50%,-50%) translateX(var(--atras-x,0px)) scale(1)}
+  }
+  body.atras-hoja.sheet-open .sheet-bg{opacity:calc(1 - var(--atras-p,0))}
+  html.atras-vol .vol-overlay{opacity:calc(1 - var(--atras-p,0) * .85)}
+  html.atras-vol .vol-overlay .modal{transform:translateX(var(--atras-x,0px))}
+  body.atras-buscar .search-mini{transform:translateX(var(--atras-x,0px));opacity:calc(1 - var(--atras-p,0))}
+  body.atras-seleccion .bulk{transform:translateY(calc(var(--atras-p,0) * 100%));opacity:calc(1 - var(--atras-p,0))}
+
   /* --- animaciones ligeras (solo transform/opacity, cortas) --- */
   @keyframes pp-subir{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
   @keyframes pp-aparecer{from{opacity:0}to{opacity:1}}
   @keyframes pp-escala{from{opacity:0;transform:translateY(6px) scale(.985)}to{opacity:1;transform:none}}
   @keyframes pp-fab{from{opacity:0;transform:translateY(10px) scale(.9)}to{opacity:1;transform:none}}
   @keyframes pp-pulso{0%{transform:scale(.82);opacity:0}60%{transform:scale(1.12);opacity:1}100%{transform:scale(1);opacity:1}}
-  @keyframes pp-entra-der{from{opacity:0;transform:translateX(22px)}to{opacity:1;transform:none}}
-  @keyframes pp-entra-izq{from{opacity:0;transform:translateX(-22px)}to{opacity:1;transform:none}}
-  .view.on{animation:pp-aparecer .16s ease both}
+  @keyframes pp-entra-der{from{transform:translateX(16px)}to{transform:none}}
+  @keyframes pp-entra-izq{from{transform:translateX(-16px)}to{transform:none}}
   .view.on.pp-desde-der{animation:pp-entra-der .18s ease both}
   .view.on.pp-desde-izq{animation:pp-entra-izq .18s ease both}
   .row-card{transition:border-color .16s ease,background-color .16s ease,box-shadow .16s ease;
-    animation:pp-subir .16s ease both}
+    }
   .row-card:hover{border-color:var(--line)}
   .btn{transition:background-color .15s ease,border-color .15s ease,color .15s ease,transform .1s ease}
   .btn:active{transform:scale(.97)}
@@ -761,8 +779,8 @@
   .fab{transition:transform .12s ease,box-shadow .16s ease,background-color .15s ease,color .15s ease}
   .fab:active{transform:scale(.92)}
   .fab-col{animation:pp-fab .2s ease both}
-  .overlay{animation:pp-aparecer .15s ease both}
-  .modal{animation:pp-escala .18s ease both}
+  .overlay:not(.vol-overlay){animation:pp-aparecer .15s ease both}
+  .overlay:not(.vol-overlay) .modal{animation:pp-escala .18s ease both}
   .pill.bump{animation:pp-pulso .22s ease}
   body.buscar-abierto #fabBuscar,html[data-theme="dark"] body.buscar-abierto #fabBuscar{
     background:var(--accent);border-color:var(--accent);color:#fff}

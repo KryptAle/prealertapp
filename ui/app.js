@@ -758,6 +758,8 @@ function abrirVolModal(id){
         <select id="volUnidad">
           <option value="m"${(c.u || 'm') === 'm' ? ' selected' : ''}>Metros (m)</option>
           <option value="ft"${c.u === 'ft' ? ' selected' : ''}>Pies (ft)</option>
+          <option value="in"${c.u === 'in' ? ' selected' : ''}>Pulgadas (in)</option>
+          <option value="cm"${c.u === 'cm' ? ' selected' : ''}>Centímetros (cm)</option>
         </select></div>
       <div class="field"><label>Mostrar en</label>
         <select id="volMostrar">
@@ -779,7 +781,8 @@ function abrirVolModal(id){
   const calc = () => {
     const a = num(q('#volAlto').value), l = num(q('#volLargo').value), w = num(q('#volAncho').value);
     const u = q('#volUnidad').value;
-    const m3 = u === 'ft' ? a * l * w * FT3_A_M3 : a * l * w;
+    const factor = { m: 1, ft: 0.3048, in: 0.0254, cm: 0.01 }[u] || 1;
+    const m3 = a * l * w * factor * factor * factor;
     const ok = a > 0 && l > 0 && w > 0;
     const res = q('#volRes');
     res.textContent = ok
@@ -1731,7 +1734,7 @@ document.addEventListener('touchstart', ev => {
   if (sheetId || modoSel || checked.size) return;
   if (document.querySelector('.overlay')) return;
   const target = ev.target;
-  if (target && target.closest && target.closest('.rail, .fab-col, .tabs, .undo-bar, .bulk, .search-mini, input, textarea, select, .sheet, .overlay')) return;
+  if (target && target.closest && target.closest('.rail, .fab-col, .tabs, .undo-bar, .bulk, .search-mini, .sheet, .overlay')) return;
   const t = ev.touches[0];
   gestoVista = { x: t.clientX, y: t.clientY, t: Date.now() };
 }, { passive: true });
@@ -1982,6 +1985,60 @@ armarAtras();
 
 // Android: el MainActivity llama a esta función al pulsar atrás.
 // Devuelve 'seleccion' si había algo marcado (y lo quita) o 'salir' si no.
+/* Gesto atrás (predictive back): mueve la capa superior (hoja, submenú,
+   búsqueda o selección) y deja ver la pantalla anterior. Sin escalar la app. */
+let atrasGesto = null;
+let atrasLimpiezaTimer = null;
+function atrasInicioGesto(){
+  clearTimeout(atrasLimpiezaTimer);
+  atrasGesto = null;
+  if (document.querySelector('.vol-overlay')) atrasGesto = 'vol';
+  else if (sheetId) atrasGesto = 'hoja';
+  else if (document.body.classList.contains('buscar-abierto')) atrasGesto = 'buscar';
+  else if (checked.size || modoSel) atrasGesto = 'seleccion';
+  if (!atrasGesto) return;
+  document.documentElement.classList.add('atras-activo','atras-arrastrando');
+  document.documentElement.classList.toggle('atras-vol', atrasGesto === 'vol');
+  document.body.classList.toggle('atras-hoja', atrasGesto === 'hoja');
+  document.body.classList.toggle('atras-buscar', atrasGesto === 'buscar');
+  document.body.classList.toggle('atras-seleccion', atrasGesto === 'seleccion');
+  atrasProgresoGesto(0);
+}
+function atrasProgresoGesto(p){
+  if (!atrasGesto) return;
+  const q = Math.max(0, Math.min(1, num(p)));
+  document.documentElement.style.setProperty('--atras-p', String(q));
+  document.documentElement.style.setProperty('--atras-x', (q * (window.innerWidth + 40)) + 'px');
+}
+function atrasLimpiarGesto(){
+  clearTimeout(atrasLimpiezaTimer);
+  atrasGesto = null;
+  document.documentElement.classList.remove('atras-activo','atras-vol');
+  document.documentElement.classList.remove('atras-arrastrando');
+  document.body.classList.remove('atras-hoja','atras-buscar','atras-seleccion');
+  document.documentElement.style.removeProperty('--atras-p');
+  document.documentElement.style.removeProperty('--atras-x');
+}
+function atrasCancelaGesto(){
+  if (!atrasGesto) return;
+  const sigue = atrasGesto;
+  document.documentElement.classList.remove('atras-arrastrando');
+  document.documentElement.style.setProperty('--atras-p', '0');
+  document.documentElement.style.setProperty('--atras-x', '0px');
+  clearTimeout(atrasLimpiezaTimer);
+  atrasLimpiezaTimer = setTimeout(() => { if (atrasGesto === sigue) atrasLimpiarGesto(); }, 200);
+}
+function atrasFinGesto(){
+  if (!atrasGesto) return;
+  // Deja la capa donde quedó; el cierre la oculta y luego se limpia.
+  clearTimeout(atrasLimpiezaTimer);
+  atrasLimpiezaTimer = setTimeout(atrasLimpiarGesto, 80);
+}
+window.__atrasInicio = atrasInicioGesto;
+window.__atrasProgreso = atrasProgresoGesto;
+window.__atrasCancela = atrasCancelaGesto;
+window.__atrasFin = atrasFinGesto;
+
 // Avisa al MainActivity si hay algo que cerrar para que decida si puede
 // animar la salida predictiva (finish síncrono) o debe consumir el gesto.
 function marcarAtrasNativo(){
