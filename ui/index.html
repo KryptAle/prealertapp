@@ -311,7 +311,7 @@
 
   /* --- diálogo de cierre --- */
   .overlay{position:fixed;inset:0;background:rgba(12,16,24,.42);display:flex;align-items:center;
-    justify-content:center;z-index:80;padding:20px;backdrop-filter:blur(2px)}
+    justify-content:center;z-index:80;padding:20px}
   .modal{background:var(--card);border-radius:16px;max-width:430px;width:100%;padding:22px;
     box-shadow:0 24px 60px rgba(10,14,22,.32)}
   .modal h3{margin:0 0 8px;font-size:16.5px}
@@ -745,17 +745,8 @@
   html.atras-arrastrando .sheet,html.atras-arrastrando .sheet-bg,html.atras-arrastrando .vol-overlay,
   html.atras-arrastrando .vol-overlay .modal,html.atras-arrastrando .search-mini,html.atras-arrastrando .bulk{
     transition:none !important}
-  @media (max-width:780px){
-    body.atras-hoja.sheet-open .sheet{transform:translateX(var(--atras-x,0px))}
-  }
-  @media (min-width:781px){
-    body.atras-hoja.sheet-open .sheet{transform:translate(-50%,-50%) translateX(var(--atras-x,0px)) scale(1)}
-  }
-  body.atras-hoja.sheet-open .sheet-bg{opacity:calc(1 - var(--atras-p,0))}
-  html.atras-vol .vol-overlay{opacity:calc(1 - var(--atras-p,0) * .85)}
-  html.atras-vol .vol-overlay .modal{transform:translateX(var(--atras-x,0px))}
-  body.atras-buscar .search-mini{transform:translateX(var(--atras-x,0px));opacity:calc(1 - var(--atras-p,0))}
-  body.atras-seleccion .bulk{transform:translateY(calc(var(--atras-p,0) * 100%));opacity:calc(1 - var(--atras-p,0))}
+  html.atras-arrastrando .sheet,html.atras-arrastrando .sheet-bg,html.atras-arrastrando .vol-overlay .modal,
+  html.atras-arrastrando .search-mini,html.atras-arrastrando .bulk{will-change:transform,opacity}
 
   /* --- animaciones ligeras (solo transform/opacity, cortas) --- */
   @keyframes pp-subir{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}

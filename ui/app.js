@@ -210,8 +210,14 @@ let programarSyncTimer = null;
 let dirty = false;        // cambios en pantalla que aún no están en disco
 let pendingSync = false;  // guardado en disco pero no subido a la nube
 let lastSync = '';
+/* Caché de HTML de filas: evita reconstruir tarjetas e imágenes al filtrar,
+   buscar o cambiar de pestaña. Se invalida cuando los datos cambian. */
+let rowCache = new Map();
+let rowCacheVer = 0;
+function invalidarFilas(){ rowCacheVer++; rowCache.clear(); }
 
 function save(){
+  invalidarFilas();
   dirty = true;
   updateSyncBadge();
   clearTimeout(saveTimer);
@@ -222,7 +228,7 @@ function save(){
     try { localStorage.setItem('prealertapp.pending', '1'); } catch (e) {}
     updateSyncBadge();
     programarSync();
-  }, 200);
+  }, 250);
 }
 
 async function flushSave(){
@@ -662,7 +668,7 @@ const RECIBIDOS = ['En casillero (listo)', 'En tránsito a VZLA', 'Recibido en V
 function recibido(e){ return RECIBIDOS.includes(statusOf(e)); }
 function thumbsHtml(e){
   const imgs = (e.productos || []).filter(p => p.imagen).slice(0, 9);
-  return imgs.map(p => `<img src="${p.imagen}" alt="">`).join('');
+  return imgs.map(p => `<img src="${p.imagen}" alt="" loading="lazy" decoding="async">`).join('');
 }
 
 function ordHtml(e){
@@ -910,7 +916,7 @@ function panelHtml(e){
           return `
           <div class="prod" data-pi="${i}">
             <div class="pthumb ${pasteTarget===key?'armed':''}" data-img="${esc(key)}" tabindex="0" title="Clic aquí y pega con Ctrl+V">
-              ${p.imagen ? `<img src="${p.imagen}" alt="">` : `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>`}
+              ${p.imagen ? `<img src="${p.imagen}" alt="" loading="lazy" decoding="async">` : `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>`}
             </div>
             <input data-pf="nombre" value="${esc(p.nombre||'')}" placeholder="Nombre del producto">
             <input class="num" data-pf="valor" type="number" step="0.01" min="0" value="${p.valor ?? ''}" placeholder="0.00">
@@ -956,7 +962,18 @@ function renderRows(){
       <h3>Sin resultados</h3><p>Prueba con otra pestaña, otro filtro o limpia la búsqueda.</p></div>`;
   } else {
     empty.innerHTML = '';
-    host.innerHTML = list.map(rowHtml).join('');
+    const partes = new Array(list.length);
+    for (let i = 0; i < list.length; i++){
+      const e = list[i];
+      const sig = rowCacheVer + '|' + (checked.has(e.id) ? 1 : 0) + '|' + (expanded.has(e.id) ? 1 : 0);
+      let entry = rowCache.get(e.id);
+      if (!entry || entry.sig !== sig){
+        entry = { sig, html: rowHtml(e) };
+        rowCache.set(e.id, entry);
+      }
+      partes[i] = entry.html;
+    }
+    host.innerHTML = partes.join('');
   }
   renderBulk();
 }
@@ -1300,7 +1317,6 @@ function refreshRow(id){
       pbtn.textContent = e.prealertado ? 'Prealertado · quitar' : 'Marcar prealerta';
     }
   }
-  renderTabs(); renderHead();
 }
 
 /* ---------------- hoja del envío (panel aparte, como en Flutter) ---------------- */
@@ -1406,7 +1422,14 @@ $('#listHead').addEventListener('change', ev => {
   if (t.id === 'fTienda'){ fTienda = t.value; renderRows(); return; }
   if (t.id === 'fOrden'){ orden = t.value; renderRows(); return; }
 });
-$('#q').addEventListener('input', ev => { query = ev.target.value; renderRows(); });
+  let qTimer = null;
+  $('#q').addEventListener('input', ev => {
+    query = ev.target.value;
+    clearTimeout(qTimer);
+    // Al escribir se espera un instante para no redibujar en cada letra.
+    if (!query){ renderRows(); return; }
+    qTimer = setTimeout(renderRows, 110);
+  });
 
 /* un solo manejador: checkbox, fila completa o hoja del envío */
 document.addEventListener('click', ev => {
@@ -1430,6 +1453,7 @@ document.addEventListener('click', ev => {
     save();
     refreshSheet();
     refreshRow(e.id);
+    renderTabs();
     if ((f === 'fechaCasillero' || f === 'fechaTasa') && !e.tasaBcv && !e.tasaUsdt) traerTasas(e.id, false);
     ofrecerDeshacer('Fecha de hoy marcada', snap);
     return;
@@ -1525,7 +1549,7 @@ function showPrev(id, card){
   const shown = imgs.slice(0, 12);
   const extra = imgs.length - shown.length;
   el.innerHTML = `<div class="hp-cap">${imgs.length} imagen${imgs.length===1?'':'es'}${extra>0?' · +'+extra+' más':''}</div>
-    <div class="hp-grid">${shown.map(p => `<div class="hp-item"><img src="${p.imagen}" alt=""></div>`).join('')}</div>`;
+    <div class="hp-grid">${shown.map(p => `<div class="hp-item"><img src="${p.imagen}" alt="" loading="lazy" decoding="async"></div>`).join('')}</div>`;
   el.classList.add('on');
   const r = card.getBoundingClientRect();
   const w = el.offsetWidth || 240, h = el.offsetHeight || 150;
@@ -1632,6 +1656,8 @@ document.addEventListener('input', ev => {
     e[f] = inp.type === 'number' ? (inp.value === '' ? null : num(inp.value)) : inp.value;
     if (f === 'fechaCasillero' && !e.fechaTasa) e.fechaTasa = e.fechaCasillero;
     save(); refreshRow(id);
+    // Solo las fechas cambian el estado y con él los contadores de pestañas.
+    if (f === 'fechaPedido' || f === 'fechaCasillero' || f === 'fechaEnvio' || f === 'fechaEntrega') renderTabs();
     paintRecorrido();
     // Al fijar la llegada al casillero se piden las tasas de ese día si faltan.
     if ((f === 'fechaCasillero' || f === 'fechaTasa') && !e.tasaBcv && !e.tasaUsdt) traerTasas(e.id, false);
@@ -1647,6 +1673,7 @@ document.addEventListener('change', ev => {
     // casillero y tienda se ven en la fila: refresco completo
     if (inp.dataset.f === 'casillero' || inp.dataset.f === 'tienda') renderRows();
     refreshRow(e.id);
+    if (inp.dataset.f === 'casillero') renderTabs();
   }
 });
 
@@ -1987,52 +2014,119 @@ armarAtras();
 // Devuelve 'seleccion' si había algo marcado (y lo quita) o 'salir' si no.
 /* Gesto atrás (predictive back): mueve la capa superior (hoja, submenú,
    búsqueda o selección) y deja ver la pantalla anterior. Sin escalar la app. */
-let atrasGesto = null;
+let atrasGesto = null;        // { tipo, el, bg, modal, base, baseModal, alto }
+let atrasUltimo = 0;          // último progreso (respaldo sin puente nativo)
+let atrasPintado = -1;        // último progreso aplicado al DOM
+let atrasRaf = 0;
 let atrasLimpiezaTimer = null;
 function atrasInicioGesto(){
   clearTimeout(atrasLimpiezaTimer);
+  if (atrasRaf){ cancelAnimationFrame(atrasRaf); atrasRaf = 0; }
   atrasGesto = null;
-  if (document.querySelector('.vol-overlay')) atrasGesto = 'vol';
-  else if (sheetId) atrasGesto = 'hoja';
-  else if (document.body.classList.contains('buscar-abierto')) atrasGesto = 'buscar';
-  else if (checked.size || modoSel) atrasGesto = 'seleccion';
+  const hoja = document.querySelector('.sheet');
+  const vol = document.querySelector('.vol-overlay');
+  const buscar = document.querySelector('.search-mini');
+  if (vol){
+    const modal = vol.querySelector('.modal');
+    atrasGesto = { tipo:'vol', el: vol, modal,
+      baseModal: modal ? getComputedStyle(modal).transform : 'none' };
+  } else if (sheetId && hoja){
+    atrasGesto = { tipo:'hoja', el: hoja, bg: document.querySelector('.sheet-bg'),
+      base: getComputedStyle(hoja).transform };
+  } else if (document.body.classList.contains('buscar-abierto') && buscar){
+    atrasGesto = { tipo:'buscar', el: buscar,
+      base: getComputedStyle(buscar).transform };
+  } else if (checked.size || modoSel){
+    const bulk = document.querySelector('.bulk');
+    if (bulk) atrasGesto = { tipo:'seleccion', el: bulk,
+      base: getComputedStyle(bulk).transform, alto: bulk.offsetHeight || 56 };
+  }
+  atrasUltimo = 0;
+  atrasPintado = -1;
   if (!atrasGesto) return;
-  document.documentElement.classList.add('atras-activo','atras-arrastrando');
-  document.documentElement.classList.toggle('atras-vol', atrasGesto === 'vol');
-  document.body.classList.toggle('atras-hoja', atrasGesto === 'hoja');
-  document.body.classList.toggle('atras-buscar', atrasGesto === 'buscar');
-  document.body.classList.toggle('atras-seleccion', atrasGesto === 'seleccion');
-  atrasProgresoGesto(0);
+  document.documentElement.classList.add('atras-arrastrando');
+  atrasAplicar(0);
+  atrasPintado = 0;
+  atrasRaf = requestAnimationFrame(atrasBucle);
+}
+function atrasAplicar(p){
+  const g = atrasGesto; if (!g) return;
+  const x = p * (window.innerWidth + 40);
+  if (g.tipo === 'hoja'){
+    g.el.style.transform = 'translateX(' + x + 'px)' + (g.base && g.base !== 'none' ? ' ' + g.base : '');
+    if (g.bg) g.bg.style.opacity = String(Math.max(0, 1 - p));
+  } else if (g.tipo === 'vol'){
+    g.el.style.opacity = String(Math.max(0, 1 - p * 0.85));
+    if (g.modal) g.modal.style.transform = 'translateX(' + x + 'px)' +
+      (g.baseModal && g.baseModal !== 'none' ? ' ' + g.baseModal : '');
+  } else if (g.tipo === 'buscar'){
+    g.el.style.transform = 'translateX(' + x + 'px)' + (g.base && g.base !== 'none' ? ' ' + g.base : '');
+    g.el.style.opacity = String(Math.max(0, 1 - p));
+  } else if (g.tipo === 'seleccion'){
+    g.el.style.transform = 'translateY(' + (p * g.alto) + 'px)' + (g.base && g.base !== 'none' ? ' ' + g.base : '');
+    g.el.style.opacity = String(Math.max(0, 1 - p));
+  }
+}
+function atrasBucle(){
+  atrasRaf = 0;
+  const g = atrasGesto; if (!g) return;
+  let p = atrasUltimo;
+  try {
+    // En Android se lee el progreso nativo una vez por frame (vsync).
+    if (window.prealertBack && typeof window.prealertBack.progreso === 'function'){
+      const n = Number(window.prealertBack.progreso());
+      if (isFinite(n)) p = n;
+    }
+  } catch (e) {}
+  const q = Math.max(0, Math.min(1, p));
+  if (Math.abs(q - atrasPintado) > 0.0005){
+    atrasAplicar(q);
+    atrasPintado = q;
+  }
+  atrasRaf = requestAnimationFrame(atrasBucle);
 }
 function atrasProgresoGesto(p){
+  // Respaldo para pruebas y navegadores sin puente nativo.
   if (!atrasGesto) return;
-  const q = Math.max(0, Math.min(1, num(p)));
-  document.documentElement.style.setProperty('--atras-p', String(q));
-  document.documentElement.style.setProperty('--atras-x', (q * (window.innerWidth + 40)) + 'px');
+  const q = Number(p);
+  if (isFinite(q)) atrasUltimo = Math.max(0, Math.min(1, q));
+}
+function atrasRestaurar(g){
+  if (!g) return;
+  if (g.tipo === 'hoja'){
+    g.el.style.transform = '';
+    if (g.bg) g.bg.style.opacity = '';
+  } else if (g.tipo === 'vol'){
+    g.el.style.opacity = '';
+    if (g.modal) g.modal.style.transform = '';
+  } else {
+    g.el.style.transform = '';
+    g.el.style.opacity = '';
+  }
 }
 function atrasLimpiarGesto(){
   clearTimeout(atrasLimpiezaTimer);
+  if (atrasRaf){ cancelAnimationFrame(atrasRaf); atrasRaf = 0; }
+  const g = atrasGesto;
   atrasGesto = null;
-  document.documentElement.classList.remove('atras-activo','atras-vol');
+  atrasRestaurar(g);
   document.documentElement.classList.remove('atras-arrastrando');
-  document.body.classList.remove('atras-hoja','atras-buscar','atras-seleccion');
-  document.documentElement.style.removeProperty('--atras-p');
-  document.documentElement.style.removeProperty('--atras-x');
 }
 function atrasCancelaGesto(){
   if (!atrasGesto) return;
-  const sigue = atrasGesto;
-  document.documentElement.classList.remove('atras-arrastrando');
-  document.documentElement.style.setProperty('--atras-p', '0');
-  document.documentElement.style.setProperty('--atras-x', '0px');
+  const g = atrasGesto;
   clearTimeout(atrasLimpiezaTimer);
-  atrasLimpiezaTimer = setTimeout(() => { if (atrasGesto === sigue) atrasLimpiarGesto(); }, 200);
+  if (atrasRaf){ cancelAnimationFrame(atrasRaf); atrasRaf = 0; }
+  document.documentElement.classList.remove('atras-arrastrando'); // reactiva transiciones
+  atrasRestaurar(g);
+  atrasLimpiezaTimer = setTimeout(() => { if (atrasGesto === g) atrasLimpiarGesto(); }, 220);
 }
 function atrasFinGesto(){
   if (!atrasGesto) return;
   // Deja la capa donde quedó; el cierre la oculta y luego se limpia.
+  if (atrasRaf){ cancelAnimationFrame(atrasRaf); atrasRaf = 0; }
   clearTimeout(atrasLimpiezaTimer);
-  atrasLimpiezaTimer = setTimeout(atrasLimpiarGesto, 80);
+  atrasLimpiezaTimer = setTimeout(atrasLimpiarGesto, 90);
 }
 window.__atrasInicio = atrasInicioGesto;
 window.__atrasProgreso = atrasProgresoGesto;
@@ -2132,7 +2226,7 @@ async function syncRunInner(silent){
     const aplicadas = Number(r && r.aplicadas) || 0;
     if (!silent || aplicadas > 0){
       const fresh = await STORE.load();
-      if (fresh) state = normalize(fresh);
+      if (fresh){ state = normalize(fresh); invalidarFilas(); }
       render();
       if (sheetId){
         const bodySheet = document.getElementById('sheetBody');
@@ -2296,6 +2390,7 @@ async function boot(){
     if (!saved) { try { saved = await STORE.load(); } catch (e) { console.warn('load', e); } }
     // Sin datos guardados se empieza vacío: la app es para datos reales.
     state = normalize(saved || { envios: [], direcciones: [] });
+    invalidarFilas();
     try { pendingSync = localStorage.getItem('prealertapp.pending') === '1'; } catch (e) {}
     applyTheme(currentTheme());
     updateSyncBadge();

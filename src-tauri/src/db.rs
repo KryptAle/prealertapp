@@ -258,6 +258,15 @@ pub fn save_state(conn: &mut Connection, blobs_dir: &Path, doc: &AppStateDoc) ->
     let now = Utc::now().to_rfc3339_opts(SecondsFormat::Millis, true);
     let mut cambios = 0usize;
 
+    // Las huellas se leen una sola vez por tabla: un guardado completo pasa
+    // de cientos de SELECT (uno por fila) a 6 consultas en total.
+    let mut fp_envios = cargar_fingerprints(&tx, "envios")?;
+    let mut fp_productos = cargar_fingerprints(&tx, "productos")?;
+    let mut fp_direcciones = cargar_fingerprints(&tx, "direcciones")?;
+    let mut fp_filas = cargar_fingerprints(&tx, "direccion_filas")?;
+    let mut fp_marketplaces = cargar_fingerprints(&tx, "marketplaces")?;
+    let mut hashes_imagen = cargar_hashes_imagen(&tx)?;
+
     /* ---------- envíos y sus productos ---------- */
     for e in doc.envios.iter() {
         if e.id.is_empty() {
@@ -265,15 +274,9 @@ pub fn save_state(conn: &mut Connection, blobs_dir: &Path, doc: &AppStateDoc) ->
         }
 
         let fp = envio_fingerprint(e);
-        let prev: Option<String> = tx
-            .query_row(
-                "SELECT fingerprint FROM envios WHERE id = ?1",
-                params![e.id],
-                |r| r.get(0),
-            )
-            .optional()?;
-
-        if prev.as_deref() != Some(fp.as_str()) {
+        let cambio = fp_envios.get(&e.id).map(|s| s.as_str()) != Some(fp.as_str());
+        if cambio {
+            fp_envios.insert(e.id.clone(), fp.clone());
             tx.execute(
                 "INSERT INTO envios (
                     id, code, tracking, casillero, tienda, tipo,
@@ -349,25 +352,14 @@ pub fn save_state(conn: &mut Connection, blobs_dir: &Path, doc: &AppStateDoc) ->
                 // Sin imagen nueva se conserva la que ya hubiera: si el blob aun no
                 // se ha descargado, borrarlo aqui propagaria la perdida a todos los
                 // equipos en la siguiente sincronizacion.
-                tx.query_row(
-                    "SELECT imagen_hash FROM productos WHERE id = ?1",
-                    params![p.id],
-                    |r| r.get::<_, Option<String>>(0),
-                )
-                .optional()?
-                .flatten()
+                hashes_imagen.get(&p.id).cloned().flatten()
             };
 
             let pfp = producto_fingerprint(p, hash.as_deref());
-            let prev: Option<String> = tx
-                .query_row(
-                    "SELECT fingerprint FROM productos WHERE id = ?1",
-                    params![p.id],
-                    |r| r.get(0),
-                )
-                .optional()?;
-
-            if prev.as_deref() != Some(pfp.as_str()) {
+            let cambio = fp_productos.get(&p.id).map(|s| s.as_str()) != Some(pfp.as_str());
+            if cambio {
+                fp_productos.insert(p.id.clone(), pfp.clone());
+                hashes_imagen.insert(p.id.clone(), hash.clone());
                 tx.execute(
                     "INSERT INTO productos (
                         id, envio_id, nombre, valor, cant, orden, imagen_hash,
@@ -438,15 +430,9 @@ pub fn save_state(conn: &mut Connection, blobs_dir: &Path, doc: &AppStateDoc) ->
             continue;
         }
         let fp = fingerprint(&[d.nombre.clone(), d.subtitulo.clone()]);
-        let prev: Option<String> = tx
-            .query_row(
-                "SELECT fingerprint FROM direcciones WHERE id = ?1",
-                params![d.id],
-                |r| r.get(0),
-            )
-            .optional()?;
-
-        if prev.as_deref() != Some(fp.as_str()) {
+        let cambio = fp_direcciones.get(&d.id).map(|s| s.as_str()) != Some(fp.as_str());
+        if cambio {
+            fp_direcciones.insert(d.id.clone(), fp.clone());
             tx.execute(
                 "INSERT INTO direcciones (id, nombre, subtitulo, orden, fingerprint, updated_at, updated_seq, deleted)
                  VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 0)
@@ -465,14 +451,9 @@ pub fn save_state(conn: &mut Connection, blobs_dir: &Path, doc: &AppStateDoc) ->
             // (direccion, posición de forma estable) para poder sincronizarlas.
             let fila_id = format!("{}#{}", d.id, i);
             let ffp = fila_fingerprint(f);
-            let prev: Option<String> = tx
-                .query_row(
-                    "SELECT fingerprint FROM direccion_filas WHERE id = ?1",
-                    params![fila_id],
-                    |r| r.get(0),
-                )
-                .optional()?;
-            if prev.as_deref() != Some(ffp.as_str()) {
+            let cambio = fp_filas.get(&fila_id).map(|s| s.as_str()) != Some(ffp.as_str());
+            if cambio {
+                fp_filas.insert(fila_id.clone(), ffp.clone());
                 tx.execute(
                     "INSERT INTO direccion_filas (id, dir_id, k, v, orden, fingerprint, updated_at, updated_seq, deleted)
                      VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 0)
@@ -533,15 +514,9 @@ pub fn save_state(conn: &mut Connection, blobs_dir: &Path, doc: &AppStateDoc) ->
             continue;
         }
         let fp = fingerprint(&[m.nombre.clone(), m.pais.clone()]);
-        let prev: Option<String> = tx
-            .query_row(
-                "SELECT fingerprint FROM marketplaces WHERE id = ?1",
-                params![m.id],
-                |r| r.get(0),
-            )
-            .optional()?;
-
-        if prev.as_deref() != Some(fp.as_str()) {
+        let cambio = fp_marketplaces.get(&m.id).map(|s| s.as_str()) != Some(fp.as_str());
+        if cambio {
+            fp_marketplaces.insert(m.id.clone(), fp.clone());
             tx.execute(
                 "INSERT INTO marketplaces (id, nombre, pais, orden, fingerprint, updated_at, updated_seq, deleted)
                  VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 0)
@@ -596,6 +571,32 @@ fn live_ids(
         out.push(row?);
     }
     Ok(out)
+}
+
+/// Lee todas las huellas de una tabla en una sola consulta.
+fn cargar_fingerprints(conn: &Connection, tabla: &str) -> Result<HashMap<String, String>> {
+    let mut stmt = conn.prepare(&format!("SELECT id, fingerprint FROM {tabla}"))?;
+    let filas = stmt.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?;
+    let mut mapa = HashMap::new();
+    for fila in filas {
+        let (id, fp) = fila?;
+        mapa.insert(id, fp);
+    }
+    Ok(mapa)
+}
+
+/// Hashes de imagen ya guardados por producto (para no consultar fila a fila).
+fn cargar_hashes_imagen(conn: &Connection) -> Result<HashMap<String, Option<String>>> {
+    let mut stmt = conn.prepare("SELECT id, imagen_hash FROM productos")?;
+    let filas = stmt.query_map([], |r| {
+        Ok((r.get::<_, String>(0)?, r.get::<_, Option<String>>(1)?))
+    })?;
+    let mut mapa = HashMap::new();
+    for fila in filas {
+        let (id, hash) = fila?;
+        mapa.insert(id, hash);
+    }
+    Ok(mapa)
 }
 
 /* --------------------------------------------------------------- leer */

@@ -7,8 +7,11 @@
 use crate::{Error, Result};
 use base64::{engine::general_purpose::STANDARD as B64, Engine as _};
 use sha2::{Digest, Sha256};
+use std::collections::HashMap;
 use std::path::Path;
+use std::sync::{Mutex, OnceLock};
 
+#[derive(Clone)]
 pub struct SavedBlob {
     pub hash: String,
     pub mime: String,
@@ -27,9 +30,35 @@ fn sha256_hex(bytes: &[u8]) -> String {
     out
 }
 
+/// Caché en memoria: data URL (por su sha256) -> blob ya guardado. Evita
+/// decodificar y hashear la misma imagen en cada guardado.
+fn cache_blobs() -> &'static Mutex<HashMap<String, SavedBlob>> {
+    static CACHE: OnceLock<Mutex<HashMap<String, SavedBlob>>> = OnceLock::new();
+    CACHE.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+fn cache_lookup(clave: &str) -> Option<SavedBlob> {
+    cache_blobs().lock().ok()?.get(clave).cloned()
+}
+
+fn cache_insert(clave: String, saved: &SavedBlob) {
+    if let Ok(mut mapa) = cache_blobs().lock() {
+        if mapa.len() >= 4096 {
+            mapa.clear();
+        }
+        mapa.insert(clave, saved.clone());
+    }
+}
+
 /// Convierte una data URL (`data:image/png;base64,...`) en un blob en disco.
 /// Devuelve el hash con el que se puede volver a leer.
 pub fn save_data_url(dir: &Path, data_url: &str) -> Result<SavedBlob> {
+    let clave = sha256_hex(data_url.as_bytes());
+    if let Some(guardado) = cache_lookup(&clave) {
+        if dir.join(format!("{}.bin", guardado.hash)).exists() {
+            return Ok(guardado);
+        }
+    }
     let comma = data_url
         .find(',')
         .ok_or_else(|| Error::Imagen("data URL sin coma separator".into()))?;
@@ -61,11 +90,13 @@ pub fn save_data_url(dir: &Path, data_url: &str) -> Result<SavedBlob> {
         std::fs::write(&path, &raw)?;
     }
 
-    Ok(SavedBlob {
+    let guardado = SavedBlob {
         hash,
         mime,
         bytes: raw.len() as i64,
-    })
+    };
+    cache_insert(clave, &guardado);
+    Ok(guardado)
 }
 
 /// Reconstruye la data URL a partir del blob en disco.
