@@ -54,6 +54,26 @@ function parchearManifiesto() {
 
 parchearManifiesto();
 
+/* ---------- 1b) Gradle: asegurar AndroidX Activity con gestos predictivos ---------- */
+
+function parchearGradle() {
+  const gradle = path.join(RAIZ, 'app', 'build.gradle.kts');
+  if (!fs.existsSync(gradle)) {
+    console.log('[patch-back] sin build.gradle.kts: nada que hacer');
+    return;
+  }
+  let g = fs.readFileSync(gradle, 'utf8');
+  if (/androidx\.activity:activity(-ktx)?:/.test(g)) {
+    console.log('[patch-back] androidx.activity ya está declarada');
+    return;
+  }
+  g = g.trimEnd() + '\n\ndependencies {\n    implementation("androidx.activity:activity-ktx:1.9.3")\n}\n';
+  fs.writeFileSync(gradle, g);
+  console.log('[patch-back] añadida androidx.activity:activity-ktx:1.9.3');
+}
+
+parchearGradle();
+
 /* ---------- 2) MainActivity: atrás + puente JS ---------- */
 
 function buscarMainActivity(dir) {
@@ -91,16 +111,13 @@ if (!paquete) {
 const faltan = [
   'android.graphics.Color',
   'android.graphics.drawable.Drawable',
-  'android.os.Build',
   'android.os.Bundle',
   'android.view.KeyEvent',
   'android.view.View',
   'android.view.ViewGroup',
   'android.webkit.JavascriptInterface',
   'android.webkit.WebView',
-  'android.window.BackEvent',
-  'android.window.OnBackAnimationCallback',
-  'android.window.OnBackInvokedDispatcher',
+  'androidx.activity.BackEventCompat',
   'androidx.activity.OnBackPressedCallback',
 ]
   .filter((imp) => !new RegExp('import\\s+' + imp.replace(/\./g, '\\.') + '\\b').test(src));
@@ -142,65 +159,52 @@ const extra = [
   '    override fun onPostCreate(savedInstanceState: Bundle?) {',
   '        super.onPostCreate(savedInstanceState)',
   '        buscarWebView(window.decorView)?.let { prepararAtras(it) }',
+  '        // Predictive back (AndroidX): mientras se mantiene el gesto, la vista',
+  '        // se desplaza y se encoge un poco; al soltar se cierra lo que haya o',
+  '        // se sale con finish() síncrono para la animación del sistema.',
   '        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {',
-  '            override fun handleOnBackPressed() {',
-  '                decidirAtras()',
+  '            override fun handleOnBackStarted(backEvent: BackEventCompat) {',
+  '                bordeAtras = if (backEvent.swipeEdge == 1) 1 else 0',
+  '                val web = buscarWebView(window.decorView) ?: return',
+  '                web.animate().cancel()',
+  '                if (fondoAtras == null) {',
+  '                    fondoAtras = window.decorView.background',
+  '                    window.decorView.setBackgroundColor(Color.rgb(10, 13, 18))',
+  '                }',
+  '                web.translationX = 0f',
+  '                web.scaleX = 1f',
+  '                web.scaleY = 1f',
   '            }',
-  '        })',
-  '        registrarGestoPredictivo()',
-  '    }',
   '',
-  '    // Android 14+: mientras se mantiene el gesto atrás, la interfaz se',
-  '    // desplaza y se encoge un poco. Al soltar se cierra lo que haya o se',
-  '    // sale con finish() síncrono (para la animación predictiva del sistema).',
-  '    private fun registrarGestoPredictivo() {',
-  '        if (Build.VERSION.SDK_INT < 34) return',
-  '        window.onBackInvokedDispatcher.registerOnBackAnimationCallback(',
-  '            OnBackInvokedDispatcher.PRIORITY_DEFAULT,',
-  '            object : OnBackAnimationCallback {',
-  '                override fun onBackStarted(backEvent: BackEvent) {',
-  '                    bordeAtras = backEvent.swipeEdge',
-  '                    val web = buscarWebView(window.decorView) ?: return',
+  '            override fun handleOnBackProgressed(backEvent: BackEventCompat) {',
+  '                val web = buscarWebView(window.decorView) ?: return',
+  '                val p = backEvent.progress.coerceIn(0f, 1f)',
+  '                val dir = if (bordeAtras == 1) -1f else 1f',
+  '                web.scaleX = 1f - 0.055f * p',
+  '                web.scaleY = 1f - 0.055f * p',
+  '                web.translationX = web.width * 0.10f * p * dir',
+  '            }',
+  '',
+  '            override fun handleOnBackCancelled() {',
+  '                val web = buscarWebView(window.decorView)',
+  '                if (web != null) {',
+  '                    web.animate().translationX(0f).scaleX(1f).scaleY(1f).setDuration(140).start()',
+  '                }',
+  '                restaurarFondoAtras()',
+  '            }',
+  '',
+  '            override fun handleOnBackPressed() {',
+  '                val web = buscarWebView(window.decorView)',
+  '                if (web != null) {',
   '                    web.animate().cancel()',
-  '                    if (fondoAtras == null) {',
-  '                        fondoAtras = window.decorView.background',
-  '                        window.decorView.setBackgroundColor(Color.rgb(10, 13, 18))',
-  '                    }',
   '                    web.translationX = 0f',
   '                    web.scaleX = 1f',
   '                    web.scaleY = 1f',
   '                }',
-  '',
-  '                override fun onBackProgressed(backEvent: BackEvent) {',
-  '                    val web = buscarWebView(window.decorView) ?: return',
-  '                    val p = backEvent.progress.coerceIn(0f, 1f)',
-  '                    val dir = if (bordeAtras == 1) -1f else 1f',
-  '                    web.scaleX = 1f - 0.055f * p',
-  '                    web.scaleY = 1f - 0.055f * p',
-  '                    web.translationX = web.width * 0.10f * p * dir',
-  '                }',
-  '',
-  '                override fun onBackCancelled() {',
-  '                    val web = buscarWebView(window.decorView)',
-  '                    if (web != null) {',
-  '                        web.animate().translationX(0f).scaleX(1f).scaleY(1f).setDuration(140).start()',
-  '                    }',
-  '                    restaurarFondoAtras()',
-  '                }',
-  '',
-  '                override fun onBackInvoked() {',
-  '                    val web = buscarWebView(window.decorView)',
-  '                    if (web != null) {',
-  '                        web.animate().cancel()',
-  '                        web.translationX = 0f',
-  '                        web.scaleX = 1f',
-  '                        web.scaleY = 1f',
-  '                    }',
-  '                    restaurarFondoAtras()',
-  '                    decidirAtras()',
-  '                }',
+  '                restaurarFondoAtras()',
+  '                decidirAtras()',
   '            }',
-  '        )',
+  '        })',
   '    }',
   '',
   '    private fun restaurarFondoAtras() {',
