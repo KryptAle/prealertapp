@@ -258,7 +258,7 @@
   .empty p{margin:0;font-size:13px}
 
   /* ---------------- resumen / ajustes ---------------- */
-  .kpi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;margin-bottom:18px}
+  .kpi-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-bottom:18px}
   .kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;box-shadow:var(--shadow)}
   .kpi small{display:block;font-size:10.5px;font-weight:700;color:var(--muted);letter-spacing:.04em;text-transform:uppercase}
   .kpi b{display:block;font-size:24px;font-weight:700;letter-spacing:-.02em;margin-top:6px;font-variant-numeric:tabular-nums}
@@ -834,6 +834,51 @@
     .sheet-scroll{padding:12px 14px calc(18px + env(safe-area-inset-bottom,0px))}
     .recorrido{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:14px}
   }
+
+  /* --- mejoras: tracking, avisos, productos, historial y ajustes --- */
+  .trk-row{display:flex;gap:8px;align-items:center}
+  .trk-row input{flex:1;min-width:0}
+  .trk-scan{flex:0 0 auto;width:42px;height:42px;padding:0;display:grid;place-items:center}
+  html:not(.android) .trk-scan{display:none}
+  .aviso{display:none;margin-top:8px;padding:8px 10px;border-radius:9px;border:1px solid #E4B7B7;background:#FBECEC;color:#9B2C2C;font-size:12.5px;line-height:1.35}
+  .aviso.on{display:block}
+  .aviso.sug{border-color:var(--line);background:var(--panel-bg);color:var(--muted);align-items:center;gap:8px}
+  .aviso.sug.on{display:flex;flex-wrap:wrap}
+  html[data-theme="dark"] .aviso{border-color:#5A2E32;background:#2A1A1D;color:#FFB4B4}
+  html[data-theme="dark"] .aviso.sug{border-color:var(--line);background:var(--panel-bg);color:var(--muted)}
+  .prod-meta{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:0 0 6px 46px;font-size:11.5px;color:var(--muted)}
+  .prod-meta label{display:flex;align-items:center;gap:6px;white-space:nowrap}
+  .prod-meta input{width:92px;height:30px;padding:0 7px}
+  .prod-meta b{color:var(--ink);font-variant-numeric:tabular-nums;font-weight:650}
+  .hist-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:7px;max-height:220px;overflow:auto}
+  .hist-list li{display:flex;gap:10px;font-size:12.5px;line-height:1.35}
+  .hist-list time{flex:0 0 auto;color:var(--faint);font-variant-numeric:tabular-nums;font-size:11.5px;min-width:112px}
+  .hist-vacio{font-size:12.5px;color:var(--faint)}
+  .lista-item{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line2);flex-wrap:wrap}
+  .lista-item:last-child{border-bottom:0}
+  .li-txt{min-width:0;flex:1}
+  .li-txt b{display:block;font-size:13px;font-weight:650;overflow-wrap:anywhere}
+  .li-txt span{display:block;font-size:11.5px;color:var(--muted);margin-top:2px}
+  .li-actions{display:flex;gap:6px;flex-shrink:0}
+  .vacio-lista{padding:10px 0;color:var(--faint);font-size:12.5px}
+  .tabla{width:100%;border-collapse:collapse;font-size:12.5px}
+  .tabla th{text-align:left;font-size:10.5px;text-transform:uppercase;letter-spacing:.04em;color:var(--faint);padding:0 8px 6px 0;border-bottom:1px solid var(--line2)}
+  .tabla td{padding:7px 8px 7px 0;border-bottom:1px solid var(--line2);font-variant-numeric:tabular-nums}
+  .tabla tr:last-child td{border-bottom:0}
+  .inp-mini{min-width:0;width:116px}
+  #reparto{width:150px}
+  .rango{display:flex;gap:8px;flex-wrap:wrap}
+  .inp-date{min-width:0;width:150px}
+  .atajos{display:flex;flex-wrap:wrap;gap:8px 16px;font-size:12.5px;color:var(--muted);padding-top:4px}
+  .atajos kbd{font:600 11px ui-monospace,Consolas,monospace;background:var(--panel-bg);border:1px solid var(--line);border-radius:5px;padding:1px 5px;color:var(--ink)}
+  @media (max-width:780px){
+    .prod-meta{padding-left:0;gap:6px 12px}
+    .prod-meta input{width:78px}
+    .hist-list time{min-width:96px}
+    .inp-mini{width:100px}
+    .inp-date{width:132px}
+    .trk-row .btn.trk-scan{width:40px;height:36px}
+  }
 </style>
 <script src="./boot-theme.js"></script>
 </head>
@@ -939,6 +984,11 @@
       <div class="aj-card"><div class="sec-h"><h4>Valor por casillero (USDT)</h4></div><div class="rows-list" id="byCasillero"></div></div>
       <div class="aj-card"><div class="sec-h"><h4>Por estado</h4></div><div class="rows-list" id="byEstado"></div></div>
       <div class="aj-card"><div class="sec-h"><h4>Compras por año</h4></div><div class="rows-list" id="byAnio"></div></div>
+      <div class="aj-card"><div class="sec-h"><h4>Tiempos promedio por etapa</h4></div><div class="stats" id="promedios"></div></div>
+      <div class="aj-card"><div class="sec-h"><h4>Gasto por mes</h4></div><div class="rows-list" id="byMes"></div></div>
+      <div class="aj-card"><div class="sec-h"><h4>Top marketplaces</h4></div><div class="rows-list" id="byMarketplace"></div></div>
+      <div class="aj-card"><div class="sec-h"><h4>Comparativa por casillero</h4></div><div id="compCasillero"></div></div>
+      <div class="aj-card"><div class="sec-h"><h4>Envíos atascados (+15 días sin movimiento)</h4></div><div id="atascados"></div></div>
     </section>
 
     <!-- ============ CASILLEROS ============ -->
@@ -959,6 +1009,91 @@
             <button class="btn sm" data-theme-set="dark">Oscuro</button>
             <button class="btn sm" data-theme-set="light">Claro</button>
           </div>
+        </div>
+      </div>
+      <div class="aj-card">
+        <div class="sec-h"><h4>Recordatorios</h4></div>
+        <div class="aj-row">
+          <div class="txt"><b>Aviso diario en Android</b><span>Notificación con envíos sin tracking, sin prealerta y en casillero. Solo Android; se recalcula al usar la app.</span></div>
+          <input type="checkbox" id="avOn" class="chk-big">
+        </div>
+        <div class="aj-row">
+          <div class="txt"><b>Días en casillero para avisar</b><span>Avisar cuando un envío lleve estos días en el casillero sin entregarse.</span></div>
+          <input id="avDias" class="inp inp-mini" type="number" min="1" max="365" step="1">
+        </div>
+        <div class="aj-row">
+          <div class="txt"><b>Hora del aviso</b><span>Se envía una vez al día a esa hora (aproximada).</span></div>
+          <select id="avHora" class="inp inp-mini"></select>
+        </div>
+        <div class="aj-row">
+          <div class="txt"><b>Probar notificación</b><span>Envía un aviso de ejemplo para comprobar permisos.</span></div>
+          <button class="btn" id="avProbar">Probar aviso</button>
+        </div>
+      </div>
+      <div class="aj-card">
+        <div class="sec-h"><h4>Costos por producto</h4></div>
+        <div class="aj-row">
+          <div class="txt"><b>Reparto del flete</b><span>Cómo dividir el costo del envío entre los productos del envío.</span></div>
+          <select id="reparto" class="inp inp-mini">
+            <option value="valor">Por valor</option>
+            <option value="cantidad">Por cantidad</option>
+            <option value="iguales">Partes iguales</option>
+          </select>
+        </div>
+      </div>
+      <div class="aj-card">
+        <div class="sec-h"><h4>Reportes</h4></div>
+        <div class="aj-row">
+          <div class="txt"><b>Rango de fechas del pedido</b><span>Vacío = todo el historial. Aplica a CSV, PDF y resumen compartido.</span></div>
+          <div class="rango">
+            <input type="date" id="rangoDesde" class="inp inp-date" title="Desde">
+            <input type="date" id="rangoHasta" class="inp inp-date" title="Hasta">
+          </div>
+        </div>
+        <div class="aj-row">
+          <div class="txt"><b>Exportar reporte</b><span>Resumen, por mes, por casillero, marketplaces, atascados y detalle de envíos.</span></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="btn" id="repCsv">CSV</button>
+            <button class="btn" id="repPdf">PDF</button>
+            <button class="btn dark" id="repShare">Compartir resumen</button>
+          </div>
+        </div>
+      </div>
+      <div class="aj-card">
+        <div class="sec-h"><h4>Copias de seguridad</h4></div>
+        <div class="aj-row">
+          <div class="txt"><b>Copias automáticas</b><span id="bkEstado">Una vez al día mientras uses la app.</span></div>
+          <input type="checkbox" id="bkAuto" class="chk-big">
+        </div>
+        <div class="aj-row">
+          <div class="txt"><b>Copias a conservar</b><span>Se borran las más antiguas.</span></div>
+          <div style="display:flex;gap:8px;align-items:center">
+            <input id="bkKeep" class="inp inp-mini" type="number" min="1" max="100" step="1">
+            <button class="btn dark" id="bkNow">Crear copia ahora</button>
+          </div>
+        </div>
+        <div id="bkList"></div>
+      </div>
+      <div class="aj-card">
+        <div class="sec-h"><h4>Papelera</h4><span class="pill gray" id="papCount">vacía</span></div>
+        <div class="aj-row">
+          <div class="txt"><b>Borrar automáticamente tras</b><span>Días que se conservan los envíos eliminados antes de borrarlos definitivamente.</span></div>
+          <div style="display:flex;gap:8px;align-items:center">
+            <input id="papDias" class="inp inp-mini" type="number" min="1" max="365" step="1">
+            <button class="btn danger" id="papVaciar">Vaciar papelera</button>
+          </div>
+        </div>
+        <div id="papList"></div>
+      </div>
+      <div class="aj-card solo-pc">
+        <div class="sec-h"><h4>Atajos de teclado y arrastrar</h4></div>
+        <div class="atajos">
+          <span><kbd>Ctrl</kbd>+<kbd>N</kbd> Nuevo envío</span>
+          <span><kbd>Ctrl</kbd>+<kbd>K</kbd> o <kbd>/</kbd> Buscar</span>
+          <span><kbd>Ctrl</kbd>+<kbd>S</kbd> Guardar</span>
+          <span><kbd>Ctrl</kbd>+<kbd>Z</kbd> Deshacer</span>
+          <span><kbd>Esc</kbd> Cerrar</span>
+          <span>Suelta imágenes o JSON en la ventana</span>
         </div>
       </div>
       <div class="aj-card">

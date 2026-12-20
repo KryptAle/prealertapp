@@ -85,6 +85,7 @@ pub struct EnvioRow {
     pub prealertado: bool,
     pub prealerta_fecha: String,
     pub archivado: bool,
+    pub eliminado_en: String,
     pub fingerprint: String,
 }
 
@@ -96,6 +97,7 @@ pub struct ProductoRow {
     pub nombre: String,
     pub valor: Option<f64>,
     pub cant: Option<f64>,
+    pub venta: Option<f64>,
     pub orden: i64,
     pub imagen_hash: Option<String>,
     pub fingerprint: String,

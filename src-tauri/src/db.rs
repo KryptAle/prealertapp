@@ -55,6 +55,7 @@ CREATE TABLE IF NOT EXISTS envios (
     prealertado     INTEGER NOT NULL DEFAULT 0,
     prealerta_fecha TEXT NOT NULL DEFAULT '',
     archivado       INTEGER NOT NULL DEFAULT 0,
+    eliminado_en    TEXT NOT NULL DEFAULT '',
     fingerprint     TEXT NOT NULL DEFAULT '',
     updated_at      TEXT NOT NULL DEFAULT '',
     updated_seq     INTEGER NOT NULL DEFAULT 0,
@@ -67,6 +68,7 @@ CREATE TABLE IF NOT EXISTS productos (
     nombre      TEXT NOT NULL DEFAULT '',
     valor       REAL,
     cant        REAL,
+    venta       REAL,
     orden       INTEGER NOT NULL DEFAULT 0,
     imagen_hash TEXT,
     fingerprint TEXT NOT NULL DEFAULT '',
@@ -150,6 +152,11 @@ fn migrate(conn: &Connection) -> Result<()> {
         [],
     );
     let _ = conn.execute("ALTER TABLE envios ADD COLUMN volumen REAL", []);
+    let _ = conn.execute(
+        "ALTER TABLE envios ADD COLUMN eliminado_en TEXT NOT NULL DEFAULT ''",
+        [],
+    );
+    let _ = conn.execute("ALTER TABLE productos ADD COLUMN venta REAL", []);
     Ok(())
 }
 
@@ -229,6 +236,7 @@ fn envio_fingerprint(e: &Envio) -> String {
         e.prealertado.to_string(),
         e.prealerta_fecha.clone(),
         e.archivado.to_string(),
+        e.eliminado_en.clone(),
     ])
 }
 
@@ -237,6 +245,7 @@ fn producto_fingerprint(p: &Producto, hash: Option<&str>) -> String {
         p.nombre.clone(),
         format!("{:?}", p.valor),
         format!("{:?}", p.cant),
+        format!("{:?}", p.venta),
         hash.unwrap_or("").to_string(),
     ])
 }
@@ -283,9 +292,9 @@ pub fn save_state(conn: &mut Connection, blobs_dir: &Path, doc: &AppStateDoc) ->
                     fecha_pedido, fecha_casillero, fecha_envio, fecha_entrega,
                     peso, volumen, costo_usd, tasa_bcv, tasa_usdt, notas,
                     prealertado, prealerta_fecha,
-                    fingerprint, updated_at, updated_seq, archivado, deleted
+                    fingerprint, updated_at, updated_seq, archivado, eliminado_en, deleted
                  ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10,
-                           ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, 0)
+                           ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, 0)
                  ON CONFLICT(id) DO UPDATE SET
                     code = excluded.code, tracking = excluded.tracking,
                     casillero = excluded.casillero, tienda = excluded.tienda,
@@ -300,6 +309,7 @@ pub fn save_state(conn: &mut Connection, blobs_dir: &Path, doc: &AppStateDoc) ->
                     notas = excluded.notas, prealertado = excluded.prealertado,
                     prealerta_fecha = excluded.prealerta_fecha,
                     archivado = excluded.archivado,
+                    eliminado_en = excluded.eliminado_en,
                     fingerprint = excluded.fingerprint,
                     updated_at = excluded.updated_at,
                     updated_seq = excluded.updated_seq,
@@ -326,7 +336,8 @@ pub fn save_state(conn: &mut Connection, blobs_dir: &Path, doc: &AppStateDoc) ->
                     fp,
                     now,
                     seq,
-                    i64::from(e.archivado)
+                    i64::from(e.archivado),
+                    e.eliminado_en
                 ],
             )?;
             cambios += 1;
@@ -362,12 +373,12 @@ pub fn save_state(conn: &mut Connection, blobs_dir: &Path, doc: &AppStateDoc) ->
                 hashes_imagen.insert(p.id.clone(), hash.clone());
                 tx.execute(
                     "INSERT INTO productos (
-                        id, envio_id, nombre, valor, cant, orden, imagen_hash,
+                        id, envio_id, nombre, valor, cant, venta, orden, imagen_hash,
                         fingerprint, updated_at, updated_seq, deleted
-                     ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, 0)
+                     ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, 0)
                      ON CONFLICT(id) DO UPDATE SET
                         envio_id = excluded.envio_id, nombre = excluded.nombre,
-                        valor = excluded.valor, cant = excluded.cant,
+                        valor = excluded.valor, cant = excluded.cant, venta = excluded.venta,
                         orden = excluded.orden, imagen_hash = excluded.imagen_hash,
                         fingerprint = excluded.fingerprint,
                         updated_at = excluded.updated_at,
@@ -379,6 +390,7 @@ pub fn save_state(conn: &mut Connection, blobs_dir: &Path, doc: &AppStateDoc) ->
                         p.nombre,
                         p.valor,
                         p.cant,
+                        p.venta,
                         orden as i64,
                         hash,
                         pfp,
@@ -624,7 +636,7 @@ pub fn load_state(conn: &Connection, blobs_dir: &Path) -> Result<Option<AppState
             "SELECT id, code, tracking, casillero, tienda, tipo,
                     fecha_pedido, fecha_casillero, fecha_envio, fecha_entrega,
                     peso, volumen, costo_usd, tasa_bcv, tasa_usdt, notas,
-                    prealertado, prealerta_fecha, archivado
+                    prealertado, prealerta_fecha, archivado, eliminado_en
              FROM envios
              WHERE deleted = 0
              ORDER BY fecha_pedido DESC, code DESC",
@@ -650,6 +662,7 @@ pub fn load_state(conn: &Connection, blobs_dir: &Path) -> Result<Option<AppState
                 prealertado: r.get::<_, i64>(16)? != 0,
                 prealerta_fecha: r.get(17)?,
                 archivado: r.get::<_, i64>(18)? != 0,
+                eliminado_en: r.get(19)?,
                 productos: Vec::new(),
             })
         })?;
@@ -665,7 +678,7 @@ pub fn load_state(conn: &Connection, blobs_dir: &Path) -> Result<Option<AppState
 
     {
         let mut stmt = conn.prepare(
-            "SELECT envio_id, id, nombre, valor, cant, imagen_hash
+            "SELECT envio_id, id, nombre, valor, cant, venta, imagen_hash
              FROM productos WHERE deleted = 0
              ORDER BY envio_id, orden",
         )?;
@@ -676,11 +689,12 @@ pub fn load_state(conn: &Connection, blobs_dir: &Path) -> Result<Option<AppState
                 r.get::<_, String>(2)?,
                 r.get::<_, Option<f64>>(3)?,
                 r.get::<_, Option<f64>>(4)?,
-                r.get::<_, Option<String>>(5)?,
+                r.get::<_, Option<f64>>(5)?,
+                r.get::<_, Option<String>>(6)?,
             ))
         })?;
         for row in rows {
-            let (envio_id, id, nombre, valor, cant, hash) = row?;
+            let (envio_id, id, nombre, valor, cant, venta, hash) = row?;
             // El tipo se busca en la tabla local; si el blob llegó de otro equipo
             // todavía no está ahí, así que se deduce de los bytes.
             let imagen = hash
@@ -698,6 +712,7 @@ pub fn load_state(conn: &Connection, blobs_dir: &Path) -> Result<Option<AppState
                     nombre,
                     valor,
                     cant,
+                    venta,
                     imagen,
                 });
             }
@@ -807,7 +822,7 @@ pub fn export_ops(conn: &Connection, after_seq: i64, limit: usize) -> Result<Vec
             "SELECT id, code, tracking, casillero, tienda, tipo, fecha_pedido, fecha_casillero,
                     fecha_envio, fecha_entrega, peso, volumen, costo_usd, tasa_bcv, tasa_usdt, notas,
                     prealertado, prealerta_fecha, fingerprint, updated_at, updated_seq,
-                    device_id, deleted, archivado
+                    device_id, deleted, archivado, eliminado_en
              FROM envios WHERE updated_seq > ?1 ORDER BY updated_seq LIMIT ?2",
         )?;
         let rows = stmt.query_map(params![after_seq, lim], |r| {
@@ -832,6 +847,7 @@ pub fn export_ops(conn: &Connection, after_seq: i64, limit: usize) -> Result<Vec
                 prealerta_fecha: r.get(17)?,
                 fingerprint: r.get(18)?,
                 archivado: r.get::<_, i64>(23)? != 0,
+                eliminado_en: r.get(24)?,
             };
             Ok(RemoteOp {
                 entity: Entity::Envio,
@@ -850,7 +866,7 @@ pub fn export_ops(conn: &Connection, after_seq: i64, limit: usize) -> Result<Vec
 
     {
         let mut stmt = conn.prepare(
-            "SELECT id, envio_id, nombre, valor, cant, orden, imagen_hash, fingerprint,
+            "SELECT id, envio_id, nombre, valor, cant, venta, orden, imagen_hash, fingerprint,
                     updated_at, updated_seq, device_id, deleted
              FROM productos WHERE updated_seq > ?1 ORDER BY updated_seq LIMIT ?2",
         )?;
@@ -861,17 +877,18 @@ pub fn export_ops(conn: &Connection, after_seq: i64, limit: usize) -> Result<Vec
                 nombre: r.get(2)?,
                 valor: r.get(3)?,
                 cant: r.get(4)?,
-                orden: r.get(5)?,
-                imagen_hash: r.get(6)?,
-                fingerprint: r.get(7)?,
+                venta: r.get(5)?,
+                orden: r.get(6)?,
+                imagen_hash: r.get(7)?,
+                fingerprint: r.get(8)?,
             };
             Ok(RemoteOp {
                 entity: Entity::Producto,
                 id: data.id.clone(),
-                updated_at: r.get(8)?,
-                updated_seq: r.get(9)?,
-                device_id: r.get(10)?,
-                deleted: r.get::<_, i64>(11)? != 0,
+                updated_at: r.get(9)?,
+                updated_seq: r.get(10)?,
+                device_id: r.get(11)?,
+                deleted: r.get::<_, i64>(12)? != 0,
                 data: serde_json::to_value(data).unwrap_or(serde_json::Value::Null),
             })
         })?;
@@ -1009,8 +1026,8 @@ pub fn apply_ops(conn: &mut Connection, ops: &[RemoteOp]) -> Result<MergeReport>
                      (id, code, tracking, casillero, tienda, tipo, fecha_pedido, fecha_casillero,
                       fecha_envio, fecha_entrega, peso, volumen, costo_usd, tasa_bcv, tasa_usdt, notas,
                       prealertado, prealerta_fecha, fingerprint, updated_at, updated_seq,
-                      device_id, deleted, archivado)
-                     VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19,?20,?21,?22,?23,?24)",
+                      device_id, deleted, archivado, eliminado_en)
+                     VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19,?20,?21,?22,?23,?24,?25)",
                     params![
                         d.id, d.code, d.tracking, d.casillero, d.tienda, d.tipo,
                         d.fecha_pedido, d.fecha_casillero, d.fecha_envio, d.fecha_entrega,
@@ -1018,7 +1035,8 @@ pub fn apply_ops(conn: &mut Connection, ops: &[RemoteOp]) -> Result<MergeReport>
                         i64::from(d.prealertado), d.prealerta_fecha, d.fingerprint,
                         op.updated_at, op.updated_seq, op.device_id,
                         i64::from(op.deleted),
-                        i64::from(d.archivado)
+                        i64::from(d.archivado),
+                        d.eliminado_en
                     ],
                 )?;
             }
@@ -1026,11 +1044,11 @@ pub fn apply_ops(conn: &mut Connection, ops: &[RemoteOp]) -> Result<MergeReport>
                 let d: ProductoRow = serde_json::from_value(op.data.clone())?;
                 tx.execute(
                     "INSERT OR REPLACE INTO productos
-                     (id, envio_id, nombre, valor, cant, orden, imagen_hash, fingerprint,
+                     (id, envio_id, nombre, valor, cant, venta, orden, imagen_hash, fingerprint,
                       updated_at, updated_seq, device_id, deleted)
-                     VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12)",
+                     VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13)",
                     params![
-                        d.id, d.envio_id, d.nombre, d.valor, d.cant, d.orden, d.imagen_hash,
+                        d.id, d.envio_id, d.nombre, d.valor, d.cant, d.venta, d.orden, d.imagen_hash,
                         d.fingerprint, op.updated_at, op.updated_seq, op.device_id,
                         i64::from(op.deleted)
                     ],

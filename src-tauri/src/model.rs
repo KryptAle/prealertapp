@@ -34,6 +34,7 @@ pub struct Producto {
     pub nombre: String,
     pub valor: Option<f64>,
     pub cant: Option<f64>,
+    pub venta: Option<f64>,
     pub imagen: String,
 }
 
@@ -60,6 +61,7 @@ pub struct Envio {
     pub prealertado: bool,
     pub prealerta_fecha: String,
     pub archivado: bool,
+    pub eliminado_en: String,
     pub productos: Vec<Producto>,
 }
 

@@ -255,6 +255,117 @@ fn export_json(path: String, contents: String) -> std::result::Result<String, St
     Ok(path)
 }
 
+/* ------------------------- copias de seguridad ------------------------- */
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct BackupInfo {
+    name: String,
+    bytes: u64,
+    modified_ms: u64,
+}
+
+fn carpeta_backups(app: &tauri::AppHandle) -> std::result::Result<PathBuf, String> {
+    let dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| e.to_string())?
+        .join("backups");
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    Ok(dir)
+}
+
+fn nombre_backup_valido(nombre: &str) -> bool {
+    !nombre.is_empty()
+        && nombre.len() <= 90
+        && nombre.ends_with(".json")
+        && !nombre.contains("..")
+        && nombre
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '-' || c == '_')
+}
+
+fn listar_backups(dir: &std::path::Path) -> Vec<BackupInfo> {
+    let mut out = Vec::new();
+    if let Ok(rd) = std::fs::read_dir(dir) {
+        for ent in rd.flatten() {
+            let name = ent.file_name().to_string_lossy().to_string();
+            if !nombre_backup_valido(&name) {
+                continue;
+            }
+            if let Ok(meta) = ent.metadata() {
+                if !meta.is_file() {
+                    continue;
+                }
+                let modified_ms = meta
+                    .modified()
+                    .ok()
+                    .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                    .map(|d| d.as_millis() as u64)
+                    .unwrap_or(0);
+                out.push(BackupInfo {
+                    name,
+                    bytes: meta.len(),
+                    modified_ms,
+                });
+            }
+        }
+    }
+    out.sort_by(|a, b| b.name.cmp(&a.name));
+    out
+}
+
+#[tauri::command]
+fn backup_write(
+    app: tauri::AppHandle,
+    name: String,
+    contents: String,
+    keep: usize,
+) -> std::result::Result<Vec<BackupInfo>, String> {
+    if !nombre_backup_valido(&name) {
+        return Err("nombre de copia inválido".into());
+    }
+    let dir = carpeta_backups(&app)?;
+    std::fs::write(dir.join(&name), contents.as_bytes()).map_err(|e| e.to_string())?;
+    let mut lista = listar_backups(&dir);
+    let limite = keep.clamp(1, 100);
+    if lista.len() > limite {
+        for viejo in lista.iter().skip(limite) {
+            let _ = std::fs::remove_file(dir.join(&viejo.name));
+        }
+        lista = listar_backups(&dir);
+    }
+    Ok(lista)
+}
+
+#[tauri::command]
+fn backup_list(app: tauri::AppHandle) -> std::result::Result<Vec<BackupInfo>, String> {
+    let dir = carpeta_backups(&app)?;
+    Ok(listar_backups(&dir))
+}
+
+#[tauri::command]
+fn backup_read(app: tauri::AppHandle, name: String) -> std::result::Result<String, String> {
+    if !nombre_backup_valido(&name) {
+        return Err("nombre de copia inválido".into());
+    }
+    let dir = carpeta_backups(&app)?;
+    std::fs::read_to_string(dir.join(&name)).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn backup_delete(
+    app: tauri::AppHandle,
+    name: String,
+) -> std::result::Result<Vec<BackupInfo>, String> {
+    if !nombre_backup_valido(&name) {
+        return Err("nombre de copia inválido".into());
+    }
+    let dir = carpeta_backups(&app)?;
+    let _ = std::fs::remove_file(dir.join(&name));
+    Ok(listar_backups(&dir))
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 
 
@@ -291,6 +402,10 @@ pub fn run() {
             sync_run,
             sync_test,
             export_json,
+            backup_write,
+            backup_list,
+            backup_read,
+            backup_delete,
             tasas_del_dia,
             salir_app
         ])

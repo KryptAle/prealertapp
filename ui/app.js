@@ -168,16 +168,152 @@ function normalize(d){
     if (!e.code) e.code = e.id || 'ENV-000';
     if (!e.id || /^ENV-\d+$/.test(e.id)) e.id = newId();
     if (!Array.isArray(e.productos)) e.productos = [];
-    for (const p of e.productos){ if (!p.id) p.id = newId(); }
+    for (const p of e.productos){
+      if (!p.id) p.id = newId();
+      if (p.venta === undefined) p.venta = null;
+    }
     if (e.prealertado == null) e.prealertado = false;
     if (!e.tipo) e.tipo = 'Sin definir';
     if (e.volumen === undefined) e.volumen = null;
     for (const p of e.productos){ if (!p.imagen) p.imagen = ''; }
     if (typeof e.archivado !== 'boolean') e.archivado = false;
+    if (typeof e.eliminadoEn !== 'string') e.eliminadoEn = '';
     if (!e.fechaTasa) e.fechaTasa = e.fechaCasillero || '';
   }
   return d;
 }
+
+/* ------------------------- ajustes locales y utilidades ------------------------- */
+function cfgGet(clave, defecto){
+  try { const raw = localStorage.getItem(clave); return raw == null ? defecto : JSON.parse(raw); }
+  catch (e) { return defecto; }
+}
+function cfgSet(clave, val){ try { localStorage.setItem(clave, JSON.stringify(val)); } catch (e) {} }
+let avisosCfg = Object.assign({ activo:false, dias:15, hora:9 }, cfgGet('prealertapp.avisos', {}));
+let repartoFleteCfg = cfgGet('prealertapp.reparto', 'valor');
+if (!['valor','cantidad','iguales'].includes(repartoFleteCfg)) repartoFleteCfg = 'valor';
+let backupCfg = Object.assign({ auto:true, keep:7, last:'' }, cfgGet('prealertapp.backup', {}));
+let papeleraCfg = Object.assign({ dias:30 }, cfgGet('prealertapp.papelera', {}));
+
+function enviosActivos(){ return state.envios.filter(e => !e.eliminadoEn); }
+function enviosPapelera(){ return state.envios.filter(e => !!e.eliminadoEn); }
+
+/* Historial local por envío (se guarda en este equipo) */
+let histCache = null;
+function histAll(){
+  if (!histCache){
+    histCache = cfgGet('prealertapp.hist', {});
+    if (!histCache || typeof histCache !== 'object' || Array.isArray(histCache)) histCache = {};
+  }
+  return histCache;
+}
+function historialDe(id){ return histAll()[id] || []; }
+function fmtTimestamp(iso){
+  try {
+    const d = new Date(iso);
+    if (isNaN(d.getTime())) return String(iso || '');
+    return d.toLocaleDateString('es-VE', { day:'2-digit', month:'2-digit', year:'numeric' }) + ' ' +
+      d.toLocaleTimeString('es-VE', { hour:'2-digit', minute:'2-digit' });
+  } catch (e) { return String(iso || ''); }
+}
+function historialItemsHtml(id){
+  const arr = historialDe(id);
+  if (!arr.length) return `<div class="hist-vacio">Sin cambios registrados en este equipo.</div>`;
+  return `<ul class="hist-list">${arr.slice().reverse().slice(0, 40).map(h =>
+    `<li><time>${esc(fmtTimestamp(h.t))}</time><span>${esc(h.m || '')}</span></li>`).join('')}</ul>${arr.length > 40 ? '<div class="hist-vacio">Mostrando los últimos 40 cambios.</div>' : ''}`;
+}
+function refrescarHistDOM(id){
+  try {
+    const host = document.querySelector(`[data-hist="${CSS.escape(id)}"]`);
+    if (host) host.innerHTML = historialItemsHtml(id);
+  } catch (e) {}
+}
+function registrarHist(id, msg){
+  try {
+    if (!id || !msg) return;
+    const all = histAll();
+    const arr = all[id] || (all[id] = []);
+    arr.push({ t: new Date().toISOString(), m: String(msg) });
+    if (arr.length > 80) arr.splice(0, arr.length - 80);
+    cfgSet('prealertapp.hist', all);
+    refrescarHistDOM(id);
+  } catch (e) {}
+}
+
+/* Reparto del costo de envío entre los productos */
+function metodoReparto(){ return ['valor','cantidad','iguales'].includes(repartoFleteCfg) ? repartoFleteCfg : 'valor'; }
+function repartoFletePorEnvio(e){
+  const prods = e.productos || [];
+  if (!prods.length) return [];
+  const flete = costoUsdt(e);
+  if (!(flete > 0)) return prods.map(() => 0);
+  const metodo = metodoReparto();
+  let w;
+  if (metodo === 'cantidad') w = prods.map(p => num(p.cant) || 1);
+  else if (metodo === 'iguales') w = prods.map(() => 1);
+  else w = prods.map(p => { const v = num(p.valor) * (num(p.cant) || 1); return v > 0 ? v : 0; });
+  let total = w.reduce((a, b) => a + b, 0);
+  if (!(total > 0)) { w = prods.map(() => 1); total = prods.length; }
+  return w.map(x => flete * x / total);
+}
+function costoRealProducto(p, reparto){
+  return num(p.valor) * (num(p.cant) || 1) + num(reparto);
+}
+function ventaTotalProducto(p){ return num(p.venta) * (num(p.cant) || 1); }
+function gananciaEnvio(e){
+  const rep = repartoFletePorEnvio(e);
+  return (e.productos || []).reduce((a, p, i) => {
+    const venta = ventaTotalProducto(p);
+    if (!(venta > 0)) return a;
+    return a + venta - costoRealProducto(p, rep[i]);
+  }, 0);
+}
+
+/* Validaciones */
+function erroresFechas(e){
+  const out = [];
+  const p = dparse(e.fechaPedido), c = dparse(e.fechaCasillero), v = dparse(e.fechaEnvio), k = dparse(e.fechaEntrega);
+  if (p && c && c < p) out.push('La llegada al casillero es anterior al pedido.');
+  if (p && v && v < p) out.push('El envío a VZLA es anterior al pedido.');
+  if (c && v && v < c) out.push('El envío a VZLA es anterior a la llegada al casillero.');
+  if (c && k && k < c) out.push('La entrega es anterior a la llegada al casillero.');
+  if (v && k && k < v) out.push('La entrega es anterior al envío a VZLA.');
+  if (p && k && k < p) out.push('La entrega es anterior al pedido.');
+  return out;
+}
+function duplicadoTracking(e){
+  const t = String(e.tracking || '').trim().toLowerCase();
+  if (!t) return null;
+  return enviosActivos().find(x => x.id !== e.id && String(x.tracking || '').trim().toLowerCase() === t) || null;
+}
+function sugerenciaCasillero(){
+  const counts = {};
+  for (const e of enviosActivos()){
+    const c = e.casillero || '';
+    if (c && c !== 'Sin registrar') counts[c] = (counts[c] || 0) + 1;
+  }
+  const mejor = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];
+  if (mejor) return mejor[0];
+  const d = (state.direcciones || [])[0];
+  return d ? d.nombre : '';
+}
+function extraerTracking(txt){
+  const s = String(txt || '').trim();
+  if (!s) return '';
+  const m = s.match(/\b[A-Z0-9]{8,}\b/i);
+  if (m) return m[0];
+  const n = s.match(/\b\d{6,}\b/);
+  if (n) return n[0];
+  if (s.length <= 40 && !/\s/.test(s)) return s;
+  return '';
+}
+const FD_LBL = {
+  fechaPedido: 'Pedido',
+  fechaCasillero: 'Llegada al casillero',
+  fechaEnvio: 'Enviado a VZLA',
+  fechaEntrega: 'Recibido en VZLA',
+  fechaTasa: 'Fecha de tasa'
+};
 const TAURI = typeof window !== 'undefined' && window.__TAURI__ && window.__TAURI__.core;
 try {
   if (typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent || '') && document.documentElement && document.documentElement.classList) {
@@ -228,6 +364,7 @@ function save(){
     try { localStorage.setItem('prealertapp.pending', '1'); } catch (e) {}
     updateSyncBadge();
     programarSync();
+    programarAvisos();
   }, 250);
 }
 
@@ -239,6 +376,7 @@ async function flushSave(){
   try { localStorage.setItem('prealertapp.pending', '1'); } catch (e) {}
   updateSyncBadge();
   programarSync();
+  programarAvisos();
 }
 
 /// Tras cualquier cambio, sincroniza solo unos segundos después. Los botones
@@ -372,7 +510,7 @@ function casilleroNombres(){
 }
 
 function valoresCasillero(){
-  const usados = state.envios.map(e => e.casillero || 'Sin registrar');
+  const usados = enviosActivos().map(e => e.casillero || 'Sin registrar');
   return [...new Set(usados.concat(casilleroNombres()))].sort((a,b) => a.localeCompare(b));
 }
 
@@ -558,6 +696,7 @@ function tabMatch(e, id){
 function visible(){
   const q = query.trim().toLowerCase();
   let list = state.envios.filter(e => {
+    if (e.eliminadoEn) return false;
     if (view === 'archivados') { if (!e.archivado) return false; }
     else if (e.archivado) return false;
     if (!tabMatch(e, tab)) return false;
@@ -579,7 +718,7 @@ function visible(){
 /* ---------------- render ---------------- */
 function renderTabs(){
   $('#tabs').innerHTML = TABS.map(t => {
-    const universo = state.envios.filter(e => view === 'archivados' ? e.archivado : !e.archivado);
+    const universo = state.envios.filter(e => !e.eliminadoEn && (view === 'archivados' ? e.archivado : !e.archivado));
     const n = t.id === 'all' ? universo.length : universo.filter(e => tabMatch(e,t.id)).length;
     return `<button class="tab ${tab===t.id?'on':''}" data-tab="${t.id}">
       ${t.label}<span class="badge${t.id==='all'?'':' '+t.tone}">${n}</span></button>`;
@@ -803,6 +942,7 @@ function abrirVolModal(id){
     if (ev.target.closest('#volQuitar')){
       const snap = JSON.stringify(state);
       e.volumen = null; volCacheSet(id, null);
+      registrarHist(e.id, 'Volumen quitado');
       save(); cerrarVolModal(); refreshSheet(); refreshRow(e.id);
       ofrecerDeshacer('Volumen quitado', snap);
       return;
@@ -813,6 +953,7 @@ function abrirVolModal(id){
       const snap = JSON.stringify(state);
       e.volumen = Math.round(r.m3 * 1e6) / 1e6;
       volCacheSet(id, { a: r.a, l: r.l, w: r.w, u: r.u, mostrar: q('#volMostrar').value });
+      registrarHist(e.id, 'Volumen guardado: ' + volLabel(e).txt);
       save(); cerrarVolModal(); refreshSheet(); refreshRow(e.id);
       ofrecerDeshacer('Volumen guardado: ' + volLabel(e).txt, snap);
     }
@@ -845,7 +986,13 @@ function panelHtml(e){
       <h4>Paquete <span class="pill ${tone} p-pill" data-pill-paquete>${esc(st)}</span></h4>
       <div class="fields">
         <div class="field f-wide"><label>Tracking</label>
-          <input class="mono" data-f="tracking" value="${esc(e.tracking||'')}" placeholder="Número de guía del courier" spellcheck="false" autocomplete="off"></div>
+          <div class="trk-row">
+            <input class="mono" data-f="tracking" value="${esc(e.tracking||'')}" placeholder="Número de guía del courier" spellcheck="false" autocomplete="off">
+            <button type="button" class="btn sm dark trk-scan" data-scan title="Escanear código de barras" aria-label="Escanear código">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2M8 8v8M11 8v8M14 8v8M17 8v8"/></svg>
+            </button>
+          </div>
+          <div class="aviso" data-trk-warn></div></div>
         <div class="field"><label>Casillero</label>
           <select data-f="casillero">${casilleroOpciones(e.casillero).map(c => `<option ${c===e.casillero?'selected':''}>${esc(c)}</option>`).join('')}</select></div>
         <div class="field"><label>Marketplace</label>
@@ -860,6 +1007,7 @@ function panelHtml(e){
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
           </button></div>
       </div>
+      <div class="aviso sug" data-sug></div>
     </div>
 
     <div class="pblk">
@@ -875,6 +1023,7 @@ function panelHtml(e){
             </div>
           </div>`).join('')}
       </div>
+      <div class="aviso" data-warn></div>
     </div>
 
     <div class="pblk">
@@ -926,10 +1075,26 @@ function panelHtml(e){
         <button class="del" data-act="delprod" data-id="${esc(e.id)}" data-del="${i}" title="Quitar">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
             </button>
+            <div class="prod-meta">
+              <label>Venta unit. (USDT)
+                <input class="num" data-pf="venta" type="number" step="0.01" min="0" value="${p.venta ?? ''}" placeholder="0.00">
+              </label>
+              <span>Flete: <b data-pc="flete">—</b></span>
+              <span>Costo real: <b data-pc="costo">—</b></span>
+              <span>Ganancia: <b data-pc="gan">—</b></span>
+            </div>
           </div>`;
         }).join('') : `<div style="padding:14px 2px;color:var(--faint);font-size:13px">Sin productos cargados.</div>`}
       </div>
       <div class="ptotal"><span>Total en productos</span><b data-s="total">${fmtUsd(total)}</b></div>
+      <div class="ptotal"><span>Costo total real (productos + envío)</span><b data-s="totalReal">${fmtUsd(total + (cU || 0))}</b></div>
+      <div class="ptotal"><span>Ganancia estimada (según venta)</span><b data-s="ganancia">${
+        prods.some(p => num(p.venta) > 0) ? fmtUsd(gananciaEnvio(e)) : '—'}</b></div>
+    </div>
+
+    <div class="sec">
+      <div class="sec-h"><h4>Historial</h4></div>
+      <div data-hist="${esc(e.id)}">${historialItemsHtml(e.id)}</div>
     </div>
 
     <div class="sec">
@@ -986,7 +1151,7 @@ function renderBulk(){
   if (w) w.textContent = n === 1 ? 'envío' : 'envíos';
   const tot = $('#bulkTotals');
   if (tot){
-    const sel = state.envios.filter(e => checked.has(e.id));
+    const sel = enviosActivos().filter(e => checked.has(e.id));
     const prods = sel.reduce((a,e) => a + (e.productos||[]).length, 0);
     const valor = sel.reduce((a,e) => a + valorEnvio(e), 0);
     const envio = sel.reduce((a,e) => a + (num(e.costoUsd) || 0), 0);
@@ -1051,32 +1216,78 @@ function bars(rows){  const max = Math.max(1, ...rows.map(r => r.value));
     <b>${r.display || fmtUsd(r.value)}</b>
   </div>`).join('') || `<div style="color:var(--faint);font-size:13px">Sin datos.</div>`;
 }
-function renderResumen(){
-  const total = state.envios.reduce((a,e) => a + valorEnvio(e), 0);
-  const enCas = state.envios.filter(e => statusOf(e) === 'En casillero (listo)');
+function promedioDias(arr){
+  if (!arr.length) return null;
+  return arr.reduce((a, b) => a + b, 0) / arr.length;
+}
+function fmtPromedioDias(v){
+  if (v == null) return '—';
+  return (Math.round(v * 10) / 10).toLocaleString('es-VE', { maximumFractionDigits: 1 }) + ' d';
+}
+function resumenDatos(lista){
+  const activos = (lista || enviosActivos()).slice();
+  const total = activos.reduce((a,e) => a + valorEnvio(e), 0);
+  const enCas = activos.filter(e => statusOf(e) === 'En casillero (listo)');
   const valCas = enCas.reduce((a,e) => a + valorEnvio(e), 0);
-  const entr = state.envios.filter(e => statusOf(e) === 'Recibido en VZLA').length;
-  const prods = state.envios.reduce((a,e) => a + (e.productos||[]).length, 0);
-  const cUsd = state.envios.reduce((a,e) => a + (num(e.costoUsd) || 0), 0);
-  const cUsdt = state.envios.reduce((a,e) => a + (costoUsdt(e) || 0), 0);
-  const conCosto = state.envios.filter(e => num(e.costoUsd) > 0).length;
-
-  $('#kpiGrid').innerHTML = `
-    <div class="kpi"><small>Total comprado</small><b>${fmtUsd(total)}</b><i>${prods} productos</i></div>
-    <div class="kpi"><small>En casillero</small><b>${fmtUsd(valCas)}</b><i>${enCas.length} envíos esperando</i></div>
-    
-    <div class="kpi"><small>Costo de envío ($ BCV)</small><b>${fmtUsd(cUsd)}</b><i>${conCosto} envíos con costo</i></div>
-    <div class="kpi"><small>Costo de envío (USDT)</small><b>${fmtUsd(cUsdt)}</b><i>según la tasa de cada envío</i></div>`;
-
-  const cas = {};
-  for (const e of state.envios){
-    const k = e.casillero || 'Sin registrar';
-    cas[k] = cas[k] || { n:0, v:0 };
-    cas[k].n++; cas[k].v += valorEnvio(e);
+  const prods = activos.reduce((a,e) => a + (e.productos||[]).length, 0);
+  const fleteUsd = activos.reduce((a,e) => a + (num(e.costoUsd) || 0), 0);
+  const fleteUsdt = activos.reduce((a,e) => a + (costoUsdt(e) || 0), 0);
+  const conCosto = activos.filter(e => num(e.costoUsd) > 0).length;
+  const ventas = activos.reduce((a,e) => a + (e.productos||[]).reduce((x,p) => x + ventaTotalProducto(p), 0), 0);
+  const ganancia = activos.reduce((a,e) => a + gananciaEnvio(e), 0);
+  const etapas = { p_c: [], c_v: [], v_k: [], p_k: [] };
+  const byMes = {}, byCas = {}, byMk = {}, byEstado = {};
+  for (const e of activos){
+    const p = dparse(e.fechaPedido), c = dparse(e.fechaCasillero), v = dparse(e.fechaEnvio), k = dparse(e.fechaEntrega);
+    if (p && c) etapas.p_c.push(daysBetween(p, c));
+    if (c && v) etapas.c_v.push(daysBetween(c, v));
+    if (v && k) etapas.v_k.push(daysBetween(v, k));
+    if (p && k) etapas.p_k.push(daysBetween(p, k));
+    const mes = (e.fechaPedido || '').slice(0, 7) || 'Sin fecha';
+    const m = byMes[mes] || (byMes[mes] = { n:0, productos:0, valor:0, flete:0 });
+    m.n++; m.productos += (e.productos||[]).length; m.valor += valorEnvio(e); m.flete += (costoUsdt(e) || 0);
+    const kc = e.casillero || 'Sin registrar';
+    const cm = byCas[kc] || (byCas[kc] = { n:0, valor:0, flete:0, dias:[] });
+    cm.n++; cm.valor += valorEnvio(e); cm.flete += (costoUsdt(e) || 0);
+    const dc = diasCasillero(e); if (dc != null) cm.dias.push(dc);
+    const km = e.tienda || 'Sin registrar';
+    const mm = byMk[km] || (byMk[km] = { n:0, valor:0, flete:0 });
+    mm.n++; mm.valor += valorEnvio(e); mm.flete += (costoUsdt(e) || 0);
+    const st = statusOf(e); byEstado[st] = (byEstado[st] || 0) + 1;
   }
+  const umbralAtasco = 15;
+  const atascados = activos
+    .filter(e => statusOf(e) !== 'Recibido en VZLA')
+    .map(e => {
+      const ult = [e.fechaPedido, e.fechaCasillero, e.fechaEnvio].filter(Boolean).sort().pop();
+      const dias = ult ? daysBetween(dparse(ult), today()) : null;
+      return { e, dias };
+    })
+    .filter(x => x.dias != null && x.dias >= umbralAtasco)
+    .sort((a, b) => b.dias - a.dias);
+  return {
+    activos, total, enCas, valCas, prods, fleteUsd, fleteUsdt,
+    totalReal: total + fleteUsdt, conCosto, ventas, ganancia,
+    promedios: {
+      pedidoCasillero: promedioDias(etapas.p_c),
+      casilleroEnvio: promedioDias(etapas.c_v),
+      envioEntrega: promedioDias(etapas.v_k),
+      total: promedioDias(etapas.p_k)
+    },
+    byMes, byCas, byMk, byEstado, atascados, umbralAtasco
+  };
+}
+function renderResumen(){
+  const R = resumenDatos();
+  $('#kpiGrid').innerHTML = `
+    <div class="kpi"><small>Total comprado</small><b>${fmtUsd(R.total)}</b><i>${R.prods} productos</i></div>
+    <div class="kpi"><small>En casillero</small><b>${fmtUsd(R.valCas)}</b><i>${R.enCas.length} envíos esperando</i></div>
+    <div class="kpi"><small>Costo de envío ($ BCV)</small><b>${fmtUsd(R.fleteUsd)}</b><i>${R.conCosto} envíos con costo</i></div>
+    <div class="kpi"><small>Costo de envío (USDT)</small><b>${fmtUsd(R.fleteUsdt)}</b><i>según la tasa de cada envío</i></div>
+    <div class="kpi"><small>Costo total real</small><b>${fmtUsd(R.totalReal)}</b><i>productos + envío (USDT)</i></div>
+    <div class="kpi"><small>Ganancia estimada</small><b>${fmtUsd(R.ganancia)}</b><i>${R.ventas > 0 ? 'ventas ' + fmtUsd(R.ventas) : 'sin precios de venta'}</i></div>`;
 
-  // dona: cantidad de envíos por casillero
-  const donutItems = Object.entries(cas)
+  const donutItems = Object.entries(R.byCas)
     .map(([k, v], i) => ({ label: k, value: v.n, color: colorCasillero(k, i) }))
     .sort((a, b) => b.value - a.value);
   const totalEnvios = donutItems.reduce((a, b) => a + b.value, 0);
@@ -1086,28 +1297,498 @@ function renderResumen(){
   if (lHost) lHost.innerHTML = donutItems.map(it =>
     `<div class="lg"><i style="background:${it.color}"></i><span>${esc(it.label)}</span><b>${it.value}</b></div>`).join('');
 
-  $('#byCasillero').innerHTML = bars(Object.entries(cas).sort((a,b)=>b[1].v-a[1].v)
-    .map(([k,v]) => ({ label: k + '  ·  ' + v.n + ' envíos', value: v.v })));
-
-  $('#byEstado').innerHTML = bars(Object.entries(
-    state.envios.reduce((acc,e) => { const s = statusOf(e); acc[s] = (acc[s]||0)+1; return acc; }, {})
-  ).sort((a,b)=>b[1]-a[1]).map(([k,n]) => ({ label: k, value: n, display: String(n) })));
-
+  const byCas = $('#byCasillero');
+  if (byCas) byCas.innerHTML = bars(Object.entries(R.byCas).sort((a,b)=>b[1].valor-a[1].valor)
+    .map(([k,v]) => ({ label: k + '  ·  ' + v.n + ' envíos', value: v.valor })));
+  const byEstado = $('#byEstado');
+  if (byEstado) byEstado.innerHTML = bars(Object.entries(R.byEstado).sort((a,b)=>b[1]-a[1])
+    .map(([k,n]) => ({ label: k, value: n, display: String(n) })));
   const anios = {};
-  for (const e of state.envios){
+  for (const e of R.activos){
     const y = (e.fechaPedido||'').slice(0,4) || '—';
     anios[y] = (anios[y]||0) + valorEnvio(e);
   }
-  $('#byAnio').innerHTML = bars(Object.entries(anios).sort().map(([k,v]) => ({ label: k, value: v })));
+  const byAnio = $('#byAnio');
+  if (byAnio) byAnio.innerHTML = bars(Object.entries(anios).sort().map(([k,v]) => ({ label: k, value: v })));
+
+  const prom = $('#promedios');
+  if (prom) prom.innerHTML = `
+    <div class="stat"><b>${fmtPromedioDias(R.promedios.pedidoCasillero)}</b><small>Pedido → casillero</small></div>
+    <div class="stat"><b>${fmtPromedioDias(R.promedios.casilleroEnvio)}</b><small>Casillero → envío</small></div>
+    <div class="stat"><b>${fmtPromedioDias(R.promedios.envioEntrega)}</b><small>Envío → entrega</small></div>
+    <div class="stat"><b>${fmtPromedioDias(R.promedios.total)}</b><small>Total pedido → recibido</small></div>`;
+
+  const byMes = $('#byMes');
+  if (byMes) byMes.innerHTML = bars(Object.entries(R.byMes).sort((a,b)=>a[0].localeCompare(b[0]))
+    .map(([k,v]) => ({ label: k + '  ·  ' + v.n + ' envíos', value: v.valor + v.flete })));
+
+  const byMk = $('#byMarketplace');
+  if (byMk) byMk.innerHTML = bars(Object.entries(R.byMk).sort((a,b)=>b[1].valor-a[1].valor).slice(0, 8)
+    .map(([k,v]) => ({ label: k + '  ·  ' + v.n + ' envíos', value: v.valor })));
+
+  const comp = $('#compCasillero');
+  if (comp){
+    const filas = Object.entries(R.byCas).sort((a,b)=>b[1].valor-a[1].valor);
+    comp.innerHTML = filas.length ? `<table class="tabla"><thead><tr><th>Casillero</th><th>Envíos</th><th>Valor</th><th>Flete USDT</th><th>Días prom.</th></tr></thead><tbody>${
+      filas.map(([k,v]) => `<tr><td>${esc(k)}</td><td>${v.n}</td><td>${fmtUsd(v.valor)}</td><td>${fmtUsd(v.flete)}</td><td>${fmtPromedioDias(promedioDias(v.dias))}</td></tr>`).join('')
+    }</tbody></table>` : '<div class="vacio-lista">Sin datos.</div>';
+  }
+
+  const at = $('#atascados');
+  if (at){
+    at.innerHTML = R.atascados.length ? R.atascados.slice(0, 12).map(x => `
+      <div class="lista-item">
+        <div class="li-txt"><b>${esc(x.e.code || x.e.id)} · ${esc(x.e.tracking || 'sin tracking')}</b>
+          <span>${esc(statusOf(x.e))} · ${esc(x.e.casillero || 'Sin registrar')} · ${x.dias} d sin movimiento</span></div>
+        <button class="btn sm" data-abrir-envio="${esc(x.e.id)}">Abrir</button>
+      </div>`).join('') + (R.atascados.length > 12 ? `<div class="vacio-lista">+${R.atascados.length - 12} más</div>` : '')
+      : `<div class="vacio-lista">Sin envíos con más de ${R.umbralAtasco} días sin movimiento.</div>`;
+  }
 }
 
 function renderAjustes(){
-  const prods = state.envios.reduce((a,e) => a + (e.productos||[]).length, 0);
-  const conImg = state.envios.reduce((a,e) => a + (e.productos||[]).filter(p => p.imagen).length, 0);
-  const preal = state.envios.filter(e => e.prealertado).length;
-  $('#ajCount').textContent = state.envios.length + ' envíos';
-  $('#ajInfo').textContent = `${state.envios.length} envíos · ${prods} productos · ${conImg} con imagen · ${preal} prealertados. Guardado en este navegador.`;
+  const activos = enviosActivos();
+  const papelera = enviosPapelera();
+  const prods = activos.reduce((a,e) => a + (e.productos||[]).length, 0);
+  const conImg = activos.reduce((a,e) => a + (e.productos||[]).filter(p => p.imagen).length, 0);
+  const preal = activos.filter(e => e.prealertado).length;
+  const ajCount = $('#ajCount'); if (ajCount) ajCount.textContent = activos.length + ' envíos';
+  const ajInfo = $('#ajInfo');
+  if (ajInfo) ajInfo.textContent = `${activos.length} envíos · ${prods} productos · ${conImg} con imagen · ${preal} prealertados · ${papelera.length} en papelera.`;
+  pintarAjustes();
   syncLoad();
+}
+
+/* ---------------- ajustes: recordatorios, reparto, copias, papelera ---------------- */
+
+function pintarAjustes(){
+  const val = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+  const chk = (id, v) => { const el = document.getElementById(id); if (el) el.checked = !!v; };
+  chk('avOn', avisosCfg.activo);
+  val('avDias', avisosCfg.dias);
+  const avHora = document.getElementById('avHora');
+  if (avHora && !avHora.options.length){
+    avHora.innerHTML = Array.from({ length: 24 }, (_, h) => `<option value="${h}">${String(h).padStart(2, '0')}:00</option>`).join('');
+  }
+  val('avHora', avisosCfg.hora);
+  val('reparto', repartoFleteCfg);
+  chk('bkAuto', backupCfg.auto);
+  val('bkKeep', backupCfg.keep);
+  val('papDias', papeleraCfg.dias);
+  pintarPapelera();
+  cargarBackups();
+}
+
+function pintarPapelera(){
+  const host = document.getElementById('papList'); if (!host) return;
+  const arr = enviosPapelera().sort((a, b) => String(b.eliminadoEn).localeCompare(String(a.eliminadoEn)));
+  const cnt = document.getElementById('papCount');
+  if (cnt) cnt.textContent = arr.length ? arr.length + ' envío(s)' : 'vacía';
+  if (!arr.length){ host.innerHTML = '<div class="vacio-lista">La papelera está vacía.</div>'; return; }
+  host.innerHTML = arr.map(e => `<div class="lista-item"><div class="li-txt">
+      <b>${esc(e.code || e.id)} · ${esc(e.tracking || 'sin tracking')}</b>
+      <span>${esc(e.casillero || 'Sin registrar')} · en papelera desde ${esc(fmtTimestamp(e.eliminadoEn))}</span></div>
+      <div class="li-actions">
+        <button class="btn sm" data-restaurar="${esc(e.id)}">Restaurar</button>
+        <button class="btn sm danger" data-borrar-def="${esc(e.id)}">Borrar</button>
+      </div></div>`).join('');
+}
+function purgarPapelera(silencioso){
+  const dias = Math.max(1, Math.floor(num(papeleraCfg.dias) || 30));
+  const limite = Date.now() - dias * 86400000;
+  const antes = state.envios.length;
+  state.envios = state.envios.filter(e => {
+    if (!e.eliminadoEn) return true;
+    const t = Date.parse(e.eliminadoEn);
+    return !(isFinite(t) && t < limite);
+  });
+  if (state.envios.length !== antes){ save(); if (!silencioso) toast('Papelera depurada (' + dias + ' días)'); }
+}
+function restaurarDePapelera(id){
+  const e = envioById(id); if (!e) return;
+  e.eliminadoEn = '';
+  registrarHist(id, 'Restaurado de la papelera');
+  save(); render(); toast('Envío restaurado a Envíos');
+}
+function borrarDefinitivo(id){
+  if (!confirm('¿Borrar definitivamente este envío y sus productos? No se podrá deshacer.')) return;
+  state.envios = state.envios.filter(e => e.id !== id);
+  expanded.delete(id); checked.delete(id);
+  if (sheetId === id) closeSheet();
+  save(); render(); toast('Envío borrado definitivamente');
+}
+function vaciarPapelera(){
+  const n = enviosPapelera().length; if (!n) return;
+  if (!confirm('¿Vaciar la papelera? Se borrarán ' + n + ' envío(s) definitivamente.')) return;
+  state.envios = state.envios.filter(e => !e.eliminadoEn);
+  save(); render(); toast('Papelera vaciada');
+}
+
+let bkLista = [];
+function pintarBackups(msg){
+  const host = document.getElementById('bkList'); if (!host) return;
+  const estado = document.getElementById('bkEstado');
+  if (estado) estado.textContent = 'Automáticas: ' + (backupCfg.auto ? 'activadas' : 'desactivadas') +
+    ' · guardar ' + (backupCfg.keep || 7) + ' · última: ' + (backupCfg.last ? fmtTimestamp(backupCfg.last) : 'ninguna');
+  if (msg){ host.innerHTML = `<div class="vacio-lista">${esc(msg)}</div>`; return; }
+  if (!bkLista.length){ host.innerHTML = '<div class="vacio-lista">Todavía no hay copias.</div>'; return; }
+  host.innerHTML = bkLista.map(b => {
+    const kb = Math.max(1, Math.round((num(b.bytes) || 0) / 1024));
+    const cuando = b.modifiedMs ? fmtTimestamp(new Date(b.modifiedMs).toISOString()) : '';
+    return `<div class="lista-item"><div class="li-txt"><b>${esc(b.name)}</b>
+      <span>${kb} KB${cuando ? ' · ' + esc(cuando) : ''}</span></div>
+      <div class="li-actions">
+        <button class="btn sm" data-bk-restore="${esc(b.name)}">Restaurar</button>
+        <button class="btn sm danger" data-bk-del="${esc(b.name)}">Borrar</button>
+      </div></div>`;
+  }).join('');
+}
+async function cargarBackups(){
+  if (!TAURI){ bkLista = []; pintarBackups('Las copias se guardan solo en la app instalada (PC/Android).'); return; }
+  try { bkLista = await TAURI.invoke('backup_list') || []; pintarBackups(); }
+  catch (e) { pintarBackups('No se pudieron leer las copias.'); }
+}
+function nombreBackup(){
+  const d = new Date(), p = n => String(n).padStart(2, '0');
+  return 'prealertapp-' + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '-' +
+    p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds()) + String(d.getMilliseconds()).padStart(3, '0') + '.json';
+}
+async function hacerBackup(manual){
+  if (!TAURI){ if (manual) toast('Las copias solo están disponibles en la app instalada'); return false; }
+  try {
+    const keep = Math.max(1, Math.min(100, Math.floor(num(backupCfg.keep)) || 7));
+    const lista = await TAURI.invoke('backup_write', { name: nombreBackup(), contents: JSON.stringify(state), keep });
+    bkLista = lista || [];
+    backupCfg.last = new Date().toISOString();
+    backupCfg.lastDia = hoyLocal();
+    cfgSet('prealertapp.backup', backupCfg);
+    pintarBackups();
+    if (manual) toast('Copia creada');
+    return true;
+  } catch (e) { if (manual) toast('No se pudo crear la copia: ' + (e.message || e)); return false; }
+}
+async function restaurarBackup(name){
+  if (!confirm('¿Restaurar la copia ' + name + '? Reemplaza los datos actuales.')) return;
+  try {
+    const raw = await TAURI.invoke('backup_read', { name });
+    const d = JSON.parse(raw);
+    if (!d || !Array.isArray(d.envios)) throw new Error('Archivo inválido');
+    state = normalize(d); expanded.clear(); checked.clear(); invalidarFilas();
+    save(); render(); if (sheetId) refreshSheet();
+    toast('Copia restaurada');
+  } catch (e) { toast('No se pudo restaurar: ' + (e.message || e)); }
+}
+async function borrarBackup(name){
+  if (!confirm('¿Borrar la copia ' + name + '?')) return;
+  try { bkLista = await TAURI.invoke('backup_delete', { name }); pintarBackups(); toast('Copia borrada'); }
+  catch (e) { toast('No se pudo borrar: ' + (e.message || e)); }
+}
+function programarBackupAutomatico(){
+  if (!TAURI || !backupCfg.auto) return;
+  if (backupCfg.lastDia === hoyLocal()) return;
+  hacerBackup(false);
+}
+
+/* ---------------- recordatorios Android ---------------- */
+
+function textoAvisos(){
+  const activos = enviosActivos().filter(e => !e.archivado);
+  const sinTrk = activos.filter(e => !String(e.tracking || '').trim()).length;
+  const sinPre = activos.filter(e => String(e.tracking || '').trim() && !e.prealertado && !recibido(e)).length;
+  const dias = Math.max(1, num(avisosCfg.dias) || 15);
+  const enCas = activos.filter(e => e.fechaCasillero && !e.fechaEntrega &&
+    (daysBetween(dparse(e.fechaCasillero), today()) ?? 0) >= dias).length;
+  const partes = [];
+  if (sinTrk) partes.push(sinTrk + ' sin tracking');
+  if (sinPre) partes.push(sinPre + ' sin prealerta');
+  if (enCas) partes.push(enCas + ' en casillero (+' + dias + ' días)');
+  return partes.join(' · ');
+}
+let avisosTimer = null;
+function programarAvisos(){
+  clearTimeout(avisosTimer);
+  avisosTimer = setTimeout(() => {
+    try {
+      const pb = window.prealertBack;
+      if (!pb || typeof pb.avisos !== 'function') return;
+      const activo = !!avisosCfg.activo;
+      const hora = Math.max(0, Math.min(23, Math.floor(num(avisosCfg.hora) || 9)));
+      const texto = activo ? textoAvisos() : '';
+      pb.avisos(JSON.stringify({ activo, hora, titulo: 'Prealertapp', texto }));
+    } catch (e) {}
+  }, 600);
+}
+
+/* ---------------- reportes CSV / PDF / compartir ---------------- */
+
+function filtrarRango(list, desde, hasta){
+  return list.filter(e => {
+    const f = e.fechaPedido || '';
+    if (desde && (!f || f < desde)) return false;
+    if (hasta && (!f || f > hasta)) return false;
+    return true;
+  });
+}
+function rangoReporte(){
+  const d = document.getElementById('rangoDesde');
+  const h = document.getElementById('rangoHasta');
+  return { desde: d ? d.value : '', hasta: h ? h.value : '' };
+}
+async function guardarArchivoTexto(nombre, contenido, mime, ext){
+  const esAndroid = /Android/i.test(navigator.userAgent);
+  if (TAURI && esAndroid){
+    try {
+      const api = window.__TAURI__.dialog;
+      const destino = api && api.save
+        ? await api.save({ defaultPath: nombre, filters: [{ name: (ext || 'TXT').toUpperCase(), extensions: [ext || 'txt'] }] })
+        : null;
+      if (!destino) return false;
+      await window.__TAURI__.fs.writeTextFile(destino, contenido);
+      return true;
+    } catch (e) { toast('No se pudo guardar: ' + (e.message || e)); return false; }
+  }
+  if (TAURI && !esAndroid){
+    try {
+      const carpeta = exportDirGuardada();
+      if (carpeta){
+        const sep = carpeta.indexOf('/') >= 0 && carpeta.indexOf('\\') < 0 ? '/' : '\\';
+        const ruta = carpeta.replace(/[\\/]+$/, '') + sep + nombre;
+        await TAURI.invoke('export_json', { path: ruta, contents: contenido });
+        return ruta;
+      }
+      const api = window.__TAURI__.dialog;
+      const destino = api && api.save
+        ? await api.save({ defaultPath: nombre, filters: [{ name: (ext || 'TXT').toUpperCase(), extensions: [ext || 'txt'] }] })
+        : null;
+      if (!destino) return false;
+      await TAURI.invoke('export_json', { path: destino, contents: contenido });
+      return destino;
+    } catch (e) { toast('No se pudo guardar: ' + (e.message || e)); return false; }
+  }
+  try {
+    const blob = new Blob([contenido], { type: mime || 'text/plain;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = nombre;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+    return true;
+  } catch (e) { toast('No se pudo descargar'); return false; }
+}
+function csvCampo(v){
+  const s = String(v == null ? '' : v);
+  return /[";\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+}
+function generarCsvReporte(desde, hasta){
+  const envios = filtrarRango(enviosActivos(), desde, hasta);
+  const cab = ['Codigo','Tracking','Estado','Casillero','Marketplace','Tipo','Pedido','Llegada casillero','Enviado a VZLA','Recibido en VZLA','Peso kg','Volumen m3','Valor productos USDT','Costo envio USD','Costo envio USDT','Venta USDT','Ganancia USDT','Costo total real USDT','Archivado','Productos','Notas'];
+  const lineas = [cab.map(csvCampo).join(';')];
+  for (const e of envios){
+    const rep = repartoFletePorEnvio(e);
+    const ventas = (e.productos || []).reduce((a, p) => a + ventaTotalProducto(p), 0);
+    const hayVenta = (e.productos || []).some(p => num(p.venta) > 0);
+    const prods = (e.productos || []).map((p, i) => `${p.nombre || 'Producto'} x${num(p.cant) || 1} valor ${num(p.valor).toFixed(2)} flete ${num(rep[i]).toFixed(2)}` + (num(p.venta) > 0 ? ` venta ${num(p.venta).toFixed(2)}` : '')).join(' | ');
+    const fila = [
+      e.code || e.id, e.tracking || '', statusOf(e), e.casillero || '', e.tienda || '', e.tipo || '',
+      e.fechaPedido || '', e.fechaCasillero || '', e.fechaEnvio || '', e.fechaEntrega || '',
+      e.peso ?? '', e.volumen ?? '', valorEnvio(e).toFixed(2),
+      num(e.costoUsd).toFixed(2), costoUsdt(e) == null ? '' : costoUsdt(e).toFixed(2),
+      ventas.toFixed(2), hayVenta ? gananciaEnvio(e).toFixed(2) : '',
+      (valorEnvio(e) + (costoUsdt(e) || 0)).toFixed(2), e.archivado ? 'SI' : 'NO',
+      prods, e.notas || ''
+    ];
+    lineas.push(fila.map(csvCampo).join(';'));
+  }
+  const R = resumenDatos(envios);
+  lineas.push('');
+  lineas.push(['RESUMEN','Envíos',String(R.activos.length),'Productos',String(R.prods)].map(csvCampo).join(';'));
+  lineas.push(['Total productos USDT', R.total.toFixed(2)].map(csvCampo).join(';'));
+  lineas.push(['Costo envíos BCV USD', R.fleteUsd.toFixed(2)].map(csvCampo).join(';'));
+  lineas.push(['Costo envíos USDT', R.fleteUsdt.toFixed(2)].map(csvCampo).join(';'));
+  lineas.push(['Costo total real USDT', R.totalReal.toFixed(2)].map(csvCampo).join(';'));
+  lineas.push(['Ventas USDT', R.ventas.toFixed(2)].map(csvCampo).join(';'));
+  lineas.push(['Ganancia USDT', R.ganancia.toFixed(2)].map(csvCampo).join(';'));
+  return '\uFEFF' + lineas.join('\r\n') + '\r\n';
+}
+function pdfAscii(s){
+  return String(s == null ? '' : s).normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^\x20-\x7e\n]/g, ' ').replace(/\t/g, ' ');
+}
+function pdfEsc(s){ return String(s).replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)'); }
+function generarPdfReporte(desde, hasta){
+  const envios = filtrarRango(enviosActivos(), desde, hasta);
+  const R = resumenDatos(envios);
+  const paginas = [];
+  let ops = [];
+  let y = 800;
+  const W = 595, M = 42, TOP = 800, BOTTOM = 48;
+  const nuevaPagina = () => { if (ops.length) paginas.push(ops.join('\n')); ops = []; y = TOP; };
+  const cortar = (s, maxW, size) => {
+    const m = Math.max(4, Math.floor(maxW / (size * 0.5)));
+    return s.length > m ? s.slice(0, Math.max(1, m - 2)) + '..' : s;
+  };
+  const envolver = (s, size, maxW) => {
+    const m = Math.max(4, Math.floor(maxW / (size * 0.5)));
+    const out = []; let cur = '';
+    for (const pal of s.split(/\s+/)){
+      if (!pal) continue;
+      if (!cur) cur = pal;
+      else if ((cur + ' ' + pal).length <= m) cur += ' ' + pal;
+      else { out.push(cur); cur = pal; }
+    }
+    if (cur || !out.length) out.push(cur);
+    return out;
+  };
+  const texto = (txt, size, opts) => {
+    opts = opts || {};
+    const x = opts.x != null ? opts.x : M;
+    const maxW = opts.maxW || (W - M - x);
+    const lineas = opts.nowrap ? [cortar(pdfAscii(txt), maxW, size)] : envolver(pdfAscii(txt), size, maxW);
+    const gap = opts.gap || (size + 2.5);
+    for (const ln of lineas){
+      if (y < BOTTOM + 14) nuevaPagina();
+      ops.push('BT /' + (opts.bold ? 'F2' : 'F1') + ' ' + size + ' Tf 1 0 0 1 ' + x + ' ' + y + ' Tm (' + pdfEsc(ln) + ') Tj ET');
+      y -= gap;
+    }
+  };
+  const sep = () => { if (y < BOTTOM + 20) nuevaPagina(); ops.push('0.78 0.81 0.86 RG 0.5 w ' + M + ' ' + (y + 5) + ' m ' + (W - M) + ' ' + (y + 5) + ' l S'); y -= 12; };
+  const salto = n => { y -= n; };
+  const fila = (celdas, anchos, size, bold) => {
+    if (y < BOTTOM + 16) nuevaPagina();
+    let x = M;
+    celdas.forEach((c, i) => {
+      const txt = cortar(pdfAscii(c), anchos[i] - 4, size);
+      ops.push('BT /' + (bold ? 'F2' : 'F1') + ' ' + size + ' Tf 1 0 0 1 ' + x + ' ' + y + ' Tm (' + pdfEsc(txt) + ') Tj ET');
+      x += anchos[i];
+    });
+    y -= size + 4;
+  };
+  const tabla = (headers, anchos, rows, size) => {
+    fila(headers, anchos, size || 7.5, true);
+    for (const r of rows) fila(r, anchos, size || 7.5, false);
+    salto(4);
+  };
+  const fmt = n => '$' + num(n).toFixed(2);
+  const fmtD = v => v == null ? '--' : (Math.round(v * 10) / 10).toFixed(1) + ' d';
+  const rango = (desde || hasta) ? ('Desde: ' + (desde || '-') + '  Hasta: ' + (hasta || '-')) : 'Todo el historial';
+
+  texto('Prealertapp - Reporte', 17, { bold: true, gap: 22 });
+  texto(rango + '  |  Generado: ' + pdfAscii(new Date().toLocaleString('es-VE')), 8.5, { gap: 14 });
+  sep();
+  texto('Resumen', 11.5, { bold: true, gap: 16 });
+  texto('Envios: ' + R.activos.length + '   Productos: ' + R.prods, 9, { gap: 13 });
+  texto('Total productos: ' + fmt(R.total) + '   Costo envios (BCV): ' + fmt(R.fleteUsd), 9, { gap: 13 });
+  texto('Costo envios (USDT): ' + fmt(R.fleteUsdt) + '   Costo total real: ' + fmt(R.totalReal), 9, { gap: 13 });
+  texto('Ventas: ' + fmt(R.ventas) + '   Ganancia estimada: ' + fmt(R.ganancia), 9, { gap: 16 });
+  texto('Tiempos promedio', 10.5, { bold: true, gap: 14 });
+  texto('Pedido -> casillero: ' + fmtD(R.promedios.pedidoCasillero) + '   Casillero -> envio: ' + fmtD(R.promedios.casilleroEnvio), 8.5, { gap: 12 });
+  texto('Envio -> entrega: ' + fmtD(R.promedios.envioEntrega) + '   Total pedido -> recibido: ' + fmtD(R.promedios.total), 8.5, { gap: 16 });
+
+  texto('Por estado', 10.5, { bold: true, gap: 14 });
+  tabla(['Estado', 'Envios'], [330, 80], Object.entries(R.byEstado).sort((a, b) => b[1] - a[1]).map(([k, v]) => [k, String(v)]));
+
+  texto('Gasto por mes', 10.5, { bold: true, gap: 14 });
+  tabla(['Mes', 'Envios', 'Productos', 'Valor', 'Flete USDT', 'Total'],
+    [85, 50, 60, 105, 90, 95],
+    Object.entries(R.byMes).sort((a, b) => a[0].localeCompare(b[0])).map(([k, v]) => [k, String(v.n), String(v.productos), fmt(v.valor), fmt(v.flete), fmt(v.valor + v.flete)]));
+
+  texto('Por casillero', 10.5, { bold: true, gap: 14 });
+  tabla(['Casillero', 'Envios', 'Valor', 'Flete USDT', 'Dias prom.'],
+    [170, 55, 110, 100, 80],
+    Object.entries(R.byCas).sort((a, b) => b[1].valor - a[1].valor).map(([k, v]) => [k, String(v.n), fmt(v.valor), fmt(v.flete), fmtD(promedioDias(v.dias))]));
+
+  texto('Top marketplaces', 10.5, { bold: true, gap: 14 });
+  tabla(['Marketplace', 'Envios', 'Valor', 'Flete USDT'],
+    [215, 65, 125, 100],
+    Object.entries(R.byMk).sort((a, b) => b[1].valor - a[1].valor).slice(0, 10).map(([k, v]) => [k, String(v.n), fmt(v.valor), fmt(v.flete)]));
+
+  texto('Envios atascados (+' + R.umbralAtasco + ' dias sin movimiento)', 10.5, { bold: true, gap: 14 });
+  tabla(['Codigo', 'Estado', 'Casillero', 'Dias'],
+    [90, 185, 150, 60],
+    R.atascados.slice(0, 20).map(x => [x.e.code || x.e.id, statusOf(x.e), x.e.casillero || 'Sin registrar', String(x.dias)]));
+
+  texto('Envios', 10.5, { bold: true, gap: 14 });
+  tabla(['Codigo', 'Pedido', 'Estado', 'Casillero', 'Valor', 'Flete USDT', 'Venta', 'Ganancia'],
+    [50, 52, 100, 110, 44, 52, 46, 57],
+    envios.map(e => [
+      e.code || e.id,
+      e.fechaPedido || '',
+      statusOf(e),
+      e.casillero || '',
+      fmt(valorEnvio(e)),
+      fmt(costoUsdt(e)),
+      fmt((e.productos || []).reduce((a, p) => a + ventaTotalProducto(p), 0)),
+      (e.productos || []).some(p => num(p.venta) > 0) ? fmt(gananciaEnvio(e)) : '--'
+    ]), 7);
+
+  if (ops.length) paginas.push(ops.join('\n'));
+  if (!paginas.length) paginas.push('BT /F1 10 Tf 1 0 0 1 42 800 Tm (Sin datos) Tj ET');
+
+  const objetos = [];
+  const addObj = body => { objetos.push(body); return objetos.length; };
+  const f1 = addObj('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');
+  const f2 = addObj('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
+  const pagesId = addObj('__PAGES__');
+  const pageIds = [];
+  for (const contenido of paginas){
+    const streamId = addObj('<< /Length ' + contenido.length + ' >>\nstream\n' + contenido + '\nendstream');
+    const pageId = addObj('<< /Type /Page /Parent ' + pagesId + ' 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 ' + f1 + ' 0 R /F2 ' + f2 + ' 0 R >> >> /Contents ' + streamId + ' 0 R >>');
+    pageIds.push(pageId);
+  }
+  objetos[pagesId - 1] = '<< /Type /Pages /Kids [' + pageIds.map(i => i + ' 0 R').join(' ') + '] /Count ' + pageIds.length + ' >>';
+  const catalogId = addObj('<< /Type /Catalog /Pages ' + pagesId + ' 0 R >>');
+  let pdf = '%PDF-1.4\n';
+  const offsets = [0];
+  objetos.forEach((body, i) => {
+    offsets.push(pdf.length);
+    pdf += (i + 1) + ' 0 obj\n' + body + '\nendobj\n';
+  });
+  const xref = pdf.length;
+  pdf += 'xref\n0 ' + (objetos.length + 1) + '\n0000000000 65535 f \n';
+  for (let i = 1; i <= objetos.length; i++) pdf += String(offsets[i]).padStart(10, '0') + ' 00000 n \n';
+  pdf += 'trailer\n<< /Size ' + (objetos.length + 1) + ' /Root ' + catalogId + ' 0 R >>\nstartxref\n' + xref + '\n%%EOF\n';
+  return pdf;
+}
+function textoResumenCompartir(desde, hasta){
+  const R = resumenDatos(filtrarRango(enviosActivos(), desde, hasta));
+  const rango = (desde || hasta) ? ('Del ' + (desde || 'inicio') + ' al ' + (hasta || 'hoy')) : 'Todo el historial';
+  const lineas = [
+    'Prealertapp — ' + rango,
+    'Envíos: ' + R.activos.length + ' · Productos: ' + R.prods,
+    'Total productos: ' + fmtUsd(R.total),
+    'Costo envíos: ' + fmtUsd(R.fleteUsd) + ' BCV · ' + fmtUsd(R.fleteUsdt) + ' USDT',
+    'Costo total real: ' + fmtUsd(R.totalReal),
+    'Ventas: ' + fmtUsd(R.ventas) + ' · Ganancia: ' + fmtUsd(R.ganancia),
+    'En casillero: ' + R.enCas.length + ' · Atascados (+' + R.umbralAtasco + ' d): ' + R.atascados.length
+  ];
+  const cas = Object.entries(R.byCas).sort((a, b) => b[1].valor - a[1].valor).slice(0, 5);
+  if (cas.length) lineas.push('Casilleros: ' + cas.map(([k, v]) => k + ' (' + v.n + ', ' + fmtUsd(v.valor) + ')').join(' · '));
+  return lineas.join('\n');
+}
+async function exportarReporte(tipo){
+  const { desde, hasta } = rangoReporte();
+  const fecha = hoyLocal().replace(/-/g, '');
+  if (tipo === 'csv'){
+    const csv = generarCsvReporte(desde, hasta);
+    const ok = await guardarArchivoTexto('prealertapp-reporte-' + fecha + '.csv', csv, 'text/csv;charset=utf-8', 'csv');
+    if (ok) toast('CSV exportado');
+  } else if (tipo === 'pdf'){
+    const pdf = generarPdfReporte(desde, hasta);
+    const ok = await guardarArchivoTexto('prealertapp-reporte-' + fecha + '.pdf', pdf, 'application/pdf', 'pdf');
+    if (ok) toast('PDF exportado');
+  } else if (tipo === 'compartir'){
+    const txt = textoResumenCompartir(desde, hasta);
+    try {
+      if (window.prealertBack && typeof window.prealertBack.compartir === 'function'){
+        window.prealertBack.compartir(txt);
+        return;
+      }
+    } catch (e) {}
+    try {
+      if (navigator.share){ await navigator.share({ title: 'Prealertapp', text: txt }); return; }
+    } catch (e) {}
+    copyText(txt, 'Resumen copiado al portapapeles');
+  }
 }
 
 function copyText(txt, msg){
@@ -1163,7 +1844,7 @@ function marketplaceOpciones(actual){
 }
 
 function valoresMarketplace(){
-  const usados = state.envios.map(e => e.tienda || 'Sin registrar');
+  const usados = enviosActivos().map(e => e.tienda || 'Sin registrar');
   return [...new Set(usados.concat(marketplaceOpciones('').filter(v => v !== 'Otra')))].sort((a,b) => a.localeCompare(b));
 }
 
@@ -1246,6 +1927,7 @@ function render(){
   else if (view === 'marketplaces') renderMarketplaces();
   else renderAjustes();
   marcarAtrasNativo();
+  programarAvisos();
 }
 
 /* actualización fina: no re-renderiza para no perder el foco */
@@ -1307,6 +1989,42 @@ function refreshRow(id){
       ? 'Costo del envío en USDT dividido entre el volumen (m³)'
       : 'Costo del envío en USDT dividido entre el peso (kg)';
     set('total', fmtUsd(valorEnvio(e)));
+    set('totalReal', fmtUsd(valorEnvio(e) + (cU || 0)));
+    const hayVenta = (e.productos || []).some(p => num(p.venta) > 0);
+    set('ganancia', hayVenta ? fmtUsd(gananciaEnvio(e)) : '—');
+    const reparto = repartoFletePorEnvio(e);
+    panel.querySelectorAll('.prod').forEach(row => {
+      const idx = Number(row.dataset.pi);
+      const p = (e.productos || [])[idx]; if (!p) return;
+      const setPc = (k, v) => { const el = row.querySelector(`[data-pc="${k}"]`); if (el) el.textContent = v; };
+      setPc('flete', fmtUsd(reparto[idx] || 0));
+      const costoReal = costoRealProducto(p, reparto[idx] || 0);
+      setPc('costo', fmtUsd(costoReal));
+      setPc('gan', num(p.venta) > 0 ? fmtUsd(ventaTotalProducto(p) - costoReal) : '—');
+    });
+    const warn = panel.querySelector('[data-warn]');
+    if (warn){
+      const errs = erroresFechas(e);
+      warn.textContent = errs.join(' ');
+      warn.classList.toggle('on', errs.length > 0);
+    }
+    const trkWarn = panel.querySelector('[data-trk-warn]');
+    if (trkWarn){
+      const dup = duplicadoTracking(e);
+      trkWarn.textContent = dup ? ('Ya existe el envío ' + (dup.code || dup.id) + ' con ese tracking.') : '';
+      trkWarn.classList.toggle('on', !!dup);
+    }
+    const sug = panel.querySelector('[data-sug]');
+    if (sug){
+      const s = (!e.casillero || e.casillero === 'Sin registrar') ? sugerenciaCasillero() : '';
+      if (s && s !== 'Sin registrar'){
+        sug.innerHTML = 'Sugerencia de casillero: <button type="button" class="btn sm dark" data-sug-cas="' + esc(s) + '">Usar ' + esc(s) + '</button>';
+        sug.classList.add('on');
+      } else {
+        sug.innerHTML = '';
+        sug.classList.remove('on');
+      }
+    }
 
     const pbtn = panel.querySelector('.p-actions [data-pre]');
     if (pbtn){
@@ -1349,6 +2067,7 @@ function openSheet(id){
   document.body.classList.add('sheet-open');
   renderRows();
   body.scrollTop = 0;
+  refreshRow(id);
 }
 
 function closeSheet(){
@@ -1401,6 +2120,7 @@ function togglePrealerta(id){
   const snap = JSON.stringify(state);
   e.prealertado = !e.prealertado;
   e.prealertaFecha = e.prealertado ? new Date().toISOString().slice(0,10) : '';
+  registrarHist(e.id, e.prealertado ? 'Prealerta marcada' : 'Prealerta quitada');
   save(); renderTabs(); renderRows(); refreshSheet();
   ofrecerDeshacer(e.prealertado ? 'Envío marcado como prealertado' : 'Prealerta quitada', snap);
 }
@@ -1439,6 +2159,27 @@ document.addEventListener('click', ev => {
     flushSave().then(() => toast('Guardado'));
     return;
   }
+  if (ev.target.closest('[data-scan]')){
+    if (window.prealertBack && typeof window.prealertBack.escanear === 'function') window.prealertBack.escanear();
+    else toast('El escáner solo está disponible en Android');
+    return;
+  }
+  const abrirBtn = ev.target.closest('[data-abrir-envio]');
+  if (abrirBtn){
+    const ea = envioById(abrirBtn.dataset.abrirEnvio);
+    if (ea) openSheet(ea.id);
+    return;
+  }
+  const sugBtn = ev.target.closest('[data-sug-cas]');
+  if (sugBtn && sheetId){
+    const esug = envioById(sheetId);
+    if (esug){
+      esug.casillero = sugBtn.dataset.sugCas;
+      registrarHist(esug.id, 'Casillero: ' + esug.casillero);
+      save(); renderRows(); refreshRow(esug.id); refreshSheet();
+    }
+    return;
+  }
   const volBtn = ev.target.closest('[data-vol]');
   if (volBtn){ abrirVolModal(volBtn.dataset.vol); return; }
   const hoyBtn = ev.target.closest('[data-hoy]');
@@ -1450,6 +2191,7 @@ document.addEventListener('click', ev => {
     e[f] = hoyLocal();
     if (f === 'fechaCasillero' && !e.fechaTasa) e.fechaTasa = e.fechaCasillero;
     if (!e.fechaPedido) e.fechaPedido = hoyLocal();
+    registrarHist(e.id, (FD_LBL[f] || f) + ': ' + fmtDate(e[f]) + ' (Hoy)');
     save();
     refreshSheet();
     refreshRow(e.id);
@@ -1583,14 +2325,17 @@ document.addEventListener('click', ev => {
   const id = act.dataset.id;
   const e = envioById(id);
   if (kind === 'add' && e){
-    e.productos.push({ id: nextProdId(), nombre:'', valor:null, cant:1 });
-    save(); renderRows(); refreshSheet();
+    e.productos.push({ id: nextProdId(), nombre:'', valor:null, cant:1, venta:null });
+    registrarHist(id, 'Producto añadido');
+    save(); renderRows(); refreshSheet(); refreshRow(id);
     const inputs = document.querySelectorAll(`[data-prods="${CSS.escape(id)}"] input[data-pf="nombre"]`);
     if (inputs.length) inputs[inputs.length-1].focus();
   } else if (kind === 'delprod' && e){
     const snap = JSON.stringify(state);
+    const quitado = e.productos[Number(act.dataset.del)];
     e.productos.splice(Number(act.dataset.del), 1);
-    save(); renderRows(); refreshSheet();
+    registrarHist(id, 'Producto quitado' + (quitado && quitado.nombre ? ': ' + quitado.nombre : ''));
+    save(); renderRows(); refreshSheet(); refreshRow(id);
     ofrecerDeshacer('Producto quitado', snap);
   } else if (kind === 'dup' && e){
     const snap = JSON.stringify(state);
@@ -1599,17 +2344,19 @@ document.addEventListener('click', ev => {
     copy.fechaCasillero = ''; copy.fechaEnvio = ''; copy.fechaEntrega = '';
     copy.productos = (copy.productos||[]).map(p => ({ ...p, id: nextProdId() }));
     state.envios.push(copy);
+    registrarHist(copy.id, 'Envío duplicado de ' + (e.code || e.id));
     pasteTarget = null;
     save(); render();
     openSheet(copy.id);
     ofrecerDeshacer('Envío duplicado', snap);
   } else if (kind === 'delenv' && e){
-    if (!confirm('¿Eliminar el envío ' + (e.code || id) + ' y sus productos?')) return;
+    if (!confirm('¿Mover el envío ' + (e.code || id) + ' a la papelera? Podrás restaurarlo en Ajustes.')) return;
     const snap = JSON.stringify(state);
-    state.envios = state.envios.filter(x => x.id !== id);
+    e.eliminadoEn = new Date().toISOString();
+    registrarHist(id, 'Enviado a la papelera');
     expanded.delete(id); checked.delete(id);
     if (sheetId === id) closeSheet();
-    save(); render(); ofrecerDeshacer('Envío eliminado', snap);
+    save(); render(); ofrecerDeshacer('Envío movido a la papelera', snap);
   }
 });
 
@@ -1620,7 +2367,8 @@ $('#bulkArch').addEventListener('click', () => {
   const snap = JSON.stringify(state);
   const seleccion = state.envios.filter(e => checked.has(e.id));
   const archivar = seleccion.some(e => !e.archivado);
-  seleccion.forEach(e => { e.archivado = archivar; });
+  if (archivar && !confirm('¿Archivar ' + seleccion.length + ' envío(s)? Podrás verlos en Archivados.')) return;
+  seleccion.forEach(e => { e.archivado = archivar; registrarHist(e.id, archivar ? 'Archivado' : 'Devuelto a Envíos'); });
   const n = seleccion.length;
   checked.clear();
   save(); render();
@@ -1628,12 +2376,15 @@ $('#bulkArch').addEventListener('click', () => {
 });
 $('#bulkDel').addEventListener('click', () => {
   if (!checked.size) return;
-  if (!confirm('¿Eliminar ' + checked.size + ' envío(s) y sus productos?')) return;
+  if (!confirm('¿Mover ' + checked.size + ' envío(s) a la papelera? Podrás restaurarlos en Ajustes.')) return;
   const snap = JSON.stringify(state);
-  state.envios = state.envios.filter(e => !checked.has(e.id));
+  const ahora = new Date().toISOString();
+  state.envios.forEach(e => {
+    if (checked.has(e.id)) { e.eliminadoEn = ahora; registrarHist(e.id, 'Enviado a la papelera'); }
+  });
   checked.forEach(id => expanded.delete(id));
   checked.clear();
-  save(); render(); ofrecerDeshacer('Envíos eliminados', snap);
+  save(); render(); ofrecerDeshacer('Envíos movidos a la papelera', snap);
 });
 
 /* inputs del panel (hoja) */
@@ -1653,8 +2404,12 @@ document.addEventListener('input', ev => {
   }
   const f = inp.dataset.f;
   if (f){
+    const old = e[f];
     e[f] = inp.type === 'number' ? (inp.value === '' ? null : num(inp.value)) : inp.value;
     if (f === 'fechaCasillero' && !e.fechaTasa) e.fechaTasa = e.fechaCasillero;
+    if (FD_LBL[f] && String(old || '') !== String(e[f] || '')){
+      registrarHist(id, e[f] ? (FD_LBL[f] + ': ' + fmtDate(e[f])) : (FD_LBL[f] + ' borrado'));
+    }
     save(); refreshRow(id);
     // Solo las fechas cambian el estado y con él los contadores de pestañas.
     if (f === 'fechaPedido' || f === 'fechaCasillero' || f === 'fechaEnvio' || f === 'fechaEntrega') renderTabs();
@@ -1665,10 +2420,46 @@ document.addEventListener('input', ev => {
 });
 document.addEventListener('change', ev => {
   const inp = ev.target;
+  if (inp.matches && inp.matches('input[data-f="tracking"]')){
+    const panel = inp.closest('[data-panel]'); if (!panel) return;
+    const e = envioById(panel.dataset.panel); if (!e) return;
+    const prev = inp.dataset.prev != null ? inp.dataset.prev : '';
+    const dup = duplicadoTracking(e);
+    if (dup){
+      e.tracking = prev;
+      inp.value = prev;
+      save(); refreshRow(e.id);
+      toast('Ya existe ' + (dup.code || dup.id) + ' con ese tracking');
+      return;
+    }
+    if (String(prev).trim() !== String(e.tracking || '').trim()){
+      registrarHist(e.id, 'Tracking actualizado: ' + (String(e.tracking || '').trim() || 'sin tracking'));
+    }
+    inp.dataset.prev = e.tracking || '';
+    save(); refreshRow(e.id);
+    return;
+  }
+  if (inp.dataset && inp.dataset.pf === 'venta'){
+    const panel = inp.closest('[data-panel]');
+    if (panel){
+      const e = envioById(panel.dataset.panel);
+      const row = inp.closest('[data-pi]');
+      if (e && row){
+        const p = (e.productos || [])[Number(row.dataset.pi)];
+        if (p) registrarHist(e.id, 'Venta de ' + (p.nombre || 'producto') + ': ' + (num(p.venta) > 0 ? fmtUsd(num(p.venta)) + ' c/u' : 'sin precio'));
+      }
+    }
+    return;
+  }
   if (inp.tagName === 'SELECT' && inp.dataset.f){
     const panel = inp.closest('[data-panel]'); if (!panel) return;
     const e = envioById(panel.dataset.panel); if (!e) return;
+    const old = e[inp.dataset.f];
     e[inp.dataset.f] = inp.value;
+    if (String(old || '') !== String(inp.value || '')){
+      const lbl = { casillero:'Casillero', tienda:'Marketplace', tipo:'Tipo de envío' }[inp.dataset.f] || inp.dataset.f;
+      registrarHist(e.id, lbl + ': ' + (inp.value || '—'));
+    }
     save();
     // casillero y tienda se ven en la fila: refresco completo
     if (inp.dataset.f === 'casillero' || inp.dataset.f === 'tienda') renderRows();
@@ -1676,11 +2467,20 @@ document.addEventListener('change', ev => {
     if (inp.dataset.f === 'casillero') renderTabs();
   }
 });
+document.addEventListener('focusin', ev => {
+  const t = ev.target;
+  if (t && t.matches && t.matches('input[data-f="tracking"]')){
+    const panel = t.closest('[data-panel]');
+    const e = panel && envioById(panel.dataset.panel);
+    if (e) t.dataset.prev = e.tracking || '';
+  }
+});
 
 function crearNuevo(){
   if (view === 'casilleros'){ newCasillero(); return; }
   if (view === 'marketplaces'){ nuevoMarketplace(); return; }
-  const last = state.envios[state.envios.length - 1];
+  const activos = enviosActivos();
+  const last = activos[activos.length - 1];
   const e = {
     id: newId(), code: nextEnvioCode(), tracking:'', casillero:'Sin registrar', tienda:'Sin registrar',
     fechaPedido: hoyLocal(),
@@ -1692,6 +2492,7 @@ function crearNuevo(){
     imagen:'', notas:'', productos:[]
   };
   state.envios.push(e);
+  registrarHist(e.id, 'Envío creado');
   pasteTarget = null;
   tab = 'all'; fCasillero = ''; fTienda = ''; query = '';
   $('#q').value = '';
@@ -1970,7 +2771,7 @@ $('#qClear').addEventListener('click', () => {
 function moverProducto(key){
   const src = envioById(String(key).split(':')[0]);
   if (!src || !src.productos || !src.productos.length) return;
-  const destinos = state.envios.filter(e => e.id !== src.id);
+  const destinos = enviosActivos().filter(e => e.id !== src.id);
   if (!destinos.length){ toast('No hay otro envío al que moverlo'); return; }
   const marcados = new Set([Number(String(key).split(':')[1])]);
   const div = document.createElement('div');
@@ -2198,15 +2999,29 @@ window.__atrasAndroid = function(){
   return 'salir';
 };
 
+function estaEscribiendo(el){
+  if (!el) return false;
+  const tag = String(el.tagName || '').toUpperCase();
+  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || !!el.isContentEditable;
+}
 document.addEventListener('keydown', ev => {
+  const k = String(ev.key || '').toLowerCase();
+  const ctrl = ev.ctrlKey || ev.metaKey;
   if (ev.key === 'Escape' && document.querySelector('.vol-overlay')){ cerrarVolModal(); return; }
   if (ev.key === 'Escape' && sheetId){ closeSheet(); return; }
   if (ev.key === 'Escape' && document.body.classList.contains('buscar-abierto')){
     cerrarBusqueda();
     return;
   }
-  if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'k'){
-    ev.preventDefault(); $('#q').focus(); $('#q').select();
+  if (ctrl && k === 'k'){ ev.preventDefault(); $('#q').focus(); $('#q').select(); return; }
+  if (ctrl && k === 'n'){ ev.preventDefault(); crearNuevo(); return; }
+  if (ctrl && k === 's'){ ev.preventDefault(); flushSave().then(() => toast('Guardado')); return; }
+  if (ctrl && k === 'z' && !estaEscribiendo(ev.target) && undoSnapshot){ ev.preventDefault(); deshacerUltimo(); return; }
+  if (ev.key === '/' && !ctrl && !estaEscribiendo(ev.target) && !document.querySelector('.overlay') && !sheetId){
+    if (document.body.classList.contains('vista-envios')){
+      const q = $('#q');
+      if (q){ ev.preventDefault(); q.focus(); q.select(); }
+    }
   }
 });
 
@@ -2417,6 +3232,187 @@ if (typeof document !== 'undefined'){
   });
 }
 
+/* ---------------- tracking compartido / escaneado ---------------- */
+
+function crearEnvioConTracking(tracking, origen){
+  const trk = String(tracking || '').trim();
+  const dup = enviosActivos().find(x => String(x.tracking || '').trim().toLowerCase() === trk.toLowerCase());
+  if (dup){
+    if (sheetId) closeSheet();
+    openSheet(dup.id);
+    toast('Ese tracking ya está en ' + (dup.code || dup.id));
+    return dup;
+  }
+  const activos = enviosActivos();
+  const last = activos[activos.length - 1];
+  const e = {
+    id: newId(), code: nextEnvioCode(), tracking: trk, casillero: 'Sin registrar', tienda: 'Sin registrar',
+    fechaPedido: hoyLocal(), fechaCasillero: '', fechaEnvio: '', fechaEntrega: '',
+    peso: null, volumen: null, costoUsd: null, tasaBcv: null, tasaUsdt: null,
+    tipo: last && last.tipo ? last.tipo : 'Sin definir', imagen: '', notas: '', productos: [],
+    prealertado: false, prealertaFecha: '', archivado: false, eliminadoEn: ''
+  };
+  state.envios.push(e);
+  registrarHist(e.id, 'Envío creado' + (origen ? ' (' + origen + ')' : '') + (trk ? ' · Tracking: ' + trk : ''));
+  pasteTarget = null;
+  expanded.clear(); checked.clear();
+  tab = 'all'; fCasillero = ''; fTienda = ''; query = '';
+  const qEl = $('#q'); if (qEl) qEl.value = '';
+  view = 'envios';
+  save(); render();
+  openSheet(e.id);
+  return e;
+}
+function aplicarTrackingAEnvio(e, trk, origen){
+  const t = String(trk || '').trim();
+  if (!e || !t) return;
+  e.tracking = t;
+  try {
+    const panel = document.querySelector(`[data-panel="${CSS.escape(e.id)}"]`);
+    const inp = panel && panel.querySelector('input[data-f="tracking"]');
+    if (inp){ inp.value = t; inp.dataset.prev = t; }
+  } catch (err) {}
+  registrarHist(e.id, 'Tracking ' + (origen || 'actualizado') + ': ' + t);
+  save(); refreshRow(e.id);
+}
+window.__trackingEscaneado = function(texto){
+  try {
+    const raw = String(texto || '').trim(); if (!raw) return;
+    const trk = extraerTracking(raw) || raw.slice(0, 60);
+    if (!sheetId){
+      const dup = enviosActivos().find(x => String(x.tracking || '').trim().toLowerCase() === trk.toLowerCase());
+      if (dup){ openSheet(dup.id); toast('Ese tracking ya está en ' + (dup.code || dup.id)); return; }
+      crearEnvioConTracking(trk, 'escaneado');
+      toast('Envío creado con tracking ' + trk);
+      return;
+    }
+    const e = envioById(sheetId); if (!e) return;
+    const dup = enviosActivos().find(x => x.id !== e.id && String(x.tracking || '').trim().toLowerCase() === trk.toLowerCase());
+    if (dup){ closeSheet(); openSheet(dup.id); toast('Ya existe ' + (dup.code || dup.id) + ' con ese tracking'); return; }
+    aplicarTrackingAEnvio(e, trk, 'escaneado');
+    toast('Tracking escaneado: ' + trk);
+  } catch (err) { toast('No se pudo usar el código escaneado'); }
+};
+window.__textoCompartido = function(texto){
+  try {
+    const raw = String(texto || '').trim(); if (!raw) return;
+    const trk = extraerTracking(raw);
+    if (!trk){ toast('No encontré un tracking en el texto compartido'); return; }
+    if (sheetId) closeSheet();
+    const dup = enviosActivos().find(x => String(x.tracking || '').trim().toLowerCase() === trk.toLowerCase());
+    if (dup){ openSheet(dup.id); toast('Ese tracking ya está en ' + (dup.code || dup.id)); return; }
+    crearEnvioConTracking(trk, 'compartido');
+    toast('Tracking recibido: ' + trk);
+  } catch (err) { toast('No se pudo usar el texto compartido'); }
+};
+window.__toast = toast;
+
+/* ---------------- atajos: arrastrar y soltar archivos ---------------- */
+if (typeof document !== 'undefined'){
+  document.addEventListener('dragover', ev => {
+    if (ev.dataTransfer && Array.from(ev.dataTransfer.types || []).includes('Files')){
+      ev.preventDefault();
+      ev.dataTransfer.dropEffect = 'copy';
+    }
+  });
+  document.addEventListener('drop', async ev => {
+    const dt = ev.dataTransfer; if (!dt) return;
+    const files = Array.from(dt.files || []); if (!files.length) return;
+    ev.preventDefault();
+    const json = files.find(f => /\.json$/i.test(f.name) || f.type === 'application/json');
+    if (json){
+      try {
+        const d = JSON.parse(await json.text());
+        if (!d || !Array.isArray(d.envios)) throw new Error('El archivo no tiene envíos');
+        if (!confirm('¿Importar ' + json.name + '? Reemplaza los datos actuales.')) return;
+        state = normalize(d); expanded.clear(); checked.clear(); invalidarFilas();
+        save(); render(); toast('Datos importados');
+      } catch (err) { toast('No se pudo importar: ' + (err.message || err)); }
+      return;
+    }
+    const imgs = files.filter(f => f.type && f.type.indexOf('image/') === 0);
+    if (!imgs.length){ toast('Suelta imágenes o un archivo JSON'); return; }
+    let keys = [];
+    const thumb = ev.target && ev.target.closest ? ev.target.closest('.pthumb') : null;
+    if (thumb && thumb.dataset.img) keys = [thumb.dataset.img];
+    else if (pasteTarget) keys = [pasteTarget];
+    if (!keys.length && sheetId){
+      const e = envioById(sheetId);
+      if (e) keys = (e.productos || []).map((_, i) => e.id + ':' + i);
+    }
+    if (!keys.length){ toast('Abre un envío y suelta la imagen sobre un producto'); return; }
+    for (let i = 0; i < imgs.length && i < keys.length; i++) await setImage(keys[i], imgs[i]);
+  });
+}
+
+/* ---------------- ajustes nuevos ---------------- */
+(() => {
+  const $id = id => document.getElementById(id);
+  const avOn = $id('avOn'), avDias = $id('avDias'), avHora = $id('avHora'), reparto = $id('reparto');
+  const guardarAvisos = () => {
+    avisosCfg.activo = !!(avOn && avOn.checked);
+    avisosCfg.dias = Math.max(1, Math.floor(num(avDias && avDias.value)) || 15);
+    avisosCfg.hora = Math.max(0, Math.min(23, Math.floor(num(avHora && avHora.value)) || 9));
+    cfgSet('prealertapp.avisos', avisosCfg);
+    programarAvisos();
+    toast(avisosCfg.activo ? 'Recordatorios guardados' : 'Recordatorios desactivados');
+  };
+  if (avOn) avOn.addEventListener('change', guardarAvisos);
+  if (avDias) avDias.addEventListener('change', guardarAvisos);
+  if (avHora) avHora.addEventListener('change', guardarAvisos);
+  const avProbar = $id('avProbar');
+  if (avProbar) avProbar.addEventListener('click', () => {
+    if (window.prealertBack && typeof window.prealertBack.probarAviso === 'function'){
+      window.prealertBack.probarAviso();
+      toast('Aviso de prueba enviado');
+    } else toast('Los avisos solo funcionan en Android');
+  });
+  if (reparto) reparto.addEventListener('change', ev => {
+    repartoFleteCfg = ev.target.value;
+    cfgSet('prealertapp.reparto', repartoFleteCfg);
+    if (sheetId){ refreshSheet(); refreshRow(sheetId); }
+    const txt = ev.target.selectedOptions && ev.target.selectedOptions[0] ? ev.target.selectedOptions[0].textContent : repartoFleteCfg;
+    toast('Reparto del flete: ' + txt);
+  });
+  const bkAuto = $id('bkAuto'), bkKeep = $id('bkKeep'), bkNow = $id('bkNow');
+  if (bkAuto) bkAuto.addEventListener('change', () => {
+    backupCfg.auto = !!bkAuto.checked; cfgSet('prealertapp.backup', backupCfg);
+    pintarBackups(); if (backupCfg.auto) programarBackupAutomatico();
+  });
+  if (bkKeep) bkKeep.addEventListener('change', () => {
+    backupCfg.keep = Math.max(1, Math.min(100, Math.floor(num(bkKeep.value)) || 7));
+    cfgSet('prealertapp.backup', backupCfg); pintarBackups();
+  });
+  if (bkNow) bkNow.addEventListener('click', () => hacerBackup(true));
+  const bkList = $id('bkList');
+  if (bkList) bkList.addEventListener('click', ev => {
+    const r = ev.target.closest('[data-bk-restore]');
+    if (r){ restaurarBackup(r.dataset.bkRestore); return; }
+    const d = ev.target.closest('[data-bk-del]');
+    if (d) borrarBackup(d.dataset.bkDel);
+  });
+  const papList = $id('papList');
+  if (papList) papList.addEventListener('click', ev => {
+    const r = ev.target.closest('[data-restaurar]');
+    if (r){ restaurarDePapelera(r.dataset.restaurar); return; }
+    const d = ev.target.closest('[data-borrar-def]');
+    if (d) borrarDefinitivo(d.dataset.borrarDef);
+  });
+  const papVaciar = $id('papVaciar');
+  if (papVaciar) papVaciar.addEventListener('click', vaciarPapelera);
+  const papDias = $id('papDias');
+  if (papDias) papDias.addEventListener('change', () => {
+    papeleraCfg.dias = Math.max(1, Math.min(365, Math.floor(num(papDias.value)) || 30));
+    cfgSet('prealertapp.papelera', papeleraCfg);
+    purgarPapelera();
+    if (view === 'ajustes') renderAjustes();
+  });
+  const repCsv = $id('repCsv'), repPdf = $id('repPdf'), repShare = $id('repShare');
+  if (repCsv) repCsv.addEventListener('click', () => exportarReporte('csv'));
+  if (repPdf) repPdf.addEventListener('click', () => exportarReporte('pdf'));
+  if (repShare) repShare.addEventListener('click', () => exportarReporte('compartir'));
+})();
+
 async function boot(){
   try {
     let saved = null;
@@ -2432,10 +3428,14 @@ async function boot(){
     // Sin datos guardados se empieza vacío: la app es para datos reales.
     state = normalize(saved || { envios: [], direcciones: [] });
     invalidarFilas();
+    purgarPapelera(true);
     try { pendingSync = localStorage.getItem('prealertapp.pending') === '1'; } catch (e) {}
     applyTheme(currentTheme());
     updateSyncBadge();
     render();
+    programarAvisos();
+    programarBackupAutomatico();
+    setInterval(programarBackupAutomatico, 6 * 60 * 60 * 1000);
     // Cargar la configuración aunque el usuario no abra Ajustes: la sincronización
     // automática necesita la frase y el destino ya mismo.
     try { autoSync = localStorage.getItem('prealertapp.auto') !== '0'; } catch (e) {}
@@ -2444,6 +3444,7 @@ async function boot(){
       if (el) el.textContent = 'v' + v;
     }).catch(() => {});
     await syncLoad();
+    try { if (window.prealertBack && typeof window.prealertBack.listo === 'function') window.prealertBack.listo(); } catch (e) {}
     scheduleAutoSync();
     if (autoSync) setTimeout(() => { syncRun({ silent: true }); }, 500);
   } catch (e) {

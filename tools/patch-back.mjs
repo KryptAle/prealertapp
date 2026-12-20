@@ -26,7 +26,7 @@ if (!fs.existsSync(RAIZ)) {
   process.exit(0);
 }
 
-/* ---------- 1) manifiesto: activar el gesto predictivo ---------- */
+/* ---------- 1) manifiesto: gesto predictivo, cámara, avisos y compartir ---------- */
 
 function parchearManifiesto() {
   const manifiesto = path.join(RAIZ, 'app', 'src', 'main', 'AndroidManifest.xml');
@@ -35,26 +35,87 @@ function parchearManifiesto() {
     return;
   }
   let m = fs.readFileSync(manifiesto, 'utf8');
-  if (m.includes('enableOnBackInvokedCallback')) {
-    console.log('[patch-back] el gesto predictivo ya estaba activado');
-    return;
+  let cambios = 0;
+
+  const permisos = [
+    ['android.permission.CAMERA', '<uses-permission android:name="android.permission.CAMERA" />'],
+    ['android.permission.POST_NOTIFICATIONS', '<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />'],
+    ['android.hardware.camera', '<uses-feature android:name="android.hardware.camera" android:required="false" />'],
+  ];
+  for (const [clave, linea] of permisos) {
+    if (!m.includes(clave)) {
+      if (!/<application\b/.test(m)) {
+        console.error('[patch-back] no encontré la etiqueta <application>');
+        process.exit(1);
+      }
+      m = m.replace(/<application\b/, linea + '\n    <application\n');
+      cambios++;
+    }
   }
-  const antes = m;
-  m = m.replace(
-    /<application\b/,
-    '<application\n        android:enableOnBackInvokedCallback="true"'
-  );
-  if (m === antes) {
-    console.error('[patch-back] no encontré la etiqueta <application>');
+
+  if (!m.includes('enableOnBackInvokedCallback')) {
+    m = m.replace(
+      /<application\b/,
+      '<application\n        android:enableOnBackInvokedCallback="true"'
+    );
+    cambios++;
+  }
+
+  if (!m.includes('AvisosReceiver')) {
+    if (!m.includes('</application>')) {
+      console.error('[patch-back] no encontré </application>');
+      process.exit(1);
+    }
+    m = m.replace(
+      /<\/application>/,
+      '        <receiver android:name=".AvisosReceiver" android:exported="false" />\n    </application>'
+    );
+    cambios++;
+  }
+
+  const bloqueAct = /<activity\b[^>]*android:name="[^"]*MainActivity"[^>]*?(?:\/>|>[\s\S]*?<\/activity>)/;
+  const hallado = m.match(bloqueAct);
+  if (hallado) {
+    let bloque = hallado[0];
+    const etiqueta = bloque.match(/<activity\b[^>]*>/);
+    if (etiqueta && !/android:launchMode=/.test(etiqueta[0])) {
+      const nueva = etiqueta[0].replace(/>$/, '\n            android:launchMode="singleTop">');
+      bloque = bloque.replace(etiqueta[0], nueva);
+      cambios++;
+    }
+    if (!bloque.includes('android.intent.action.SEND')) {
+      const filtro = `
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>`;
+      const etiqueta2 = bloque.match(/<activity\b[^>]*>/);
+      if (etiqueta2 && /\/>$/.test(etiqueta2[0])) {
+        const abierta = etiqueta2[0].replace(/\/>$/, '>');
+        bloque = abierta + filtro + '\n        </activity>';
+      } else if (bloque.includes('</activity>')) {
+        bloque = bloque.replace(/<\/activity>/, filtro + '\n        </activity>');
+      }
+      cambios++;
+    }
+    if (bloque !== hallado[0]) m = m.replace(hallado[0], bloque);
+  } else {
+    console.error('[patch-back] no encontré la activity MainActivity en el manifiesto');
     process.exit(1);
   }
+
+  if (!cambios) {
+    console.log('[patch-back] AndroidManifest ya estaba parcheado');
+    return;
+  }
   fs.writeFileSync(manifiesto, m);
-  console.log('[patch-back] gesto predictivo activado en AndroidManifest.xml');
+  console.log('[patch-back] AndroidManifest parcheado (gesto, permisos, avisos, compartir)');
 }
 
 parchearManifiesto();
 
-/* ---------- 1b) Gradle: asegurar AndroidX Activity con gestos predictivos ---------- */
+/* ---------- 1b) Gradle: AndroidX Activity y lector de códigos de barras ---------- */
 
 function parchearGradle() {
   const gradle = path.join(RAIZ, 'app', 'build.gradle.kts');
@@ -63,13 +124,17 @@ function parchearGradle() {
     return;
   }
   let g = fs.readFileSync(gradle, 'utf8');
-  if (/androidx\.activity:activity(-ktx)?:/.test(g)) {
-    console.log('[patch-back] androidx.activity ya está declarada');
+  const faltan = [];
+  if (!/androidx\.activity:activity(-ktx)?:/.test(g)) faltan.push('androidx.activity:activity-ktx:1.9.3');
+  if (!/com\.journeyapps:zxing-android-embedded:/.test(g)) faltan.push('com.journeyapps:zxing-android-embedded:4.3.0');
+  if (!faltan.length) {
+    console.log('[patch-back] dependencias de Gradle ya estaban');
     return;
   }
-  g = g.trimEnd() + '\n\ndependencies {\n    implementation("androidx.activity:activity-ktx:1.9.3")\n}\n';
+  g = g.trimEnd() + '\n\ndependencies {\n' +
+    faltan.map((d) => '    implementation("' + d + '")').join('\n') + '\n}\n';
   fs.writeFileSync(gradle, g);
-  console.log('[patch-back] añadida androidx.activity:activity-ktx:1.9.3');
+  console.log('[patch-back] añadidas dependencias: ' + faltan.join(', '));
 }
 
 parchearGradle();
@@ -109,6 +174,15 @@ if (!paquete) {
 }
 
 const faltan = [
+  'android.Manifest',
+  'android.app.AlarmManager',
+  'android.app.Notification',
+  'android.app.NotificationChannel',
+  'android.app.NotificationManager',
+  'android.app.PendingIntent',
+  'android.content.Context',
+  'android.content.Intent',
+  'android.content.pm.PackageManager',
   'android.os.Build',
   'android.os.Bundle',
   'android.view.KeyEvent',
@@ -118,10 +192,63 @@ const faltan = [
   'android.webkit.WebView',
   'androidx.activity.BackEventCompat',
   'androidx.activity.OnBackPressedCallback',
+  'com.journeyapps.barcodescanner.IntentIntegrator',
+  'java.util.Calendar',
+  'org.json.JSONObject',
 ]
   .filter((imp) => !new RegExp('import\\s+' + imp.replace(/\./g, '\\.') + '\\b').test(src));
 const imports = faltan.length ? faltan.map((i) => 'import ' + i).join('\n') + '\n' : '';
 src = src.slice(0, paquete.index + paquete[0].length + 1) + imports + src.slice(paquete.index + paquete[0].length + 1);
+
+/* ---------- 2b) receptor de avisos de Android ---------- */
+
+const rutaAvisos = path.join(path.dirname(archivo), 'AvisosReceiver.kt');
+if (!fs.existsSync(rutaAvisos)) {
+  const lineaPaquete = paquete[0].trim();
+  const receptor = [
+    lineaPaquete,
+    '',
+    'import android.app.Notification',
+    'import android.app.NotificationChannel',
+    'import android.app.NotificationManager',
+    'import android.app.PendingIntent',
+    'import android.content.BroadcastReceiver',
+    'import android.content.Context',
+    'import android.content.Intent',
+    'import android.os.Build',
+    '',
+    '// Muestra el recordatorio diario que programa MainActivity.',
+    'class AvisosReceiver : BroadcastReceiver() {',
+    '    override fun onReceive(context: Context, intent: Intent) {',
+    '        try {',
+    '            val titulo = intent.getStringExtra("titulo") ?: "Prealertapp"',
+    '            val texto = intent.getStringExtra("texto") ?: ""',
+    '            if (texto.isBlank()) return',
+    '            val id = 4201',
+    '            val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager',
+    '            if (Build.VERSION.SDK_INT >= 26) {',
+    '                nm.createNotificationChannel(NotificationChannel("prealertas", "Recordatorios", NotificationManager.IMPORTANCE_DEFAULT))',
+    '            }',
+    '            val abre = context.packageManager.getLaunchIntentForPackage(context.packageName)',
+    '            val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE',
+    '            val pi = if (abre != null) PendingIntent.getActivity(context, id, abre, flags) else null',
+    '            val b = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(context, "prealertas") else Notification.Builder(context)',
+    '            b.setSmallIcon(android.R.drawable.ic_dialog_info)',
+    '                .setContentTitle(titulo)',
+    '                .setContentText(texto)',
+    '                .setStyle(Notification.BigTextStyle().bigText(texto))',
+    '                .setAutoCancel(true)',
+    '            if (pi != null) b.setContentIntent(pi)',
+    '            nm.notify(id, b.build())',
+    '        } catch (e: Exception) {',
+    '        }',
+    '    }',
+    '}',
+    '',
+  ].join('\n');
+  fs.writeFileSync(rutaAvisos, receptor);
+  console.log('[patch-back] creado AvisosReceiver.kt');
+}
 
 const extra = [
   '',
@@ -133,6 +260,9 @@ const extra = [
   '    @Volatile private var bordeAtras = 0',
   '    @Volatile private var usarLecturaJs = false',
   '    @Volatile private var ultimoEmpujeAtras = 0L',
+  '    @Volatile private var webLista = false',
+  '    private var compartidoPendiente: String? = null',
+  '    private var avisosActivos = false',
   '',
   '    private inner class AtrasJs {',
   '        @JavascriptInterface',
@@ -145,6 +275,29 @@ const extra = [
   '        fun edge(): Int = bordeAtras',
   '        @JavascriptInterface',
   '        fun lectura(activo: Boolean) { usarLecturaJs = activo }',
+  '        @JavascriptInterface',
+  '        fun listo() {',
+  '            webLista = true',
+  '            runOnUiThread { entregarCompartido() }',
+  '        }',
+  '        @JavascriptInterface',
+  '        fun compartir(texto: String) {',
+  '            runOnUiThread {',
+  '                try {',
+  '                    val send = Intent(Intent.ACTION_SEND)',
+  '                    send.type = "text/plain"',
+  '                    send.putExtra(Intent.EXTRA_TEXT, texto)',
+  '                    startActivity(Intent.createChooser(send, "Compartir resumen"))',
+  '                } catch (e: Exception) {',
+  '                }',
+  '            }',
+  '        }',
+  '        @JavascriptInterface',
+  '        fun escanear() { runOnUiThread { escanearCodigo() } }',
+  '        @JavascriptInterface',
+  '        fun avisos(datos: String) { runOnUiThread { aplicarAvisos(datos) } }',
+  '        @JavascriptInterface',
+  '        fun probarAviso() { runOnUiThread { probarAvisoAhora() } }',
   '    }',
   '',
   '    private fun prepararAtras(web: WebView) {',
@@ -154,6 +307,162 @@ const extra = [
   '            jsAtrasListo = true',
   '        } catch (e: Exception) {',
   '        }',
+  '    }',
+  '',
+  '    override fun onNewIntent(intent: Intent) {',
+  '        super.onNewIntent(intent)',
+  '        setIntent(intent)',
+  '        capturarCompartido(intent)',
+  '    }',
+  '',
+  '    private fun capturarCompartido(intent: Intent?) {',
+  '        if (intent == null) return',
+  '        if (intent.action == Intent.ACTION_SEND) {',
+  '            val t = intent.getStringExtra(Intent.EXTRA_TEXT) ?: intent.getStringExtra(Intent.EXTRA_SUBJECT)',
+  '            if (!t.isNullOrBlank()) {',
+  '                compartidoPendiente = t',
+  '                if (webLista) entregarCompartido()',
+  '            }',
+  '        }',
+  '    }',
+  '',
+  '    private fun entregarCompartido() {',
+  '        val t = compartidoPendiente ?: return',
+  '        compartidoPendiente = null',
+  '        ejecutarJs("window.__textoCompartido && window.__textoCompartido(" + JSONObject.quote(t) + ")")',
+  '    }',
+  '',
+  '    private fun escanearCodigo() {',
+  '        try {',
+  '            if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {',
+  '                requestPermissions(arrayOf(Manifest.permission.CAMERA), 4243)',
+  '                return',
+  '            }',
+  '            lanzarEscaner()',
+  '        } catch (e: Exception) {',
+  '            ejecutarJs("window.__toast && window.__toast(\'No se pudo abrir la cámara\')")',
+  '        }',
+  '    }',
+  '',
+  '    private fun lanzarEscaner() {',
+  '        try {',
+  '            val integrador = IntentIntegrator(this)',
+  '            integrador.setPrompt("Escanea el código de barras")',
+  '            integrador.setBeepEnabled(false)',
+  '            integrador.setOrientationLocked(false)',
+  '            integrador.initiateScan()',
+  '        } catch (e: Exception) {',
+  '            ejecutarJs("window.__toast && window.__toast(\'No se pudo abrir la cámara\')")',
+  '        }',
+  '    }',
+  '',
+  '    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {',
+  '        super.onActivityResult(requestCode, resultCode, data)',
+  '        try {',
+  '            val r = IntentIntegrator.parseActivityResult(requestCode, resultCode, data)',
+  '            if (r != null) {',
+  '                val texto = r.contents',
+  '                if (!texto.isNullOrEmpty()) {',
+  '                    ejecutarJs("window.__trackingEscaneado && window.__trackingEscaneado(" + JSONObject.quote(texto) + ")")',
+  '                }',
+  '            }',
+  '        } catch (e: Exception) {',
+  '        }',
+  '    }',
+  '',
+  '    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {',
+  '        super.onRequestPermissionsResult(requestCode, permissions, grantResults)',
+  '        if (requestCode == 4243 && grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {',
+  '            lanzarEscaner()',
+  '        }',
+  '    }',
+  '',
+  '    private fun aplicarAvisos(datos: String) {',
+  '        try {',
+  '            val j = JSONObject(datos)',
+  '            avisosActivos = j.optBoolean("activo", false)',
+  '            val titulo = j.optString("titulo", "Prealertapp")',
+  '            val texto = j.optString("texto", "")',
+  '            if (!avisosActivos || texto.isBlank()) {',
+  '                cancelarAlarmaAvisos()',
+  '                if (!avisosActivos) {',
+  '                    try {',
+  '                        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager',
+  '                        nm.cancel(4201)',
+  '                    } catch (e: Exception) {',
+  '                    }',
+  '                }',
+  '                return',
+  '            }',
+  '            programarAlarmaAvisos(j.optInt("hora", 9), titulo, texto)',
+  '            pedirPermisoNotificaciones()',
+  '        } catch (e: Exception) {',
+  '        }',
+  '    }',
+  '',
+  '    private fun programarAlarmaAvisos(hora: Int, titulo: String, texto: String) {',
+  '        val am = getSystemService(Context.ALARM_SERVICE) as AlarmManager',
+  '        val intent = Intent(this, AvisosReceiver::class.java)',
+  '        intent.action = "com.kryptale.prealertapp.AVISO"',
+  '        intent.putExtra("titulo", titulo)',
+  '        intent.putExtra("texto", texto)',
+  '        val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE',
+  '        val pi = PendingIntent.getBroadcast(this, 4201, intent, flags)',
+  '        val cal = Calendar.getInstance()',
+  '        cal.set(Calendar.HOUR_OF_DAY, hora.coerceIn(0, 23))',
+  '        cal.set(Calendar.MINUTE, 0)',
+  '        cal.set(Calendar.SECOND, 0)',
+  '        cal.set(Calendar.MILLISECOND, 0)',
+  '        if (cal.timeInMillis <= System.currentTimeMillis()) cal.add(Calendar.DAY_OF_YEAR, 1)',
+  '        am.setInexactRepeating(AlarmManager.RTC_WAKEUP, cal.timeInMillis, AlarmManager.INTERVAL_DAY, pi)',
+  '    }',
+  '',
+  '    private fun cancelarAlarmaAvisos() {',
+  '        try {',
+  '            val am = getSystemService(Context.ALARM_SERVICE) as AlarmManager',
+  '            val intent = Intent(this, AvisosReceiver::class.java)',
+  '            intent.action = "com.kryptale.prealertapp.AVISO"',
+  '            val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE',
+  '            val pi = PendingIntent.getBroadcast(this, 4201, intent, flags)',
+  '            am.cancel(pi)',
+  '            pi.cancel()',
+  '        } catch (e: Exception) {',
+  '        }',
+  '    }',
+  '',
+  '    private fun pedirPermisoNotificaciones() {',
+  '        try {',
+  '            if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {',
+  '                requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 4244)',
+  '            }',
+  '        } catch (e: Exception) {',
+  '        }',
+  '    }',
+  '',
+  '    private fun mostrarAviso(titulo: String, texto: String) {',
+  '        try {',
+  '            val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager',
+  '            if (Build.VERSION.SDK_INT >= 26) {',
+  '                nm.createNotificationChannel(NotificationChannel("prealertas", "Recordatorios", NotificationManager.IMPORTANCE_DEFAULT))',
+  '            }',
+  '            val abre = packageManager.getLaunchIntentForPackage(packageName)',
+  '            val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE',
+  '            val pi = if (abre != null) PendingIntent.getActivity(this, 4201, abre, flags) else null',
+  '            val b = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, "prealertas") else Notification.Builder(this)',
+  '            b.setSmallIcon(android.R.drawable.ic_dialog_info)',
+  '                .setContentTitle(titulo)',
+  '                .setContentText(texto)',
+  '                .setStyle(Notification.BigTextStyle().bigText(texto))',
+  '                .setAutoCancel(true)',
+  '            if (pi != null) b.setContentIntent(pi)',
+  '            nm.notify(4201, b.build())',
+  '        } catch (e: Exception) {',
+  '        }',
+  '    }',
+  '',
+  '    private fun probarAvisoAhora() {',
+  '        pedirPermisoNotificaciones()',
+  '        mostrarAviso("Prealertapp", "Recordatorio de prueba: así se verán tus avisos.")',
   '    }',
   '',
   '    override fun onResume() {',
@@ -181,6 +490,7 @@ const extra = [
   '    // que instala Tauri: así decide si se cierra o solo se deselecciona.',
   '    override fun onPostCreate(savedInstanceState: Bundle?) {',
   '        super.onPostCreate(savedInstanceState)',
+  '        capturarCompartido(intent)',
   '        buscarWebView(window.decorView)?.let { prepararAtras(it) }',
   '        // Predictive back (AndroidX): mientras se mantiene el gesto se mueve la',
   '        // capa superior (hoja, submenú, búsqueda) y queda visible la pantalla',
