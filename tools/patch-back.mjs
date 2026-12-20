@@ -192,7 +192,7 @@ const faltan = [
   'android.webkit.WebView',
   'androidx.activity.BackEventCompat',
   'androidx.activity.OnBackPressedCallback',
-  'com.journeyapps.barcodescanner.IntentIntegrator',
+  'com.google.zxing.integration.android.IntentIntegrator',
   'java.util.Calendar',
   'org.json.JSONObject',
 ]
