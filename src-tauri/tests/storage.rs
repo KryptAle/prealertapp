@@ -46,6 +46,7 @@ fn doc() -> model::AppStateDoc {
                     nombre: "Carta".into(),
                     valor: Some(8.49),
                     cant: Some(1.0),
+                    venta: None,
                     imagen: PNG_1PX.into(),
                 },
                 model::Producto {
@@ -53,6 +54,7 @@ fn doc() -> model::AppStateDoc {
                     nombre: "Taza".into(),
                     valor: Some(23.49),
                     cant: Some(1.0),
+                    venta: None,
                     imagen: String::new(),
                 },
             ],

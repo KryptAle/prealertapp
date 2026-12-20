@@ -51,6 +51,7 @@ fn envio(id: &str, code: &str, notas: &str) -> model::Envio {
             nombre: "Cosa".into(),
             valor: Some(10.0),
             cant: Some(1.0),
+            venta: None,
             imagen: String::new(),
         }],
         ..Default::default()
