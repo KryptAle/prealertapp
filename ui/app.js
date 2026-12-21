@@ -74,7 +74,7 @@ const STATUS = {
   'En casillero (listo)':'amber',
   'En tránsito a VZLA':'violet',
   'Recibido en VZLA':'green',
-  'Retrasado (+45 días)':'red',
+  'Retrasado':'red',
   'Sin casillero asignado':'gray'
 };
 const TABS = [
@@ -189,16 +189,26 @@ function cfgGet(clave, defecto){
   catch (e) { return defecto; }
 }
 function cfgSet(clave, val){ try { localStorage.setItem(clave, JSON.stringify(val)); } catch (e) {} }
-let avisosCfg = Object.assign({ activo:false, dias:15, hora:9 }, cfgGet('prealertapp.avisos', {}));
+let avisosCfg = Object.assign({ activo:false, dias:15, hora:9, sinTracking:true, sinPrealerta:true, enCasillero:true }, cfgGet('prealertapp.avisos', {}));
 let repartoFleteCfg = cfgGet('prealertapp.reparto', 'valor');
 if (!['valor','cantidad','iguales'].includes(repartoFleteCfg)) repartoFleteCfg = 'valor';
-let backupCfg = Object.assign({ auto:true, keep:7, last:'' }, cfgGet('prealertapp.backup', {}));
+let backupCfg = Object.assign({ auto:true, keep:7, last:'', cadaDias:1 }, cfgGet('prealertapp.backup', {}));
 let papeleraCfg = Object.assign({ dias:30 }, cfgGet('prealertapp.papelera', {}));
 let historialCfg = (() => {
   const c = cfgGet('prealertapp.historial', {});
   if (c && Object.prototype.hasOwnProperty.call(c, 'visible')) return { visible: c.visible !== false };
   if (c && Object.prototype.hasOwnProperty.call(c, 'activo')) return { visible: c.activo !== false };
   return { visible: true };
+})();
+const SYNC_POLL_OPCIONES = [3, 5, 10, 15, 30, 60, 120, 300];
+let syncPollCfg = Number(cfgGet('prealertapp.syncPoll', 3));
+if (!SYNC_POLL_OPCIONES.includes(syncPollCfg)) syncPollCfg = 3;
+let imgMaxCfg = Number(cfgGet('prealertapp.imgMax', 260));
+if (![200, 260, 400, 600].includes(imgMaxCfg)) imgMaxCfg = 260;
+let umbralesCfg = (() => {
+  const c = cfgGet('prealertapp.umbrales', {}) || {};
+  const n = (v, def) => { const x = Math.floor(Number(v)); return (isFinite(x) && x >= 1 && x <= 365) ? x : def; };
+  return { retraso: n(c.retraso, 45), atasco: n(c.atasco, 15) };
 })();
 
 function enviosActivos(){ return state.envios.filter(e => !e.eliminadoEn); }
@@ -415,7 +425,7 @@ function statusOf(e){
   if ((e.casillero||'Sin registrar') === 'Sin registrar') return 'Sin casillero asignado';
   if (e.fechaCasillero) return 'En casillero (listo)';
   const d = daysBetween(dparse(e.fechaPedido), today());
-  if (d !== null && d > 45) return 'Retrasado (+45 días)';
+  if (d !== null && d > umbralesCfg.retraso) return 'Retrasado';
   return 'En tránsito al casillero';
 }
 function diasCasillero(e){
@@ -577,7 +587,6 @@ function applyTheme(t){
 function toggleTheme(){ applyTheme(currentTheme() === 'dark' ? 'light' : 'dark'); }
 
 /* ---------------- imágenes ---------------- */
-const IMG_MAX = 260;   // lado mayor al guardar; mantiene la proporción original
 function shrinkImage(file){
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -589,7 +598,7 @@ function shrinkImage(file){
         try {
           const w = img.width || img.naturalWidth;
           const h = img.height || img.naturalHeight;
-          const scale = Math.min(1, IMG_MAX / Math.max(w, h));
+          const scale = Math.min(1, imgMaxCfg / Math.max(w, h));
           const canvas = document.createElement('canvas');
           canvas.width = Math.max(1, Math.round(w * scale));
           canvas.height = Math.max(1, Math.round(h * scale));
@@ -670,7 +679,7 @@ function tabMatch(e, id){
     case 'casillero': return st === 'En casillero (listo)';
     case 'transito': return st === 'En tránsito al casillero' || st === 'En tránsito a VZLA';
     case 'entregado': return st === 'Recibido en VZLA';
-    case 'retrasado': return st === 'Retrasado (+45 días)';
+    case 'retrasado': return st === 'Retrasado';
     case 'sincas': return st === 'Sin casillero asignado';
     case 'prealerta': return !!e.prealertado;
     // sin tracking no se puede prealertar: esos no cuentan como pendientes
@@ -1234,7 +1243,7 @@ function resumenDatos(lista){
     mm.n++; mm.valor += valorEnvio(e); mm.flete += (costoUsdt(e) || 0);
     const st = statusOf(e); byEstado[st] = (byEstado[st] || 0) + 1;
   }
-  const umbralAtasco = 15;
+  const umbralAtasco = umbralesCfg.atasco;
   const atascados = activos
     .filter(e => statusOf(e) !== 'Recibido en VZLA')
     .map(e => {
@@ -1315,6 +1324,8 @@ function renderResumen(){
 
   const at = $('#atascados');
   if (at){
+    const atTitle = $('#atascadosTitulo');
+    if (atTitle) atTitle.textContent = 'Envíos atascados (+' + R.umbralAtasco + ' días sin movimiento)';
     at.innerHTML = R.atascados.length ? R.atascados.slice(0, 12).map(x => `
       <div class="lista-item">
         <div class="li-txt"><b>${esc(x.e.code || x.e.id)} · ${esc(x.e.tracking || 'sin tracking')}</b>
@@ -1345,6 +1356,9 @@ function pintarAjustes(){
   const chk = (id, v) => { const el = document.getElementById(id); if (el) el.checked = !!v; };
   chk('avOn', avisosCfg.activo);
   val('avDias', avisosCfg.dias);
+  chk('avSinTracking', avisosCfg.sinTracking !== false);
+  chk('avSinPrealerta', avisosCfg.sinPrealerta !== false);
+  chk('avEnCasillero', avisosCfg.enCasillero !== false);
   const avHora = document.getElementById('avHora');
   if (avHora && !avHora.options.length){
     avHora.innerHTML = Array.from({ length: 24 }, (_, h) => `<option value="${h}">${String(h).padStart(2, '0')}:00</option>`).join('');
@@ -1353,8 +1367,13 @@ function pintarAjustes(){
   val('reparto', repartoFleteCfg);
   chk('bkAuto', backupCfg.auto);
   val('bkKeep', backupCfg.keep);
+  val('bkCada', backupCfg.cadaDias || 1);
   val('papDias', papeleraCfg.dias);
   chk('histOn', historialCfg.visible !== false);
+  val('sy_poll', String(syncPollCfg));
+  val('umbRetraso', umbralesCfg.retraso);
+  val('umbAtasco', umbralesCfg.atasco);
+  val('imgMax', String(imgMaxCfg));
   pintarPapelera();
   cargarBackups();
 }
@@ -1409,7 +1428,8 @@ function pintarBackups(msg){
   const host = document.getElementById('bkList'); if (!host) return;
   const estado = document.getElementById('bkEstado');
   if (estado) estado.textContent = 'Automáticas: ' + (backupCfg.auto ? 'activadas' : 'desactivadas') +
-    ' · guardar ' + (backupCfg.keep || 7) + ' · última: ' + (backupCfg.last ? fmtTimestamp(backupCfg.last) : 'ninguna');
+    ' · cada ' + (Math.max(1, Math.floor(num(backupCfg.cadaDias)) || 1)) + ' día(s) · guardar ' +
+    (backupCfg.keep || 7) + ' · última: ' + (backupCfg.last ? fmtTimestamp(backupCfg.last) : 'ninguna');
   if (msg){ host.innerHTML = `<div class="vacio-lista">${esc(msg)}</div>`; return; }
   if (!bkLista.length){ host.innerHTML = '<div class="vacio-lista">Todavía no hay copias.</div>'; return; }
   host.innerHTML = bkLista.map(b => {
@@ -1465,7 +1485,11 @@ async function borrarBackup(name){
 }
 function programarBackupAutomatico(){
   if (!TAURI || !backupCfg.auto) return;
-  if (backupCfg.lastDia === hoyLocal()) return;
+  const cada = Math.max(1, Math.min(30, Math.floor(num(backupCfg.cadaDias)) || 1));
+  if (backupCfg.lastDia){
+    const dias = daysBetween(dparse(backupCfg.lastDia), dparse(hoyLocal()));
+    if (dias !== null && dias >= 0 && dias < cada) return;
+  }
   hacerBackup(false);
 }
 
@@ -1473,11 +1497,11 @@ function programarBackupAutomatico(){
 
 function textoAvisos(){
   const activos = enviosActivos().filter(e => !e.archivado);
-  const sinTrk = activos.filter(e => !String(e.tracking || '').trim()).length;
-  const sinPre = activos.filter(e => String(e.tracking || '').trim() && !e.prealertado && !recibido(e)).length;
+  const sinTrk = avisosCfg.sinTracking !== false ? activos.filter(e => !String(e.tracking || '').trim()).length : 0;
+  const sinPre = avisosCfg.sinPrealerta !== false ? activos.filter(e => String(e.tracking || '').trim() && !e.prealertado && !recibido(e)).length : 0;
   const dias = Math.max(1, num(avisosCfg.dias) || 15);
-  const enCas = activos.filter(e => e.fechaCasillero && !e.fechaEntrega &&
-    (daysBetween(dparse(e.fechaCasillero), today()) ?? 0) >= dias).length;
+  const enCas = avisosCfg.enCasillero !== false ? activos.filter(e => e.fechaCasillero && !e.fechaEntrega &&
+    (daysBetween(dparse(e.fechaCasillero), today()) ?? 0) >= dias).length : 0;
   const partes = [];
   if (sinTrk) partes.push(sinTrk + ' sin tracking');
   if (sinPre) partes.push(sinPre + ' sin prealerta');
@@ -3155,10 +3179,8 @@ if (TAURI && window.__TAURI__.window && !/Android/i.test(navigator.userAgent)){
 let syncing = false;
 let autoSync = true;
 let autoTimer = null;
-// Sondeo frecuente mientras la app está visible: el equipo que modifica sube
-// sus cambios ~0,7 s después de guardar y el otro los recoge en el siguiente
-// ciclo de 3 s. Antes eran 5 minutos y había que pulsar «Sincronizar».
-const AUTO_MS = 3 * 1000;
+// El equipo que modifica sube sus cambios ~0,7 s después de guardar. El otro
+// consulta con la frecuencia elegida en Ajustes (3 s por defecto).
 
 async function syncRun(opts){
   const silent = !!(opts && opts.silent);
@@ -3175,7 +3197,7 @@ function scheduleAutoSync(){
   autoTimer = setInterval(() => {
     if (document.hidden) return;
     syncRun({ silent: true });
-  }, AUTO_MS);
+  }, Math.max(1, Number(syncPollCfg) || 3) * 1000);
 }
 
 function setAutoSync(on){
@@ -3250,10 +3272,14 @@ if (typeof document !== 'undefined'){
 (() => {
   const $id = id => document.getElementById(id);
   const avOn = $id('avOn'), avDias = $id('avDias'), avHora = $id('avHora'), reparto = $id('reparto');
+  const avSinTracking = $id('avSinTracking'), avSinPrealerta = $id('avSinPrealerta'), avEnCasillero = $id('avEnCasillero');
   const guardarAvisos = () => {
     avisosCfg.activo = !!(avOn && avOn.checked);
     avisosCfg.dias = Math.max(1, Math.floor(num(avDias && avDias.value)) || 15);
     avisosCfg.hora = Math.max(0, Math.min(23, Math.floor(num(avHora && avHora.value)) || 9));
+    avisosCfg.sinTracking = !!(avSinTracking && avSinTracking.checked);
+    avisosCfg.sinPrealerta = !!(avSinPrealerta && avSinPrealerta.checked);
+    avisosCfg.enCasillero = !!(avEnCasillero && avEnCasillero.checked);
     cfgSet('prealertapp.avisos', avisosCfg);
     programarAvisos();
     toast(avisosCfg.activo ? 'Recordatorios guardados' : 'Recordatorios desactivados');
@@ -3261,6 +3287,9 @@ if (typeof document !== 'undefined'){
   if (avOn) avOn.addEventListener('change', guardarAvisos);
   if (avDias) avDias.addEventListener('change', guardarAvisos);
   if (avHora) avHora.addEventListener('change', guardarAvisos);
+  if (avSinTracking) avSinTracking.addEventListener('change', guardarAvisos);
+  if (avSinPrealerta) avSinPrealerta.addEventListener('change', guardarAvisos);
+  if (avEnCasillero) avEnCasillero.addEventListener('change', guardarAvisos);
   const avProbar = $id('avProbar');
   if (avProbar) avProbar.addEventListener('click', () => {
     if (window.prealertBack && typeof window.prealertBack.probarAviso === 'function'){
@@ -3282,6 +3311,12 @@ if (typeof document !== 'undefined'){
   });
   if (bkKeep) bkKeep.addEventListener('change', () => {
     backupCfg.keep = Math.max(1, Math.min(100, Math.floor(num(bkKeep.value)) || 7));
+    cfgSet('prealertapp.backup', backupCfg); pintarBackups();
+  });
+  const bkCada = $id('bkCada');
+  if (bkCada) bkCada.addEventListener('change', () => {
+    backupCfg.cadaDias = Math.max(1, Math.min(30, Math.floor(num(bkCada.value)) || 1));
+    bkCada.value = backupCfg.cadaDias;
     cfgSet('prealertapp.backup', backupCfg); pintarBackups();
   });
   if (bkNow) bkNow.addEventListener('click', () => hacerBackup(true));
@@ -3314,6 +3349,36 @@ if (typeof document !== 'undefined'){
     cfgSet('prealertapp.historial', { visible: historialCfg.visible });
     if (sheetId){ refreshSheet(); refreshRow(sheetId); }
     toast(historialCfg.visible ? 'Historial visible' : 'Historial oculto; se sigue registrando');
+  });
+  const syPoll = $id('sy_poll');
+  if (syPoll) syPoll.addEventListener('change', ev => {
+    const n = Number(ev.target.value);
+    syncPollCfg = SYNC_POLL_OPCIONES.includes(n) ? n : 3;
+    cfgSet('prealertapp.syncPoll', syncPollCfg);
+    scheduleAutoSync();
+    const txt = ev.target.selectedOptions && ev.target.selectedOptions[0] ? ev.target.selectedOptions[0].textContent : (syncPollCfg + ' s');
+    toast('Sincronización automática: ' + txt);
+  });
+  const umbRetraso = $id('umbRetraso'), umbAtasco = $id('umbAtasco');
+  const guardarUmbrales = () => {
+    const lim = (v, def) => { const n = Math.floor(Number(v)); return (isFinite(n) && n >= 1 && n <= 365) ? n : def; };
+    umbralesCfg.retraso = lim(umbRetraso && umbRetraso.value, 45);
+    umbralesCfg.atasco = lim(umbAtasco && umbAtasco.value, 15);
+    if (umbRetraso) umbRetraso.value = umbralesCfg.retraso;
+    if (umbAtasco) umbAtasco.value = umbralesCfg.atasco;
+    cfgSet('prealertapp.umbrales', umbralesCfg);
+    if (view === 'envios' || view === 'archivados'){ renderTabs(); renderRows(); }
+    if (view === 'resumen') renderResumen();
+    toast('Umbrales guardados');
+  };
+  if (umbRetraso) umbRetraso.addEventListener('change', guardarUmbrales);
+  if (umbAtasco) umbAtasco.addEventListener('change', guardarUmbrales);
+  const imgMax = $id('imgMax');
+  if (imgMax) imgMax.addEventListener('change', ev => {
+    const n = Number(ev.target.value);
+    imgMaxCfg = [200, 260, 400, 600].includes(n) ? n : 260;
+    cfgSet('prealertapp.imgMax', imgMaxCfg);
+    toast('Imágenes nuevas: hasta ' + imgMaxCfg + ' px');
   });
   const repCsv = $id('repCsv'), repPdf = $id('repPdf'), repShare = $id('repShare');
   if (repCsv) repCsv.addEventListener('click', () => exportarReporte('csv'));

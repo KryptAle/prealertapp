@@ -860,6 +860,11 @@
   .tabla tr:last-child td{border-bottom:0}
   .inp-mini{min-width:0;width:116px}
   #reparto{width:150px}
+  #sy_poll{width:auto;min-width:220px;max-width:100%}
+  #imgMax{width:auto;min-width:160px}
+  .checks-col{display:flex;flex-direction:column;gap:6px;font-size:12.5px;color:var(--ink)}
+  .checks-col label{display:flex;align-items:center;gap:7px;white-space:nowrap;cursor:pointer}
+  .checks-col input{width:16px;height:16px;accent-color:var(--blue);cursor:pointer}
   .rango{display:flex;gap:8px;flex-wrap:wrap}
   .inp-date{min-width:0;width:150px}
   .atajos{display:flex;flex-wrap:wrap;gap:8px 16px;font-size:12.5px;color:var(--muted);padding-top:4px}
@@ -980,7 +985,7 @@
       <div class="aj-card"><div class="sec-h"><h4>Gasto por mes</h4></div><div class="rows-list" id="byMes"></div></div>
       <div class="aj-card"><div class="sec-h"><h4>Top marketplaces</h4></div><div class="rows-list" id="byMarketplace"></div></div>
       <div class="aj-card"><div class="sec-h"><h4>Comparativa por casillero</h4></div><div id="compCasillero"></div></div>
-      <div class="aj-card"><div class="sec-h"><h4>Envíos atascados (+15 días sin movimiento)</h4></div><div id="atascados"></div></div>
+        <div class="aj-card"><div class="sec-h"><h4 id="atascadosTitulo">Envíos atascados (+15 días sin movimiento)</h4></div><div id="atascados"></div></div>
     </section>
 
     <!-- ============ CASILLEROS ============ -->
@@ -1006,7 +1011,7 @@
       <div class="aj-card">
         <div class="sec-h"><h4>Recordatorios</h4></div>
         <div class="aj-row">
-          <div class="txt"><b>Aviso diario en Android</b><span>Notificación con envíos sin tracking, sin prealerta y en casillero. Solo Android; se recalcula al usar la app.</span></div>
+          <div class="txt"><b>Aviso diario en Android</b><span>Notificación diaria con las situaciones que elijas abajo. Solo Android; se recalcula al usar la app.</span></div>
           <input type="checkbox" id="avOn" class="chk-big">
         </div>
         <div class="aj-row">
@@ -1016,6 +1021,14 @@
         <div class="aj-row">
           <div class="txt"><b>Hora del aviso</b><span>Se envía una vez al día a esa hora (aproximada).</span></div>
           <select id="avHora" class="inp inp-mini"></select>
+        </div>
+        <div class="aj-row">
+          <div class="txt"><b>Incluir en el aviso</b><span>Elige qué situaciones resume la notificación diaria.</span></div>
+          <div class="checks-col">
+            <label><input type="checkbox" id="avSinTracking"> Sin tracking</label>
+            <label><input type="checkbox" id="avSinPrealerta"> Sin prealerta</label>
+            <label><input type="checkbox" id="avEnCasillero"> En casillero</label>
+          </div>
         </div>
         <div class="aj-row">
           <div class="txt"><b>Probar notificación</b><span>Envía un aviso de ejemplo para comprobar permisos.</span></div>
@@ -1038,6 +1051,26 @@
         <div class="aj-row">
           <div class="txt"><b>Mostrar historial de cambios</b><span>Muestra el historial guardado en la hoja de cada envío. Al ocultarlo, la app sigue registrando los cambios; solo deja de mostrarlos.</span></div>
           <input type="checkbox" id="histOn" class="chk-big">
+        </div>
+      </div>
+      <div class="aj-card">
+        <div class="sec-h"><h4>Umbrales y preferencias</h4></div>
+        <div class="aj-row">
+          <div class="txt"><b>Días para marcar un envío como retrasado</b><span>Si sigue en tránsito al casillero pasados estos días desde el pedido.</span></div>
+          <input id="umbRetraso" class="inp inp-mini" type="number" min="1" max="365" step="1">
+        </div>
+        <div class="aj-row">
+          <div class="txt"><b>Días sin movimiento para considerar atascado</b><span>Se usa en el resumen y en los reportes.</span></div>
+          <input id="umbAtasco" class="inp inp-mini" type="number" min="1" max="365" step="1">
+        </div>
+        <div class="aj-row">
+          <div class="txt"><b>Tamaño de imágenes nuevas</b><span>Lado mayor al guardar imágenes de productos. Las ya guardadas no cambian.</span></div>
+          <select id="imgMax" class="inp inp-mini">
+            <option value="200">200 px (pequeño)</option>
+            <option value="260">260 px (normal)</option>
+            <option value="400">400 px (grande)</option>
+            <option value="600">600 px (muy grande)</option>
+          </select>
         </div>
       </div>
       <div class="aj-card">
@@ -1070,6 +1103,10 @@
             <input id="bkKeep" class="inp inp-mini" type="number" min="1" max="100" step="1">
             <button class="btn dark" id="bkNow">Crear copia ahora</button>
           </div>
+        </div>
+        <div class="aj-row">
+          <div class="txt"><b>Cada cuántos días</b><span>Al abrir la app se crea una copia automática cuando pasan estos días desde la última.</span></div>
+          <input id="bkCada" class="inp inp-mini" type="number" min="1" max="30" step="1">
         </div>
         <div id="bkList"></div>
       </div>
@@ -1148,8 +1185,21 @@
           <input id="sy_frase" class="inp" type="password" placeholder="mínimo 8 caracteres">
         </div>
         <div class="aj-row">
-          <div class="txt"><b>Sincronización automática</b><span>Al abrir la app, al volver a ella y cada 3 segundos mientras esté en uso. El equipo que guarda sube los cambios casi al instante.</span></div>
+          <div class="txt"><b>Sincronización automática</b><span>Al abrir la app, al volver a ella y con la frecuencia elegida abajo mientras esté en uso. El equipo que guarda sube los cambios casi al instante.</span></div>
           <input type="checkbox" id="sy_auto" class="chk-big">
+        </div>
+        <div class="aj-row">
+          <div class="txt"><b>Frecuencia de consulta</b><span>Cada cuánto busca cambios de otros equipos mientras la app está visible. Más frecuente = más rápido, pero gasta más datos y batería.</span></div>
+          <select id="sy_poll" class="inp inp-mini">
+            <option value="3">Cada 3 s (casi instantánea)</option>
+            <option value="5">Cada 5 s</option>
+            <option value="10">Cada 10 s</option>
+            <option value="15">Cada 15 s</option>
+            <option value="30">Cada 30 s</option>
+            <option value="60">Cada 1 minuto</option>
+            <option value="120">Cada 2 minutos</option>
+            <option value="300">Cada 5 minutos (ahorro)</option>
+          </select>
         </div>
         <div class="aj-row">
           <div class="txt"><b id="sy_status">Sin sincronizar todavía</b><span>Sube tu estado y aplica el de los demás equipos.</span></div>
