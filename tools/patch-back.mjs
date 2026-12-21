@@ -26,7 +26,7 @@ if (!fs.existsSync(RAIZ)) {
   process.exit(0);
 }
 
-/* ---------- 1) manifiesto: gesto predictivo, cámara, avisos y compartir ---------- */
+/* ---------- 1) manifiesto: gesto predictivo, permiso de avisos y receptor ---------- */
 
 function parchearManifiesto() {
   const manifiesto = path.join(RAIZ, 'app', 'src', 'main', 'AndroidManifest.xml');
@@ -38,9 +38,7 @@ function parchearManifiesto() {
   let cambios = 0;
 
   const permisos = [
-    ['android.permission.CAMERA', '<uses-permission android:name="android.permission.CAMERA" />'],
     ['android.permission.POST_NOTIFICATIONS', '<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />'],
-    ['android.hardware.camera', '<uses-feature android:name="android.hardware.camera" android:required="false" />'],
   ];
   for (const [clave, linea] of permisos) {
     if (!m.includes(clave)) {
@@ -73,49 +71,17 @@ function parchearManifiesto() {
     cambios++;
   }
 
-  const bloqueAct = /<activity\b[^>]*android:name="[^"]*MainActivity"[^>]*?(?:\/>|>[\s\S]*?<\/activity>)/;
-  const hallado = m.match(bloqueAct);
-  if (hallado) {
-    let bloque = hallado[0];
-    const etiqueta = bloque.match(/<activity\b[^>]*>/);
-    if (etiqueta && !/android:launchMode=/.test(etiqueta[0])) {
-      const nueva = etiqueta[0].replace(/>$/, '\n            android:launchMode="singleTop">');
-      bloque = bloque.replace(etiqueta[0], nueva);
-      cambios++;
-    }
-    if (!bloque.includes('android.intent.action.SEND')) {
-      const filtro = `
-            <intent-filter>
-                <action android:name="android.intent.action.SEND" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <data android:mimeType="text/plain" />
-            </intent-filter>`;
-      const etiqueta2 = bloque.match(/<activity\b[^>]*>/);
-      if (etiqueta2 && /\/>$/.test(etiqueta2[0])) {
-        const abierta = etiqueta2[0].replace(/\/>$/, '>');
-        bloque = abierta + filtro + '\n        </activity>';
-      } else if (bloque.includes('</activity>')) {
-        bloque = bloque.replace(/<\/activity>/, filtro + '\n        </activity>');
-      }
-      cambios++;
-    }
-    if (bloque !== hallado[0]) m = m.replace(hallado[0], bloque);
-  } else {
-    console.error('[patch-back] no encontré la activity MainActivity en el manifiesto');
-    process.exit(1);
-  }
-
   if (!cambios) {
     console.log('[patch-back] AndroidManifest ya estaba parcheado');
     return;
   }
   fs.writeFileSync(manifiesto, m);
-  console.log('[patch-back] AndroidManifest parcheado (gesto, permisos, avisos, compartir)');
+  console.log('[patch-back] AndroidManifest parcheado (gesto, permiso de avisos, receptor)');
 }
 
 parchearManifiesto();
 
-/* ---------- 1b) Gradle: AndroidX Activity y lector de códigos de barras ---------- */
+/* ---------- 1b) Gradle: AndroidX Activity para el gesto predictivo ---------- */
 
 function parchearGradle() {
   const gradle = path.join(RAIZ, 'app', 'build.gradle.kts');
@@ -126,7 +92,6 @@ function parchearGradle() {
   let g = fs.readFileSync(gradle, 'utf8');
   const faltan = [];
   if (!/androidx\.activity:activity(-ktx)?:/.test(g)) faltan.push('androidx.activity:activity-ktx:1.9.3');
-  if (!/com\.journeyapps:zxing-android-embedded:/.test(g)) faltan.push('com.journeyapps:zxing-android-embedded:4.3.0');
   if (!faltan.length) {
     console.log('[patch-back] dependencias de Gradle ya estaban');
     return;
@@ -193,7 +158,6 @@ const faltan = [
   'android.webkit.WebView',
   'androidx.activity.BackEventCompat',
   'androidx.activity.OnBackPressedCallback',
-  'com.google.zxing.integration.android.IntentIntegrator',
   'java.util.Calendar',
   'org.json.JSONObject',
 ]
@@ -264,8 +228,6 @@ const extra = [
   '    private var intentosAtras = 0',
   '    private var webAtras: WebView? = null',
   '    private var layoutAtrasPuesto = false',
-  '    @Volatile private var webLista = false',
-  '    private var compartidoPendiente: String? = null',
   '    private var avisosActivos = false',
   '',
   '    private inner class AtrasJs {',
@@ -280,11 +242,6 @@ const extra = [
   '        @JavascriptInterface',
   '        fun lectura(activo: Boolean) { usarLecturaJs = activo }',
   '        @JavascriptInterface',
-  '        fun listo() {',
-  '            webLista = true',
-  '            runOnUiThread { entregarCompartido() }',
-  '        }',
-  '        @JavascriptInterface',
   '        fun compartir(texto: String) {',
   '            runOnUiThread {',
   '                try {',
@@ -296,8 +253,6 @@ const extra = [
   '                }',
   '            }',
   '        }',
-  '        @JavascriptInterface',
-  '        fun escanear() { runOnUiThread { escanearCodigo() } }',
   '        @JavascriptInterface',
   '        fun avisos(datos: String) { runOnUiThread { aplicarAvisos(datos) } }',
   '        @JavascriptInterface',
@@ -353,74 +308,6 @@ const extra = [
   '                if (!jsAtrasListo) intentarPrepararAtras()',
   '            }',
   '        } catch (e: Exception) {',
-  '        }',
-  '    }',
-  '',
-  '    override fun onNewIntent(intent: Intent) {',
-  '        super.onNewIntent(intent)',
-  '        setIntent(intent)',
-  '        capturarCompartido(intent)',
-  '    }',
-  '',
-  '    private fun capturarCompartido(intent: Intent?) {',
-  '        if (intent == null) return',
-  '        if (intent.action == Intent.ACTION_SEND) {',
-  '            val t = intent.getStringExtra(Intent.EXTRA_TEXT) ?: intent.getStringExtra(Intent.EXTRA_SUBJECT)',
-  '            if (!t.isNullOrBlank()) {',
-  '                compartidoPendiente = t',
-  '                if (webLista) entregarCompartido()',
-  '            }',
-  '        }',
-  '    }',
-  '',
-  '    private fun entregarCompartido() {',
-  '        val t = compartidoPendiente ?: return',
-  '        compartidoPendiente = null',
-  '        ejecutarJs("window.__textoCompartido && window.__textoCompartido(" + JSONObject.quote(t) + ")")',
-  '    }',
-  '',
-  '    private fun escanearCodigo() {',
-  '        try {',
-  '            if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {',
-  '                requestPermissions(arrayOf(Manifest.permission.CAMERA), 4243)',
-  '                return',
-  '            }',
-  '            lanzarEscaner()',
-  '        } catch (e: Exception) {',
-  '            ejecutarJs("window.__toast && window.__toast(\'No se pudo abrir la cámara\')")',
-  '        }',
-  '    }',
-  '',
-  '    private fun lanzarEscaner() {',
-  '        try {',
-  '            val integrador = IntentIntegrator(this)',
-  '            integrador.setPrompt("Escanea el código de barras")',
-  '            integrador.setBeepEnabled(false)',
-  '            integrador.setOrientationLocked(false)',
-  '            integrador.initiateScan()',
-  '        } catch (e: Exception) {',
-  '            ejecutarJs("window.__toast && window.__toast(\'No se pudo abrir la cámara\')")',
-  '        }',
-  '    }',
-  '',
-  '    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {',
-  '        super.onActivityResult(requestCode, resultCode, data)',
-  '        try {',
-  '            val r = IntentIntegrator.parseActivityResult(requestCode, resultCode, data)',
-  '            if (r != null) {',
-  '                val texto = r.contents',
-  '                if (!texto.isNullOrEmpty()) {',
-  '                    ejecutarJs("window.__trackingEscaneado && window.__trackingEscaneado(" + JSONObject.quote(texto) + ")")',
-  '                }',
-  '            }',
-  '        } catch (e: Exception) {',
-  '        }',
-  '    }',
-  '',
-  '    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {',
-  '        super.onRequestPermissionsResult(requestCode, permissions, grantResults)',
-  '        if (requestCode == 4243 && grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {',
-  '            lanzarEscaner()',
   '        }',
   '    }',
   '',
@@ -539,7 +426,6 @@ const extra = [
   '    override fun onPostCreate(savedInstanceState: Bundle?) {',
   '        super.onPostCreate(savedInstanceState)',
   '        asegurarListenerAtras()',
-  '        capturarCompartido(intent)',
   '        intentarPrepararAtras()',
   '        // Predictive back (AndroidX): mientras se mantiene el gesto se mueve la',
   '        // capa superior (hoja, submenú, búsqueda) y queda visible la pantalla',

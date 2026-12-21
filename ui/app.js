@@ -194,6 +194,7 @@ let repartoFleteCfg = cfgGet('prealertapp.reparto', 'valor');
 if (!['valor','cantidad','iguales'].includes(repartoFleteCfg)) repartoFleteCfg = 'valor';
 let backupCfg = Object.assign({ auto:true, keep:7, last:'' }, cfgGet('prealertapp.backup', {}));
 let papeleraCfg = Object.assign({ dias:30 }, cfgGet('prealertapp.papelera', {}));
+let historialCfg = Object.assign({ activo:true }, cfgGet('prealertapp.historial', {}));
 
 function enviosActivos(){ return state.envios.filter(e => !e.eliminadoEn); }
 function enviosPapelera(){ return state.envios.filter(e => !!e.eliminadoEn); }
@@ -218,7 +219,7 @@ function fmtTimestamp(iso){
 }
 function historialItemsHtml(id){
   const arr = historialDe(id);
-  if (!arr.length) return `<div class="hist-vacio">Sin cambios registrados en este equipo.</div>`;
+  if (!arr.length) return `<div class="hist-vacio">${historialCfg.activo ? 'Sin cambios registrados en este equipo.' : 'Historial desactivado.'}</div>`;
   return `<ul class="hist-list">${arr.slice().reverse().slice(0, 40).map(h =>
     `<li><time>${esc(fmtTimestamp(h.t))}</time><span>${esc(h.m || '')}</span></li>`).join('')}</ul>${arr.length > 40 ? '<div class="hist-vacio">Mostrando los últimos 40 cambios.</div>' : ''}`;
 }
@@ -230,6 +231,7 @@ function refrescarHistDOM(id){
 }
 function registrarHist(id, msg){
   try {
+    if (!historialCfg.activo) return;
     if (!id || !msg) return;
     const all = histAll();
     const arr = all[id] || (all[id] = []);
@@ -285,27 +287,6 @@ function duplicadoTracking(e){
   const t = String(e.tracking || '').trim().toLowerCase();
   if (!t) return null;
   return enviosActivos().find(x => x.id !== e.id && String(x.tracking || '').trim().toLowerCase() === t) || null;
-}
-function sugerenciaCasillero(){
-  const counts = {};
-  for (const e of enviosActivos()){
-    const c = e.casillero || '';
-    if (c && c !== 'Sin registrar') counts[c] = (counts[c] || 0) + 1;
-  }
-  const mejor = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];
-  if (mejor) return mejor[0];
-  const d = (state.direcciones || [])[0];
-  return d ? d.nombre : '';
-}
-function extraerTracking(txt){
-  const s = String(txt || '').trim();
-  if (!s) return '';
-  const m = s.match(/\b[A-Z0-9]{8,}\b/i);
-  if (m) return m[0];
-  const n = s.match(/\b\d{6,}\b/);
-  if (n) return n[0];
-  if (s.length <= 40 && !/\s/.test(s)) return s;
-  return '';
 }
 const FD_LBL = {
   fechaPedido: 'Pedido',
@@ -986,12 +967,7 @@ function panelHtml(e){
       <h4>Paquete <span class="pill ${tone} p-pill" data-pill-paquete>${esc(st)}</span></h4>
       <div class="fields">
         <div class="field f-wide"><label>Tracking</label>
-          <div class="trk-row">
-            <input class="mono" data-f="tracking" value="${esc(e.tracking||'')}" placeholder="Número de guía del courier" spellcheck="false" autocomplete="off">
-            <button type="button" class="btn sm dark trk-scan" data-scan title="Escanear código de barras" aria-label="Escanear código">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2M8 8v8M11 8v8M14 8v8M17 8v8"/></svg>
-            </button>
-          </div>
+          <input class="mono" data-f="tracking" value="${esc(e.tracking||'')}" placeholder="Número de guía del courier" spellcheck="false" autocomplete="off">
           <div class="aviso" data-trk-warn></div></div>
         <div class="field"><label>Casillero</label>
           <select data-f="casillero">${casilleroOpciones(e.casillero).map(c => `<option ${c===e.casillero?'selected':''}>${esc(c)}</option>`).join('')}</select></div>
@@ -1007,7 +983,6 @@ function panelHtml(e){
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
           </button></div>
       </div>
-      <div class="aviso sug" data-sug></div>
     </div>
 
     <div class="pblk">
@@ -1375,6 +1350,7 @@ function pintarAjustes(){
   chk('bkAuto', backupCfg.auto);
   val('bkKeep', backupCfg.keep);
   val('papDias', papeleraCfg.dias);
+  chk('histOn', historialCfg.activo);
   pintarPapelera();
   cargarBackups();
 }
@@ -2014,18 +1990,6 @@ function refreshRow(id){
       trkWarn.textContent = dup ? ('Ya existe el envío ' + (dup.code || dup.id) + ' con ese tracking.') : '';
       trkWarn.classList.toggle('on', !!dup);
     }
-    const sug = panel.querySelector('[data-sug]');
-    if (sug){
-      const s = (!e.casillero || e.casillero === 'Sin registrar') ? sugerenciaCasillero() : '';
-      if (s && s !== 'Sin registrar'){
-        sug.innerHTML = 'Sugerencia de casillero: <button type="button" class="btn sm dark" data-sug-cas="' + esc(s) + '">Usar ' + esc(s) + '</button>';
-        sug.classList.add('on');
-      } else {
-        sug.innerHTML = '';
-        sug.classList.remove('on');
-      }
-    }
-
     const pbtn = panel.querySelector('.p-actions [data-pre]');
     if (pbtn){
       const puede = !!e.tracking || !!e.prealertado;
@@ -2159,25 +2123,10 @@ document.addEventListener('click', ev => {
     flushSave().then(() => toast('Guardado'));
     return;
   }
-  if (ev.target.closest('[data-scan]')){
-    if (window.prealertBack && typeof window.prealertBack.escanear === 'function') window.prealertBack.escanear();
-    else toast('El escáner solo está disponible en Android');
-    return;
-  }
   const abrirBtn = ev.target.closest('[data-abrir-envio]');
   if (abrirBtn){
     const ea = envioById(abrirBtn.dataset.abrirEnvio);
     if (ea) openSheet(ea.id);
-    return;
-  }
-  const sugBtn = ev.target.closest('[data-sug-cas]');
-  if (sugBtn && sheetId){
-    const esug = envioById(sheetId);
-    if (esug){
-      esug.casillero = sugBtn.dataset.sugCas;
-      registrarHist(esug.id, 'Casillero: ' + esug.casillero);
-      save(); renderRows(); refreshRow(esug.id); refreshSheet();
-    }
     return;
   }
   const volBtn = ev.target.closest('[data-vol]');
@@ -3202,7 +3151,10 @@ if (TAURI && window.__TAURI__.window && !/Android/i.test(navigator.userAgent)){
 let syncing = false;
 let autoSync = true;
 let autoTimer = null;
-const AUTO_MS = 5 * 60 * 1000;
+// Sondeo frecuente mientras la app está visible: el equipo que modifica sube
+// sus cambios ~2,5 s después de guardar y el otro los recoge en el siguiente
+// ciclo. Antes eran 5 minutos y había que pulsar «Sincronizar» para verlos.
+const AUTO_MS = 20 * 1000;
 
 async function syncRun(opts){
   const silent = !!(opts && opts.silent);
@@ -3216,7 +3168,10 @@ async function syncRun(opts){
 function scheduleAutoSync(){
   clearInterval(autoTimer);
   if (!autoSync || !TAURI) return;
-  autoTimer = setInterval(() => { syncRun({ silent: true }); }, AUTO_MS);
+  autoTimer = setInterval(() => {
+    if (document.hidden) return;
+    syncRun({ silent: true });
+  }, AUTO_MS);
 }
 
 function setAutoSync(on){
@@ -3231,80 +3186,13 @@ if (typeof document !== 'undefined'){
     if (!document.hidden && autoSync && TAURI) syncRun({ silent: true });
   });
 }
-
-/* ---------------- tracking compartido / escaneado ---------------- */
-
-function crearEnvioConTracking(tracking, origen){
-  const trk = String(tracking || '').trim();
-  const dup = enviosActivos().find(x => String(x.tracking || '').trim().toLowerCase() === trk.toLowerCase());
-  if (dup){
-    if (sheetId) closeSheet();
-    openSheet(dup.id);
-    toast('Ese tracking ya está en ' + (dup.code || dup.id));
-    return dup;
-  }
-  const activos = enviosActivos();
-  const last = activos[activos.length - 1];
-  const e = {
-    id: newId(), code: nextEnvioCode(), tracking: trk, casillero: 'Sin registrar', tienda: 'Sin registrar',
-    fechaPedido: hoyLocal(), fechaCasillero: '', fechaEnvio: '', fechaEntrega: '',
-    peso: null, volumen: null, costoUsd: null, tasaBcv: null, tasaUsdt: null,
-    tipo: last && last.tipo ? last.tipo : 'Sin definir', imagen: '', notas: '', productos: [],
-    prealertado: false, prealertaFecha: '', archivado: false, eliminadoEn: ''
-  };
-  state.envios.push(e);
-  registrarHist(e.id, 'Envío creado' + (origen ? ' (' + origen + ')' : '') + (trk ? ' · Tracking: ' + trk : ''));
-  pasteTarget = null;
-  expanded.clear(); checked.clear();
-  tab = 'all'; fCasillero = ''; fTienda = ''; query = '';
-  const qEl = $('#q'); if (qEl) qEl.value = '';
-  view = 'envios';
-  save(); render();
-  openSheet(e.id);
-  return e;
+if (typeof window !== 'undefined' && window.addEventListener){
+  // En PC, volver a la ventana (aunque no cambie visibilityState) sincroniza ya.
+  window.addEventListener('focus', () => {
+    if (autoSync && TAURI && !document.hidden) syncRun({ silent: true });
+  });
 }
-function aplicarTrackingAEnvio(e, trk, origen){
-  const t = String(trk || '').trim();
-  if (!e || !t) return;
-  e.tracking = t;
-  try {
-    const panel = document.querySelector(`[data-panel="${CSS.escape(e.id)}"]`);
-    const inp = panel && panel.querySelector('input[data-f="tracking"]');
-    if (inp){ inp.value = t; inp.dataset.prev = t; }
-  } catch (err) {}
-  registrarHist(e.id, 'Tracking ' + (origen || 'actualizado') + ': ' + t);
-  save(); refreshRow(e.id);
-}
-window.__trackingEscaneado = function(texto){
-  try {
-    const raw = String(texto || '').trim(); if (!raw) return;
-    const trk = extraerTracking(raw) || raw.slice(0, 60);
-    if (!sheetId){
-      const dup = enviosActivos().find(x => String(x.tracking || '').trim().toLowerCase() === trk.toLowerCase());
-      if (dup){ openSheet(dup.id); toast('Ese tracking ya está en ' + (dup.code || dup.id)); return; }
-      crearEnvioConTracking(trk, 'escaneado');
-      toast('Envío creado con tracking ' + trk);
-      return;
-    }
-    const e = envioById(sheetId); if (!e) return;
-    const dup = enviosActivos().find(x => x.id !== e.id && String(x.tracking || '').trim().toLowerCase() === trk.toLowerCase());
-    if (dup){ closeSheet(); openSheet(dup.id); toast('Ya existe ' + (dup.code || dup.id) + ' con ese tracking'); return; }
-    aplicarTrackingAEnvio(e, trk, 'escaneado');
-    toast('Tracking escaneado: ' + trk);
-  } catch (err) { toast('No se pudo usar el código escaneado'); }
-};
-window.__textoCompartido = function(texto){
-  try {
-    const raw = String(texto || '').trim(); if (!raw) return;
-    const trk = extraerTracking(raw);
-    if (!trk){ toast('No encontré un tracking en el texto compartido'); return; }
-    if (sheetId) closeSheet();
-    const dup = enviosActivos().find(x => String(x.tracking || '').trim().toLowerCase() === trk.toLowerCase());
-    if (dup){ openSheet(dup.id); toast('Ese tracking ya está en ' + (dup.code || dup.id)); return; }
-    crearEnvioConTracking(trk, 'compartido');
-    toast('Tracking recibido: ' + trk);
-  } catch (err) { toast('No se pudo usar el texto compartido'); }
-};
+
 window.__toast = toast;
 
 /* ---------------- atajos: arrastrar y soltar archivos ---------------- */
@@ -3330,16 +3218,25 @@ if (typeof document !== 'undefined'){
       } catch (err) { toast('No se pudo importar: ' + (err.message || err)); }
       return;
     }
-    const imgs = files.filter(f => f.type && f.type.indexOf('image/') === 0);
+    const esImagen = f => !!f && ((f.type && f.type.indexOf('image/') === 0) ||
+      /\.(png|jpe?g|webp|gif|bmp|heic|heif|avif)$/i.test(f.name || ''));
+    const imgs = files.filter(esImagen);
     if (!imgs.length){ toast('Suelta imágenes o un archivo JSON'); return; }
     let keys = [];
-    const thumb = ev.target && ev.target.closest ? ev.target.closest('.pthumb') : null;
-    if (thumb && thumb.dataset.img) keys = [thumb.dataset.img];
-    else if (pasteTarget) keys = [pasteTarget];
-    if (!keys.length && sheetId){
-      const e = envioById(sheetId);
-      if (e) keys = (e.productos || []).map((_, i) => e.id + ':' + i);
+    const e = sheetId ? envioById(sheetId) : null;
+    // Soltar sobre un producto (su miniatura o cualquier parte de la fila) va a
+    // ESE producto; si se sueltan varias imágenes, siguen con los siguientes.
+    const prodRow = ev.target && ev.target.closest ? ev.target.closest('.prod') : null;
+    if (prodRow && e){
+      const desde = Number(prodRow.dataset.pi) || 0;
+      keys = (e.productos || []).slice(desde).map((_, j) => e.id + ':' + (desde + j));
     }
+    if (!keys.length){
+      const thumb = ev.target && ev.target.closest ? ev.target.closest('.pthumb') : null;
+      if (thumb && thumb.dataset.img) keys = [thumb.dataset.img];
+    }
+    if (!keys.length && pasteTarget) keys = [pasteTarget];
+    if (!keys.length && e) keys = (e.productos || []).map((_, i) => e.id + ':' + i);
     if (!keys.length){ toast('Abre un envío y suelta la imagen sobre un producto'); return; }
     for (let i = 0; i < imgs.length && i < keys.length; i++) await setImage(keys[i], imgs[i]);
   });
@@ -3407,6 +3304,13 @@ if (typeof document !== 'undefined'){
     purgarPapelera();
     if (view === 'ajustes') renderAjustes();
   });
+  const histOn = $id('histOn');
+  if (histOn) histOn.addEventListener('change', () => {
+    historialCfg.activo = !!histOn.checked;
+    cfgSet('prealertapp.historial', historialCfg);
+    if (sheetId) refrescarHistDOM(sheetId);
+    toast(historialCfg.activo ? 'Historial activado' : 'Historial desactivado; se conserva lo ya registrado');
+  });
   const repCsv = $id('repCsv'), repPdf = $id('repPdf'), repShare = $id('repShare');
   if (repCsv) repCsv.addEventListener('click', () => exportarReporte('csv'));
   if (repPdf) repPdf.addEventListener('click', () => exportarReporte('pdf'));
@@ -3444,7 +3348,6 @@ async function boot(){
       if (el) el.textContent = 'v' + v;
     }).catch(() => {});
     await syncLoad();
-    try { if (window.prealertBack && typeof window.prealertBack.listo === 'function') window.prealertBack.listo(); } catch (e) {}
     scheduleAutoSync();
     if (autoSync) setTimeout(() => { syncRun({ silent: true }); }, 500);
   } catch (e) {
