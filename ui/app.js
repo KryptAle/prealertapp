@@ -194,7 +194,12 @@ let repartoFleteCfg = cfgGet('prealertapp.reparto', 'valor');
 if (!['valor','cantidad','iguales'].includes(repartoFleteCfg)) repartoFleteCfg = 'valor';
 let backupCfg = Object.assign({ auto:true, keep:7, last:'' }, cfgGet('prealertapp.backup', {}));
 let papeleraCfg = Object.assign({ dias:30 }, cfgGet('prealertapp.papelera', {}));
-let historialCfg = Object.assign({ activo:true }, cfgGet('prealertapp.historial', {}));
+let historialCfg = (() => {
+  const c = cfgGet('prealertapp.historial', {});
+  if (c && Object.prototype.hasOwnProperty.call(c, 'visible')) return { visible: c.visible !== false };
+  if (c && Object.prototype.hasOwnProperty.call(c, 'activo')) return { visible: c.activo !== false };
+  return { visible: true };
+})();
 
 function enviosActivos(){ return state.envios.filter(e => !e.eliminadoEn); }
 function enviosPapelera(){ return state.envios.filter(e => !!e.eliminadoEn); }
@@ -219,7 +224,7 @@ function fmtTimestamp(iso){
 }
 function historialItemsHtml(id){
   const arr = historialDe(id);
-  if (!arr.length) return `<div class="hist-vacio">${historialCfg.activo ? 'Sin cambios registrados en este equipo.' : 'Historial desactivado.'}</div>`;
+  if (!arr.length) return `<div class="hist-vacio">Sin cambios registrados en este equipo.</div>`;
   return `<ul class="hist-list">${arr.slice().reverse().slice(0, 40).map(h =>
     `<li><time>${esc(fmtTimestamp(h.t))}</time><span>${esc(h.m || '')}</span></li>`).join('')}</ul>${arr.length > 40 ? '<div class="hist-vacio">Mostrando los últimos 40 cambios.</div>' : ''}`;
 }
@@ -231,7 +236,6 @@ function refrescarHistDOM(id){
 }
 function registrarHist(id, msg){
   try {
-    if (!historialCfg.activo) return;
     if (!id || !msg) return;
     const all = histAll();
     const arr = all[id] || (all[id] = []);
@@ -369,7 +373,7 @@ function programarSync(){
     if (dirty || syncing){ programarSync(); return; }
     if (!pendingSync) return;
     syncRun({ silent: true });
-  }, 2500);
+}, 700);
 }
 
 function syncState(){
@@ -1067,10 +1071,10 @@ function panelHtml(e){
         prods.some(p => num(p.venta) > 0) ? fmtUsd(gananciaEnvio(e)) : '—'}</b></div>
     </div>
 
-    <div class="sec">
+    ${historialCfg.visible !== false ? `<div class="sec">
       <div class="sec-h"><h4>Historial</h4></div>
       <div data-hist="${esc(e.id)}">${historialItemsHtml(e.id)}</div>
-    </div>
+    </div>` : ''}
 
     <div class="sec">
       <div class="sec-h"><h4>Notas</h4></div>
@@ -1350,7 +1354,7 @@ function pintarAjustes(){
   chk('bkAuto', backupCfg.auto);
   val('bkKeep', backupCfg.keep);
   val('papDias', papeleraCfg.dias);
-  chk('histOn', historialCfg.activo);
+  chk('histOn', historialCfg.visible !== false);
   pintarPapelera();
   cargarBackups();
 }
@@ -3152,9 +3156,9 @@ let syncing = false;
 let autoSync = true;
 let autoTimer = null;
 // Sondeo frecuente mientras la app está visible: el equipo que modifica sube
-// sus cambios ~2,5 s después de guardar y el otro los recoge en el siguiente
-// ciclo. Antes eran 5 minutos y había que pulsar «Sincronizar» para verlos.
-const AUTO_MS = 20 * 1000;
+// sus cambios ~0,7 s después de guardar y el otro los recoge en el siguiente
+// ciclo de 3 s. Antes eran 5 minutos y había que pulsar «Sincronizar».
+const AUTO_MS = 3 * 1000;
 
 async function syncRun(opts){
   const silent = !!(opts && opts.silent);
@@ -3306,10 +3310,10 @@ if (typeof document !== 'undefined'){
   });
   const histOn = $id('histOn');
   if (histOn) histOn.addEventListener('change', () => {
-    historialCfg.activo = !!histOn.checked;
-    cfgSet('prealertapp.historial', historialCfg);
-    if (sheetId) refrescarHistDOM(sheetId);
-    toast(historialCfg.activo ? 'Historial activado' : 'Historial desactivado; se conserva lo ya registrado');
+    historialCfg.visible = !!histOn.checked;
+    cfgSet('prealertapp.historial', { visible: historialCfg.visible });
+    if (sheetId){ refreshSheet(); refreshRow(sheetId); }
+    toast(historialCfg.visible ? 'Historial visible' : 'Historial oculto; se sigue registrando');
   });
   const repCsv = $id('repCsv'), repPdf = $id('repPdf'), repShare = $id('repShare');
   if (repCsv) repCsv.addEventListener('click', () => exportarReporte('csv'));
