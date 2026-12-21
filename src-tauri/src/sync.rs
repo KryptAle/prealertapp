@@ -331,7 +331,21 @@ pub fn sync_now(
 
     // Las imágenes viajan aparte: el nombre del archivo ES su hash, así que no
     // hay conflicto posible y no hace falta versionarlas.
-    let locales = crate::blobs::list_hashes(blobs_dir)?;
+    let mut locales = crate::blobs::list_hashes(blobs_dir)?;
+    locales.sort();
+    let huella_local = locales.join(",");
+    let huella_previa = db::meta_get_str(conn, "blobs_local_fingerprint")?;
+    let blobs_pendientes = db::meta_get_str(conn, "blobs_pendientes")?.as_deref() == Some("1");
+    // Sondeo sin novedades: no se listan ni recorren las imágenes. Solo se
+    // salta si la tanda anterior terminó bien y la lista local no cambió.
+    if report.enviadas == 0
+        && report.archivos == 0
+        && !blobs_pendientes
+        && huella_previa.as_deref() == Some(huella_local.as_str())
+    {
+        return Ok(report);
+    }
+    db::meta_set_str(conn, "blobs_pendientes", "1")?;
     let remotas = tr.list("blobs/")?;
 
     for hash in &locales {
@@ -360,6 +374,8 @@ pub fn sync_now(
         }
     }
 
+    db::meta_set_str(conn, "blobs_local_fingerprint", &huella_local)?;
+    db::meta_set_str(conn, "blobs_pendientes", "0")?;
     Ok(report)
 }
 

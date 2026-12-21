@@ -387,7 +387,9 @@ function programarSync(){
 }
 
 function syncState(){
-  if (syncing) return { k: 'pending', txt: 'Sincronizando…' };
+  // Las comprobaciones automáticas sin cambios pendientes son silenciosas:
+  // no deben cambiar la etiqueta «Al día» ni hacer parpadear la interfaz.
+  if (syncing && (syncingManual || pendingSync)) return { k: 'pending', txt: 'Sincronizando…' };
   if (dirty) return { k: 'dirty', txt: 'Guardar y sincronizar' };
   if (pendingSync) return { k: 'pending', txt: 'Sincronizar cambios' };
   if (lastSync) return { k: 'ok', txt: 'Al día' };
@@ -3046,10 +3048,13 @@ async function syncRunInner(silent){
   if (!TAURI){ if (!silent) toast('La sincronización solo funciona en la app instalada'); return; }
   const frase = (document.getElementById('sy_frase') || {}).value || '';
   if (frase.trim().length < 8){ if (!silent) toast('La frase debe tener al menos 8 caracteres'); return; }
-  await syncSave();
-  await flushSave();
-  if (btn) btn.disabled = true;
-  if (out) out.textContent = 'Sincronizando…';
+  // Un sondeo silencioso sin cambios no debe guardar ni reescribir la base.
+  if (dirty) await flushSave();
+  if (!silent) await syncSave();
+  if (!silent){
+    if (btn) btn.disabled = true;
+    if (out) out.textContent = 'Sincronizando…';
+  }
   try {
     const r = await TAURI.invoke('sync_run');
     // Recargar desde la base solo si llegaron cambios de otro equipo (o si la
@@ -3057,6 +3062,9 @@ async function syncRunInner(silent){
     // normal es que solo se suban los cambios propios: recargar y redibujar
     // ahí haría perder el foco mientras se escribe.
     const aplicadas = Number(r && r.aplicadas) || 0;
+    const huboCambios = (Number(r && r.enviadas) || 0) > 0 || aplicadas > 0 ||
+      (Number(r && r.imagenesSubidas) || 0) > 0 || (Number(r && r.imagenesBajadas) || 0) > 0 ||
+      (Number(r && r.conflictos) || 0) > 0;
     if (!silent || aplicadas > 0){
       const fresh = await STORE.load();
       if (fresh){ state = normalize(fresh); invalidarFilas(); }
@@ -3072,15 +3080,19 @@ async function syncRunInner(silent){
     lastSync = new Date().toISOString();
     try { localStorage.removeItem('prealertapp.pending'); } catch (e) {}
     updateSyncBadge();
-    if (out) {
+    if (out && (!silent || huboCambios)) {
       const img = (r.imagenesSubidas || r.imagenesBajadas)
         ? ` · imágenes +${r.imagenesSubidas}/-${r.imagenesBajadas}` : '';
       out.textContent = `Enviadas ${r.enviadas} · aplicadas ${r.aplicadas} · omitidas ${r.omitidas}${img}`;
     }
+    if (out && silent && !huboCambios && out.textContent !== 'Al día · sin cambios') out.textContent = 'Al día · sin cambios';
     if (!silent) toast('Sincronizado');
   } catch (e) {
-    if (out) out.textContent = 'Error: ' + e;
-    if (!silent) toast('Falló la sincronización');
+    console.warn('sincronización', e);
+    if (!silent){
+      if (out) out.textContent = 'Error: ' + e;
+      toast('Falló la sincronización');
+    }
   } finally {
     if (btn) btn.disabled = false;
   }
@@ -3092,6 +3104,22 @@ async function syncRunInner(silent){
 });
 (() => { const b = document.getElementById('sy_run'); if (b) b.addEventListener('click', syncRun); })();
   (() => { const c = document.getElementById('sy_auto'); if (c) c.addEventListener('change', () => setAutoSync(c.checked)); })();
+
+// La configuración se guarda al editarla (con un pequeño retraso), no en cada
+// sondeo automático: así no se escribe el archivo de configuración sin motivo.
+let syncCfgTimer = null;
+function programarGuardarSyncCfg(){
+  clearTimeout(syncCfgTimer);
+  syncCfgTimer = setTimeout(() => {
+    syncSave().catch(e => console.warn('sync_set_config', e));
+  }, 500);
+}
+SYNC_FIELDS.forEach(f => {
+  const el = document.getElementById('sy_' + f);
+  if (!el) return;
+  el.addEventListener('change', programarGuardarSyncCfg);
+  if (el.tagName === 'INPUT') el.addEventListener('input', programarGuardarSyncCfg);
+});
 
 async function syncTest(){
   const out = document.getElementById('sy_status');
@@ -3177,6 +3205,7 @@ if (TAURI && window.__TAURI__.window && !/Android/i.test(navigator.userAgent)){
 
 /* --------------------- sincronización automática --------------------- */
 let syncing = false;
+let syncingManual = false;
 let autoSync = true;
 let autoTimer = null;
 // El equipo que modifica sube sus cambios ~0,7 s después de guardar. El otro
@@ -3186,16 +3215,17 @@ async function syncRun(opts){
   const silent = !!(opts && opts.silent);
   if (syncing) return;            // no encadenar sincronizaciones
   syncing = true;
+  syncingManual = !silent;
   updateSyncBadge();
   try { await syncRunInner(silent); }
-  finally { syncing = false; updateSyncBadge(); }
+  finally { syncing = false; syncingManual = false; updateSyncBadge(); }
 }
 
 function scheduleAutoSync(){
   clearInterval(autoTimer);
   if (!autoSync || !TAURI) return;
   autoTimer = setInterval(() => {
-    if (document.hidden) return;
+    if (document.hidden || dirty || syncing) return;
     syncRun({ silent: true });
   }, Math.max(1, Number(syncPollCfg) || 3) * 1000);
 }
