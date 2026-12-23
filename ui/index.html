@@ -7,21 +7,29 @@
 <title>Prealertapp · control de envíos</title>
 <style>
   :root{
-    /* Paleta tomada de la app Flutter (theme.dart) */
-    --canvas:#F3F4F7; --card:#FFFFFF; --panel-bg:#F7F8FA;
-    --line:#E3E6EC; --line2:#F0F2F5;
-    --ink:#141B26; --muted:#5F6B7C; --faint:#8E97A6;
-    --rail1:#5B5BD6; --rail2:#5B5BD6; --accent:#5B5BD6;
-    --accent-soft:rgba(91,91,214,.12);
-    --primary:#5B5BD6;
-    --green:#137333; --green-bg:#E6F4EA;
-    --amber:#9A6700; --amber-bg:#FEF7E0;
-    --blue:#1A73E8;  --blue-bg:#E8F0FE;
-    --red:#C5221F;   --red-bg:#FCE8E6;
-    --gray:#5F6368;  --gray-bg:#F1F3F4;
-  --violet:#6D28D9; --violet-bg:#F3E8FF;
+    /* Tema Oro ciruela: claro (crema, ciruela y oro) */
+    --canvas:#F8EFDE; --card:#FFFBF3; --panel-bg:#F4E9D7;
+    --line:#E4D2B8; --line2:#EFE2CE;
+    --ink:#2B173D; --muted:#6F5B78; --faint:#7A667F;
+    --rail1:#3A1E52; --rail2:#3A1E52; --accent:#8A5A12;
+    --accent-soft:rgba(176,115,25,.14);
+    --primary:#B77A1E;
+    --gold-grad:linear-gradient(135deg,#FFF0B6 0%,#FFD778 52%,#F0A93D 100%);
+    --green:#216B44; --green-bg:#E1F4E8;
+    --amber:#8A5608; --amber-bg:#FFF0D3;
+    --blue:#2E6DA4;  --blue-bg:#E3F1FD;
+    --red:#A52A2A;   --red-bg:#FCE8E5;
+    --gray:#5D6273;  --gray-bg:#ECE7E0;
+    --violet:#6B4493; --violet-bg:#F1E6FB;
+    /* Colores sólidos de estado (pastel + tinta oscura) */
+    --st-blue:#8BD2FF;   --st-blue-ink:#0A2A43;
+    --st-amber:#FFB26B;  --st-amber-ink:#3A2107;
+    --st-green:#8BE5AC;  --st-green-ink:#0B3524;
+    --st-red:#FF9A9A;    --st-red-ink:#431010;
+    --st-gray:#C2CCDF;   --st-gray-ink:#253043;
+    --st-violet:#D7ADFF; --st-violet-ink:#2C1247;
     --radius:12px;
-    --shadow:0 1px 2px rgba(15,23,42,.04), 0 1px 3px rgba(15,23,42,.06);
+    --shadow:0 1px 2px rgba(71,42,16,.05),0 2px 5px rgba(71,42,16,.06);
     --cols:38px 152px minmax(168px,1fr) 130px 120px 146px 130px 90px;
   }
   *{box-sizing:border-box}
@@ -361,16 +369,16 @@
 
   /* ================= TEMA OSCURO ================= */
   html[data-theme="dark"]{color-scheme:dark;
-    /* Paleta oscura de la app Flutter */
-    --canvas:#191B20;--card:#20232A;--panel-bg:#1C1F26;
-    --line:#2E333C;--line2:#262A32;
-    --ink:#D9DDE5;--muted:#9BA3B0;--faint:#767E8B;--primary:#7C7CF0;
-    --accent:#7C7CF0;--accent-soft:rgba(124,124,240,.18);
-    --green:#77D3A2;--green-bg:#1E2F27;--amber:#E0B45C;--amber-bg:#2F291B;
-    --blue:#8AB4F0;--blue-bg:#1E2A3B;--red:#E8928D;--red-bg:#352223;
-    --gray:#A2AAB8;--gray-bg:#272B33;
-    --violet:#B49BF0;--violet-bg:#2A2438;
-    --shadow:0 1px 2px rgba(0,0,0,.4),0 1px 3px rgba(0,0,0,.3);
+    /* Tema Oro ciruela: oscuro */
+    --canvas:#140A24;--card:#211237;--panel-bg:#1B0F2E;
+    --line:#3B2A51;--line2:#2C1E42;
+    --ink:#FFF4D6;--muted:#C5B0CE;--faint:#9983A9;--primary:#FFD778;
+    --accent:#FFD778;--accent-soft:rgba(255,215,120,.15);
+    --green:#8BE5AC;--green-bg:#163A2A;--amber:#FFB26B;--amber-bg:#3F2A18;
+    --blue:#8BD2FF;--blue-bg:#1B3A58;--red:#FF9A9A;--red-bg:#47222C;
+    --gray:#C2CCDF;--gray-bg:#283143;
+    --violet:#D7ADFF;--violet-bg:#36224C;
+    --shadow:0 1px 2px rgba(0,0,0,.45),0 2px 5px rgba(0,0,0,.35);
   }
   html[data-theme="dark"] ::-webkit-scrollbar-thumb{background:#28313F;border-color:var(--canvas)}
   html[data-theme="dark"] .search-mini input,
@@ -876,6 +884,60 @@
     .inp-mini{width:100px}
     .inp-date{width:132px}
   }
+
+  /* =====================================================================
+     TEMA ORO CIRUELA · acentos dorados, estados y detalles finales
+     ===================================================================== */
+
+  /* Las acciones principales usan el degradado del icono. */
+  .btn.dark,html[data-theme="dark"] .btn.dark{background:var(--gold-grad);border-color:#E3A33B;color:#2A143A;font-weight:750}
+  .btn.dark:hover,html[data-theme="dark"] .btn.dark:hover{filter:brightness(.97);background:var(--gold-grad);border-color:#E3A33B}
+  .tab.on .badge,html[data-theme="dark"] .tab.on .badge{background:var(--gold-grad);color:#2A143A}
+  .c-est .qa,html[data-theme="dark"] .c-est .qa{background:var(--gold-grad);border-color:#E3A33B;color:#2A143A}
+  .c-est .qa:hover,html[data-theme="dark"] .c-est .qa:hover{filter:brightness(.97);background:var(--gold-grad);border-color:#E3A33B}
+  .fab.fab-accent,html[data-theme="dark"] .fab.fab-accent{background:var(--gold-grad);border-color:#E3A33B;color:#2A143A}
+  .fab.fab-accent:hover{filter:brightness(.97)}
+  body.buscar-abierto #fabBuscar,html[data-theme="dark"] body.buscar-abierto #fabBuscar{background:var(--gold-grad);border-color:#E3A33B;color:#2A143A}
+  .rail-logo{background:transparent;color:inherit;padding:0;overflow:hidden;box-shadow:0 4px 10px rgba(0,0,0,.25)}
+  .rail-logo img{width:100%;height:100%;display:block;object-fit:cover;border-radius:11px}
+  .pthumb:hover{border-color:var(--accent)}
+  .pthumb.armed{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+  .checks-col input{accent-color:var(--accent)}
+
+  /* Indicador de sincronización: los mismos tonos de estado. */
+  .syncbtn .dot{background:var(--faint)}
+  .syncbtn[data-sync="dirty"],html[data-theme="dark"] .syncbtn[data-sync="dirty"]{background:var(--amber-bg);border-color:var(--amber)}
+  .syncbtn[data-sync="dirty"] .dot{background:var(--amber)}
+  .syncbtn[data-sync="pending"],html[data-theme="dark"] .syncbtn[data-sync="pending"]{background:var(--blue-bg);border-color:var(--blue)}
+  .syncbtn[data-sync="pending"] .dot{background:var(--blue)}
+  .syncbtn[data-sync="ok"] .dot{background:var(--green)}
+
+  /* Estados: píldora sólida con icono y texto (no depende solo del color). */
+  .pill.st-pill{height:25px;gap:5px;padding:0 9px 0 7px}
+  .pill.st-pill::before{display:none}
+  .pill.blue{background:var(--st-blue);color:var(--st-blue-ink)}
+  .pill.amber{background:var(--st-amber);color:var(--st-amber-ink)}
+  .pill.green{background:var(--st-green);color:var(--st-green-ink)}
+  .pill.red{background:var(--st-red);color:var(--st-red-ink)}
+  .pill.gray{background:var(--st-gray);color:var(--st-gray-ink)}
+  .pill.violet{background:var(--st-violet);color:var(--st-violet-ink)}
+  .pill.st-pill .st-ic{width:12px;height:12px;flex:0 0 auto;display:block}
+
+  /* Cada envío: fondo teñido y borde completo con el color de su estado. */
+  .row-card.tone-blue,html[data-theme="dark"] .row-card.tone-blue{border:2px solid var(--blue);background:var(--blue-bg)}
+  .row-card.tone-amber,html[data-theme="dark"] .row-card.tone-amber{border:2px solid var(--amber);background:var(--amber-bg)}
+  .row-card.tone-green,html[data-theme="dark"] .row-card.tone-green{border:2px solid var(--green);background:var(--green-bg)}
+  .row-card.tone-red,html[data-theme="dark"] .row-card.tone-red{border:2px solid var(--red);background:var(--red-bg)}
+  .row-card.tone-gray,html[data-theme="dark"] .row-card.tone-gray{border:2px solid var(--gray);background:var(--gray-bg)}
+  .row-card.tone-violet,html[data-theme="dark"] .row-card.tone-violet{border:2px solid var(--violet);background:var(--violet-bg)}
+
+  /* Otros avisos y detalles con la misma paleta. */
+  .pre.off{border-color:var(--line)}
+  .btn.danger{border-color:var(--line)}
+  .del:hover{border-color:var(--line)}
+  .aviso,html[data-theme="dark"] .aviso{border-color:var(--line);background:var(--red-bg);color:var(--red)}
+  html.atras-saliendo{background:radial-gradient(circle at 50% 30%,#2B1843,#070310 72%)}
+  html[data-theme="light"].atras-saliendo{background:radial-gradient(circle at 50% 30%,#FFFAF0,#EAD9C1 75%)}
 </style>
 <script src="./boot-theme.js"></script>
 </head>
@@ -883,12 +945,7 @@
 
 <div class="app">
   <aside class="rail">
-    <div class="rail-logo">
-      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M21 8v8a2 2 0 0 1-1 1.73l-7 4a2 2 0 0 1-2 0l-7-4A2 2 0 0 1 3 16V8a2 2 0 0 1 1-1.73l7-4a2 2 0 0 1 2 0l7 4A2 2 0 0 1 21 8z"/>
-        <path d="m3.3 7 8.7 5 8.7-5M12 22V12"/>
-      </svg>
-    </div>
+    <div class="rail-logo"><img src="./logo.png" alt="Prealertapp"></div>
     <button class="rail-item on" data-view="envios">
       <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16"/></svg>
       Envíos
@@ -1226,7 +1283,7 @@
   <div class="sheet-head">
     <div class="sheet-id">
       <b id="sheetCode"></b>
-      <span class="pill gray" id="sheetPill"></span>
+<span class="pill st-pill gray" id="sheetPill"></span>
     </div>
     <div class="sheet-tools">
       <button class="btn sm" id="sheetSave">Guardar</button>

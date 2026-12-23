@@ -77,6 +77,19 @@ const STATUS = {
   'Retrasado':'red',
   'Sin casillero asignado':'gray'
 };
+/* Icono propio por estado (además del color, para no depender solo de él). */
+const ST_ICON = {
+  blue:'<path d="M4 12h15"/><path d="m13 6 6 6-6 6"/>',
+  amber:'<path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5"/><path d="M12 13v8"/>',
+  green:'<path d="m5 12 4.5 4.5L19 7"/>',
+  red:'<path d="M12 4v10"/><circle cx="12" cy="19" r="1.2" fill="currentColor" stroke="none"/>',
+  gray:'<circle cx="12" cy="12" r="9"/><path d="M9.3 9.2a2.8 2.8 0 1 1 4.4 2.3c-1 .7-1.7 1.2-1.7 2.3"/><circle cx="12" cy="17.5" r="1.1" fill="currentColor" stroke="none"/>',
+  violet:'<path d="M21 3 2 10l7 2.5L12 21z"/><path d="m9 12.5 6-4"/>'
+};
+function estadoPillHtml(st, tone){
+  const t = ST_ICON[tone] ? tone : 'gray';
+  return `<svg class="st-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ST_ICON[t]}</svg>${esc(st)}`;
+}
 const TABS = [
   { id:'all', label:'Todas', tone:'' },
   { id:'casillero', label:'En casillero', tone:'amber' },
@@ -837,7 +850,7 @@ function rowHtml(e){
         ? `<span class="tipo">${TIPO_ICONS[e.tipo] || ''}${esc(e.tipo)}</span>` : ''}</div>
       <div class="cell c-cas${e.casillero?"":" cell-empty"}" title="${esc(e.casillero||'Sin registrar')}">${casilleroHtml(e.casillero)}</div>
       <div class="cell c-tie${e.tienda?"":" cell-empty"}" title="${esc(e.tienda||'Sin registrar')}">${esc(e.tienda || 'Sin registrar')}</div>
-      <div class="c-est"><span class="pill ${tone}" data-cell="estado">${esc(st)}</span>${accionRapida(e)}</div>
+        <div class="c-est"><span class="pill st-pill ${tone}" data-cell="estado">${estadoPillHtml(st, tone)}</span>${accionRapida(e)}</div>
       <div class="pkg c-paq"><b data-cell="prods">${prods} producto${prods===1?'':'s'}</b><span data-cell="valor">${fmtUsd(valorEnvio(e))}</span></div>
       <div class="dias c-dia" title="${esc(dCard.tip)}"><b data-cell="dias">${diasB}</b><span data-cell="diasLbl">${esc(dCard.label)}</span></div>
       <div class="c-imgs">${thumbsHtml(e)}</div>
@@ -979,7 +992,7 @@ function panelHtml(e){
 
   return `<div class="panel-inner" data-panel="${esc(e.id)}">
     <div class="pblk">
-      <h4>Paquete <span class="pill ${tone} p-pill" data-pill-paquete>${esc(st)}</span></h4>
+      <h4>Paquete <span class="pill st-pill ${tone} p-pill" data-pill-paquete>${estadoPillHtml(st, tone)}</span></h4>
       <div class="fields">
         <div class="field f-wide"><label>Tracking</label>
           <input class="mono" data-f="tracking" value="${esc(e.tracking||'')}" placeholder="Número de guía del courier" spellcheck="false" autocomplete="off">
@@ -1945,11 +1958,13 @@ function refreshRow(id){
   const st = statusOf(e), tone = STATUS[st] || 'gray';
 
   if (card){
+    card.classList.remove('tone-blue','tone-amber','tone-green','tone-red','tone-gray','tone-violet');
+    card.classList.add('tone-' + tone);
     const pill = card.querySelector('[data-cell="estado"]');
     if (pill){
       const cambio = pill.textContent !== st;
-      pill.textContent = st;
-      pill.className = 'pill ' + tone + (cambio ? ' bump' : '');
+      pill.innerHTML = estadoPillHtml(st, tone);
+      pill.className = 'pill st-pill ' + tone + (cambio ? ' bump' : '');
       if (cambio) setTimeout(() => pill.classList.remove('bump'), 260);
     }
     const tech = card.querySelector('.type');
@@ -2036,10 +2051,10 @@ function updateSheetPill(e){
   if (!e || !sheetId || e.id !== sheetId) return;
   const pill = document.getElementById('sheetPill');
   const st = statusOf(e), tone = STATUS[st] || 'gray';
-  if (pill){ pill.textContent = st; pill.className = 'pill ' + tone; }
+  if (pill){ pill.innerHTML = estadoPillHtml(st, tone); pill.className = 'pill st-pill ' + tone; }
   document.querySelectorAll('[data-pill-paquete]').forEach(p => {
-    p.textContent = st;
-    p.className = 'pill ' + tone + ' p-pill';
+    p.innerHTML = estadoPillHtml(st, tone);
+    p.className = 'pill st-pill ' + tone + ' p-pill';
   });
 }
 
