@@ -512,6 +512,13 @@ function casilleroHtml(valor){
     : esc(p.nombre);
 }
 
+function marketplaceHtml(valor){
+  const p = casilleroPartes(valor || 'Sin registrar');
+  return p.detalle
+    ? `<b class="tie-n">${esc(p.nombre)}</b><span class="tie-d">${esc(p.detalle)}</span>`
+    : esc(p.nombre);
+}
+
 function casilleroNombres(){
   const deDir = (state.direcciones || [])
     .filter(d => d && d.nombre)
@@ -849,7 +856,7 @@ function rowHtml(e){
         : `<span class="trk none">sin tracking</span>`}${e.tipo && e.tipo !== 'Sin definir'
         ? `<span class="tipo">${TIPO_ICONS[e.tipo] || ''}${esc(e.tipo)}</span>` : ''}</div>
       <div class="cell c-cas${e.casillero?"":" cell-empty"}" title="${esc(e.casillero||'Sin registrar')}">${casilleroHtml(e.casillero)}</div>
-      <div class="cell c-tie${e.tienda?"":" cell-empty"}" title="${esc(e.tienda||'Sin registrar')}">${esc(e.tienda || 'Sin registrar')}</div>
+      <div class="cell c-tie${e.tienda?"":" cell-empty"}" title="${esc(e.tienda||'Sin registrar')}">${marketplaceHtml(e.tienda)}</div>
         <div class="c-est"><span class="pill st-pill ${tone}" data-cell="estado">${estadoPillHtml(st, tone)}</span>${accionRapida(e)}</div>
       <div class="pkg c-paq"><b data-cell="prods">${prods} producto${prods===1?'':'s'}</b><span data-cell="valor">${fmtUsd(valorEnvio(e))}</span></div>
       <div class="dias c-dia" title="${esc(dCard.tip)}"><b data-cell="dias">${diasB}</b><span data-cell="diasLbl">${esc(dCard.label)}</span></div>
