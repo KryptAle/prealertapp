@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="fondo" x1="140" y1="70" x2="900" y2="940" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#4C236D"/>
+      <stop offset="1" stop-color="#1A0E31"/>
+    </linearGradient>
+    <radialGradient id="brillo" cx="0" cy="0" r="1" gradientTransform="translate(270 160) rotate(50) scale(720)" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFCB84" stop-opacity=".18"/>
+      <stop offset="1" stop-color="#FFCB84" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#fondo)"/>
+  <rect width="1024" height="1024" fill="url(#brillo)"/>
+  <circle cx="512" cy="515" r="368" fill="#FFE7A5" opacity=".06"/>
+</svg>

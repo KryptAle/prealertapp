@@ -91,7 +91,7 @@ Dentro: `prealertapp.db` (+ WAL) y `blobs/<sha256>.bin`.
 ui/            interfaz: index.html, app.js, boot-theme.js, seed.json
 src-tauri/     Rust: model, db, blobs, comandos y pruebas
 docs/          arquitectura y diseño de sincronización
-tools/         generadores de una sola vez (conversión del prototipo, icono)
+tools/         generadores de una sola vez (conversión del prototipo)
 ```
 
 ## Nota sobre el código de este commit

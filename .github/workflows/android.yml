@@ -53,6 +53,9 @@ jobs:
       - name: Inicializar proyecto Android
         run: npx tauri android init
 
+      - name: Aplicar icono de la app
+        run: npx tauri icon src-tauri/icons/icon-manifest.json
+
       - name: Instalar keystore de firma
         env:
           KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}

@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" role="img" aria-labelledby="titulo">
+  <title id="titulo">Prealertapp — variante 2C: Oro ciruela</title>
+  <defs>
+    <linearGradient id="fondo" x1="140" y1="70" x2="900" y2="940" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#4C236D"/>
+      <stop offset="1" stop-color="#1A0E31"/>
+    </linearGradient>
+    <radialGradient id="brillo" cx="0" cy="0" r="1" gradientTransform="translate(270 160) rotate(50) scale(720)" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFCB84" stop-opacity=".18"/>
+      <stop offset="1" stop-color="#FFCB84" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="campana" x1="340" y1="176" x2="690" y2="836" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFF4C4"/>
+      <stop offset=".5" stop-color="#FFD778"/>
+      <stop offset="1" stop-color="#F0A93D"/>
+    </linearGradient>
+    <mask id="hueco" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
+      <rect width="1024" height="1024" fill="#FFFFFF"/>
+      <rect x="414" y="434" width="196" height="168" rx="26" fill="#000000"/>
+      <rect x="489" y="434" width="46" height="84" fill="#FFFFFF"/>
+    </mask>
+  </defs>
+  <rect width="1024" height="1024" rx="230" fill="url(#fondo)"/>
+  <rect width="1024" height="1024" rx="230" fill="url(#brillo)"/>
+  <circle cx="512" cy="515" r="368" fill="#FFE7A5" opacity=".06"/>
+
+  <g mask="url(#hueco)">
+    <path fill="url(#campana)" d="M512 182c-36 0-64 29-64 64v22c-111 38-184 134-195 252l-15 134c-4 37 25 70 62 70h424c37 0 66-33 62-70l-15-134c-11-118-84-214-195-252v-22c0-35-28-64-64-64z"/>
+    <circle cx="512" cy="786" r="50" fill="url(#campana)"/>
+  </g>
+
+  <g fill="url(#campana)">
+    <path d="M250 228l12 32 32 12-32 12-12 32-12-32-32-12 32-12z" opacity=".6"/>
+    <circle cx="809" cy="292" r="11" opacity=".55"/>
+  </g>
+</svg>
