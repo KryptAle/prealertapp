@@ -39,18 +39,28 @@ pub struct Db {
 }
 
 #[tauri::command]
-fn load_state(state: State<'_, Db>) -> std::result::Result<Option<model::AppStateDoc>, String> {
-    let conn = state.conn.lock().map_err(|e| e.to_string())?;
-    db::load_state(&conn, &state.blobs).map_err(|e| e.to_string())
+async fn load_state(app: tauri::AppHandle) -> std::result::Result<Option<model::AppStateDoc>, String> {
+    tauri::async_runtime::spawn_blocking(move || -> std::result::Result<Option<model::AppStateDoc>, String> {
+        let state = app.state::<Db>();
+        let conn = state.conn.lock().map_err(|e| e.to_string())?;
+        db::load_state(&conn, &state.blobs).map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| format!("tarea de carga: {e}"))?
 }
 
 #[tauri::command]
-fn save_state(
-    state: State<'_, Db>,
+async fn save_state(
+    app: tauri::AppHandle,
     data: model::AppStateDoc,
 ) -> std::result::Result<db::SaveReport, String> {
-    let mut conn = state.conn.lock().map_err(|e| e.to_string())?;
-    db::save_state(&mut *conn, &state.blobs, &data).map_err(|e| e.to_string())
+    tauri::async_runtime::spawn_blocking(move || -> std::result::Result<db::SaveReport, String> {
+        let state = app.state::<Db>();
+        let mut conn = state.conn.lock().map_err(|e| e.to_string())?;
+        db::save_state(&mut *conn, &state.blobs, &data).map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| format!("tarea de guardado: {e}"))?
 }
 
 #[tauri::command]
@@ -138,15 +148,25 @@ fn build_transport(
 }
 
 #[tauri::command]
-fn sync_get_config(state: State<'_, Db>) -> std::result::Result<SyncConfig, String> {
-    let conn = state.conn.lock().map_err(|e| e.to_string())?;
-    read_config(&conn).map_err(|e| e.to_string())
+async fn sync_get_config(app: tauri::AppHandle) -> std::result::Result<SyncConfig, String> {
+    tauri::async_runtime::spawn_blocking(move || -> std::result::Result<SyncConfig, String> {
+        let state = app.state::<Db>();
+        let conn = state.conn.lock().map_err(|e| e.to_string())?;
+        read_config(&conn).map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| format!("tarea de configuración: {e}"))?
 }
 
 #[tauri::command]
-fn sync_set_config(state: State<'_, Db>, cfg: SyncConfig) -> std::result::Result<(), String> {
-    let conn = state.conn.lock().map_err(|e| e.to_string())?;
-    write_config(&conn, &cfg).map_err(|e| e.to_string())
+async fn sync_set_config(app: tauri::AppHandle, cfg: SyncConfig) -> std::result::Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || -> std::result::Result<(), String> {
+        let state = app.state::<Db>();
+        let conn = state.conn.lock().map_err(|e| e.to_string())?;
+        write_config(&conn, &cfg).map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| format!("tarea de configuración: {e}"))?
 }
 
 /// Ruta por defecto de la carpeta de sincronización, para mostrarla en la UI.

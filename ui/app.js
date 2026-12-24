@@ -354,6 +354,10 @@ let programarSyncTimer = null;
 let dirty = false;        // cambios en pantalla que aún no están en disco
 let pendingSync = false;  // guardado en disco pero no subido a la nube
 let lastSync = '';
+let stateVersion = 0;     // sube con cada cambio local (para no pisar ediciones)
+let savePromise = null;   // guardado actual; los siguientes esperan a este
+let syncBlocking = false; // mientras corre la red de sync, guardar espera
+let syncWaiters = [];
 /* Caché de HTML de filas: evita reconstruir tarjetas e imágenes al filtrar,
    buscar o cambiar de pestaña. Se invalida cuando los datos cambian. */
 let rowCache = new Map();
@@ -362,29 +366,47 @@ function invalidarFilas(){ rowCacheVer++; rowCache.clear(); }
 
 function save(){
   invalidarFilas();
+  stateVersion++;
   dirty = true;
   updateSyncBadge();
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(async () => {
-    await STORE.save(state);
-    dirty = false;
-    pendingSync = true;
-    try { localStorage.setItem('prealertapp.pending', '1'); } catch (e) {}
-    updateSyncBadge();
-    programarSync();
-    programarAvisos();
+  saveTimer = setTimeout(() => {
+    saveTimer = null;
+    // Mientras la red sincroniza, la interfaz sigue respondiendo: los cambios
+    // se guardan justo al terminar (ver syncBlocking y syncRun).
+    if (syncBlocking) return;
+    void flushSave();
   }, 250);
 }
 
 async function flushSave(){
   clearTimeout(saveTimer);
-  await STORE.save(state);
-  dirty = false;
-  pendingSync = true;
-  try { localStorage.setItem('prealertapp.pending', '1'); } catch (e) {}
-  updateSyncBadge();
-  programarSync();
-  programarAvisos();
+  saveTimer = null;
+  if (syncBlocking) await new Promise(res => syncWaiters.push(res));
+  if (savePromise) return savePromise;
+  savePromise = (async () => {
+    try {
+      // Si hubo más cambios mientras se escribía, se guarda la versión última.
+      let v;
+      do { v = stateVersion; await STORE.save(state); } while (stateVersion !== v);
+      dirty = false;
+      pendingSync = true;
+      try { localStorage.setItem('prealertapp.pending', '1'); } catch (e) {}
+      updateSyncBadge();
+      programarSync();
+      programarAvisos();
+    } finally {
+      savePromise = null;
+    }
+  })();
+  return savePromise;
+}
+
+function liberarGuardadoSync(){
+  syncBlocking = false;
+  const ws = syncWaiters;
+  syncWaiters = [];
+  for (const w of ws) w();
 }
 
 /// Tras cualquier cambio, sincroniza solo unos segundos después. Los botones
@@ -497,6 +519,15 @@ function costoBs(e){
 function costoUsdt(e){
   const b = costoBs(e), t = num(e.tasaUsdt);
   return (b !== null && t > 0) ? b / t : null;
+}
+/* Qué parte del valor de los productos representa el envío. */
+function porcentajeEnvio(e){
+  const c = costoUsdt(e), v = valorEnvio(e);
+  return (c !== null && v > 0) ? (c / v) * 100 : null;
+}
+function fmtPct(v){
+  if (v === null || v === undefined || !isFinite(v)) return '—';
+  return v.toLocaleString('es-VE', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' %';
 }
 function casilleroPartes(valor){
   const s = String(valor || '');
@@ -756,6 +787,7 @@ function renderHeadRow(list){
     <div><input type="checkbox" id="chkAll" ${allChk?'checked':''}></div>
     <div class="th"><span class="th-lbl">Envío / Fecha</span>${headFilter('fOrden', ordOpts, orden!=='reciente', 'Ordenar')}</div>
     <div class="th"><span class="th-lbl">Tracking</span></div>
+    <div class="th"><span class="th-lbl">Imágenes</span></div>
     <div class="th"><span class="th-lbl ${fCasillero?'act':''}" title="${esc(fCasillero||'Casillero')}">${esc(fCasillero || 'Casillero')}</span>${headFilter('fCasillero', casOpts, !!fCasillero, 'Filtrar por casillero')}</div>
     <div class="th"><span class="th-lbl ${fTienda?'act':''}" title="${esc(fTienda||'Marketplace')}">${esc(fTienda || 'Marketplace')}</span>${headFilter('fTienda', tieOpts, !!fTienda, 'Filtrar por tienda')}</div>
     <div class="th"><span class="th-lbl">Estado</span></div>
@@ -822,7 +854,7 @@ function marcarHoy(id, campo){
 const RECIBIDOS = ['En casillero (listo)', 'En tránsito a VZLA', 'Recibido en VZLA'];
 function recibido(e){ return RECIBIDOS.includes(statusOf(e)); }
 function thumbsHtml(e){
-  const imgs = (e.productos || []).filter(p => p.imagen).slice(0, 9);
+  const imgs = (e.productos || []).filter(p => p.imagen).slice(0, 10);
   return imgs.map(p => `<img src="${p.imagen}" alt="" loading="lazy" decoding="async">`).join('');
 }
 
@@ -855,12 +887,12 @@ function rowHtml(e){
         ? `<span class="trk" title="${esc(e.tracking)}">${esc(e.tracking)}</span>`
         : `<span class="trk none">sin tracking</span>`}${e.tipo && e.tipo !== 'Sin definir'
         ? `<span class="tipo">${TIPO_ICONS[e.tipo] || ''}${esc(e.tipo)}</span>` : ''}</div>
+      <div class="c-imgs">${thumbsHtml(e)}</div>
       <div class="cell c-cas${e.casillero?"":" cell-empty"}" title="${esc(e.casillero||'Sin registrar')}">${casilleroHtml(e.casillero)}</div>
       <div class="cell c-tie${e.tienda?"":" cell-empty"}" title="${esc(e.tienda||'Sin registrar')}">${marketplaceHtml(e.tienda)}</div>
         <div class="c-est"><span class="pill st-pill ${tone}" data-cell="estado">${estadoPillHtml(st, tone)}</span>${accionRapida(e)}</div>
-      <div class="pkg c-paq"><b data-cell="prods">${prods} producto${prods===1?'':'s'}</b><span data-cell="valor">${fmtUsd(valorEnvio(e))}</span></div>
+      <div class="pkg c-paq"><b data-cell="prods">${prods} producto${prods===1?'':'s'}</b><span data-cell="valor">${fmtUsd(valorEnvio(e))}</span><span class="pkg-pct" data-cell="pctEnvio" title="Costo de envío (USDT) ÷ valor de los productos">Envío ${fmtPct(porcentajeEnvio(e))}</span></div>
       <div class="dias c-dia" title="${esc(dCard.tip)}"><b data-cell="dias">${diasB}</b><span data-cell="diasLbl">${esc(dCard.label)}</span></div>
-      <div class="c-imgs">${thumbsHtml(e)}</div>
     </div>
   </div>`;
 }
@@ -990,6 +1022,7 @@ function panelHtml(e){
   const vlab = volLabel(e);
   const prods = e.productos || [];
   const total = valorEnvio(e);
+  const porc = porcentajeEnvio(e);
   const HITOS = [
     ['fechaPedido', 'Pedido'],
     ['fechaCasillero', 'Llegó al casillero'],
@@ -1037,7 +1070,7 @@ function panelHtml(e){
     </div>
 
     <div class="pblk">
-      <h4>Costos</h4>
+      <h4>Costos <span class="pct-envio" title="Costo de envío (USDT) ÷ valor de los productos">Envío = <b data-s="porcEnvio">${fmtPct(porc)}</b> del valor de productos</span></h4>
       <div class="fields">
         <div class="field"><label>Costo de envío ($ BCV)</label>
           <input type="number" step="0.01" min="0" data-f="costoUsd" value="${e.costoUsd ?? ''}" placeholder="0.00"></div>
@@ -1992,6 +2025,8 @@ function refreshRow(id){
     const pr = (e.productos||[]).length;
     const pEl = card.querySelector('[data-cell="prods"]'); if (pEl) pEl.textContent = pr + ' producto' + (pr===1?'':'s');
     const vEl = card.querySelector('[data-cell="valor"]'); if (vEl) vEl.textContent = fmtUsd(valorEnvio(e));
+    const pctEl = card.querySelector('[data-cell="pctEnvio"]');
+    if (pctEl) pctEl.textContent = 'Envío ' + fmtPct(porcentajeEnvio(e));
     const dCard = diasTarjeta(e);
     const dEl = card.querySelector('[data-cell="dias"]');
     if (dEl) dEl.textContent = dCard.n !== null ? (dCard.n+' d') : '—';
@@ -2018,6 +2053,7 @@ function refreshRow(id){
       : 'Costo del envío en USDT dividido entre el peso (kg)';
     set('total', fmtUsd(valorEnvio(e)));
     set('totalReal', fmtUsd(valorEnvio(e) + (cU || 0)));
+    set('porcEnvio', fmtPct(porcentajeEnvio(e)));
     const hayVenta = (e.productos || []).some(p => num(p.venta) > 0);
     set('ganancia', hayVenta ? fmtUsd(gananciaEnvio(e)) : '—');
     const reparto = repartoFletePorEnvio(e);
@@ -2112,6 +2148,9 @@ function refreshSheet(){
   const code = document.getElementById('sheetCode');
   if (code) code.textContent = e.code || sheetId;
   updateSheetPill(e);
+  // Los valores derivados (flete, costo real, porcentaje) son texto calculado:
+  // hay que repintarlos después de reconstruir el HTML de la hoja.
+  refreshRow(sheetId);
 }
 
 /* Pinta el recorrido mirando solo si cada fecha está puesta. */
@@ -2304,19 +2343,8 @@ function showPrev(id, card){
   el.style.left = left + 'px';
   el.style.top = top + 'px';
 }
-$('#rows').addEventListener('mouseover', ev => {
-  if (ev.target.closest('.row-panel')) { hidePrev(); return; }
-  const card = ev.target.closest('.row-card');
-  if (!card) { hidePrev(); return; }
-  if (expanded.has(card.dataset.id)) { hidePrev(); return; }   // 18
-  if (card.dataset.id === hpId) return;
-  clearTimeout(hpTimer);
-  hpId = card.dataset.id;
-  hpTimer = setTimeout(() => showPrev(card.dataset.id, card), 170);
-});
-$('#rows').addEventListener('mouseleave', hidePrev);
-$('.main').addEventListener('scroll', hidePrev);
-$('.list-scroll').addEventListener('scroll', hidePrev);
+/* La vista previa ahora vive dentro de la fila (5 columnas × 2 filas); ya no
+   se abre una ventana flotante al pasar el mouse. */
 
 /* acciones del panel (dentro de la hoja) */
 document.addEventListener('click', ev => {
@@ -3064,6 +3092,67 @@ async function syncSave(){
   return true;
 }
 
+/* Si el usuario edita mientras una sincronización está en vuelo, sus cambios
+   viven solo en memoria hasta que termina la red. Cuando llegan cambios de
+   otro equipo hay que unir ambas versiones: se parte de la base guardada al
+   iniciar la sync y se aplican encima los cambios locales y los remotos. */
+function mismoJson(a, b){
+  if (a === b) return true;
+  try { return JSON.stringify(a) === JSON.stringify(b); } catch (e) { return false; }
+}
+function esObjetoPlano(v){ return !!v && typeof v === 'object' && !Array.isArray(v); }
+function mezclarListaId(base, local, fresh){
+  const arr = v => Array.isArray(v) ? v : [];
+  const bm = new Map(arr(base).filter(x => x && x.id != null).map(x => [x.id, x]));
+  const fm = new Map(arr(fresh).filter(x => x && x.id != null).map(x => [x.id, x]));
+  const out = [];
+  const vistos = new Set();
+  for (const l of arr(local)){
+    if (!l || l.id == null) continue;
+    vistos.add(l.id);
+    const b = bm.get(l.id), f = fm.get(l.id);
+    if (b === undefined) out.push(f !== undefined ? mezclarValor(undefined, l, f) : l);
+    else if (f !== undefined) out.push(mezclarValor(b, l, f));
+    else if (!mismoJson(l, b)) out.push(l); // lo editado localmente gana al borrado remoto
+  }
+  for (const f of arr(fresh)){
+    if (!f || f.id == null || vistos.has(f.id)) continue;
+    const b = bm.get(f.id);
+    if (b === undefined || !mismoJson(f, b)) out.push(f);
+  }
+  return out;
+}
+function mezclarValor(base, local, fresh){
+  if (mismoJson(local, base)) return fresh;   // solo cambió el remoto
+  if (mismoJson(fresh, base)) return local;   // solo cambió el local
+  if (Array.isArray(local) && Array.isArray(fresh)){
+    const conId = a => a.every(x => x && typeof x === 'object' && x.id != null);
+    if (conId(local) && conId(fresh) && (base == null || (Array.isArray(base) && conId(base))))
+      return mezclarListaId(base, local, fresh);
+    return local; // filas sin id u otra lista: gana el cambio local
+  }
+  if (esObjetoPlano(local) && esObjetoPlano(fresh)){
+    const out = Object.assign({}, fresh);
+    const claves = new Set([...Object.keys(local), ...Object.keys(esObjetoPlano(base) ? base : {})]);
+    for (const k of claves){
+      const b = esObjetoPlano(base) ? base[k] : undefined;
+      if (mismoJson(local[k], b)) continue; // esa clave no la tocó el usuario
+      out[k] = mezclarValor(b, local[k], fresh[k]);
+    }
+    return out;
+  }
+  return local; // mismo campo tocado en ambos: se conserva lo local
+}
+function mezclarEstadoLocal(base, local, fresh){
+  if (!esObjetoPlano(base) || !esObjetoPlano(local) || !esObjetoPlano(fresh)) return local;
+  const out = Object.assign({}, fresh);
+  for (const k of Object.keys(local)){
+    if (mismoJson(local[k], base[k])) continue; // sin cambio local: manda lo remoto
+    out[k] = mismoJson(fresh[k], base[k]) ? local[k] : mezclarValor(base[k], local[k], fresh[k]);
+  }
+  return out;
+}
+
 async function syncRunInner(silent){
   const btn = document.getElementById('sy_run');
   const out = document.getElementById('sy_status');
@@ -3077,7 +3166,12 @@ async function syncRunInner(silent){
     if (btn) btn.disabled = true;
     if (out) out.textContent = 'Sincronizando…';
   }
+  // Foto de partida para poder combinar lo que se edite durante la red.
+  const baseSync = JSON.stringify(state);
+  const versionSync = stateVersion;
   try {
+    // La red puede tardar: la interfaz sigue viva y los guardados esperan aquí.
+    syncBlocking = true;
     const r = await TAURI.invoke('sync_run');
     // Recargar desde la base solo si llegaron cambios de otro equipo (o si la
     // sincronización la pidió el usuario). En la automática silenciosa, lo
@@ -3089,7 +3183,15 @@ async function syncRunInner(silent){
       (Number(r && r.conflictos) || 0) > 0;
     if (!silent || aplicadas > 0){
       const fresh = await STORE.load();
-      if (fresh){ state = normalize(fresh); invalidarFilas(); }
+      if (fresh){
+        const recien = normalize(fresh);
+        // Si se editó durante la sync, se aplican esos cambios sobre lo que
+        // acaba de llegar del otro equipo en vez de descartarlos.
+        state = (stateVersion !== versionSync)
+          ? mezclarEstadoLocal(JSON.parse(baseSync), state, recien)
+          : recien;
+        invalidarFilas();
+      }
       render();
       if (sheetId){
         const bodySheet = document.getElementById('sheetBody');
@@ -3098,9 +3200,18 @@ async function syncRunInner(silent){
         else if (!editando) refreshSheet();
       }
     }
-    pendingSync = false;
+    const hayCambiosLocales = stateVersion !== versionSync;
+    if (hayCambiosLocales){
+      // Se conservan los cambios locales hechos durante la red; se guardan y
+      // se suben en el ciclo siguiente (no se marca todo como sincronizado).
+      dirty = true;
+      pendingSync = true;
+      programarSync();
+    } else {
+      pendingSync = false;
+      try { localStorage.removeItem('prealertapp.pending'); } catch (e) {}
+    }
     lastSync = new Date().toISOString();
-    try { localStorage.removeItem('prealertapp.pending'); } catch (e) {}
     updateSyncBadge();
     if (out && (!silent || huboCambios)) {
       const img = (r.imagenesSubidas || r.imagenesBajadas)
@@ -3117,6 +3228,7 @@ async function syncRunInner(silent){
     }
   } finally {
     if (btn) btn.disabled = false;
+    liberarGuardadoSync();
   }
 }
 
@@ -3240,7 +3352,11 @@ async function syncRun(opts){
   syncingManual = !silent;
   updateSyncBadge();
   try { await syncRunInner(silent); }
-  finally { syncing = false; syncingManual = false; updateSyncBadge(); }
+  finally {
+    syncing = false; syncingManual = false; updateSyncBadge();
+    // Lo que se haya editado mientras la red trabajaba se guarda ahora.
+    if (dirty) void flushSave();
+  }
 }
 
 function scheduleAutoSync(){

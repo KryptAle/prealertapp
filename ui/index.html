@@ -30,7 +30,7 @@
     --st-violet:#D7ADFF; --st-violet-ink:#2C1247;
     --radius:12px;
     --shadow:0 1px 2px rgba(71,42,16,.05),0 2px 5px rgba(71,42,16,.06);
-    --cols:38px 152px minmax(168px,1fr) 130px 120px 146px 130px 90px;
+    --cols:24px 122px minmax(120px,1fr) 164px 104px 120px 152px 96px 82px;
   }
   *{box-sizing:border-box}
   html,body{height:100%}
@@ -79,11 +79,11 @@
   .search-mini input{width:100%;height:38px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:0 46px 0 36px;outline:none;transition:.15s}
   .search-mini input::-webkit-search-cancel-button{-webkit-appearance:none;appearance:none}
   .search-mini .q-clear{position:absolute;right:9px;top:8px;width:22px;height:22px;display:none;place-items:center;border:0;border-radius:6px;background:none;color:var(--muted);cursor:pointer;padding:0}
-  .search-mini .q-clear:hover{background:var(--panel-bg);color:var(--text)}
+  .search-mini .q-clear:hover{background:var(--panel-bg);color:var(--ink)}
   .search-mini input:not(:placeholder-shown) ~ .q-clear{display:grid}
 .search-mini input:not(:placeholder-shown) ~ kbd{display:none}
   .search-mini input:focus{border-color:#C7CBD3;box-shadow:0 0 0 3px #EDEEF1}
-  .search-mini svg{position:absolute;left:11px;top:11px;color:var(--faint)}
+  .search-mini > svg{position:absolute;left:11px;top:11px;color:var(--faint)}
   .search-mini kbd{position:absolute;right:8px;top:9px;font:600 10.5px/1 ui-monospace,Consolas,monospace;color:var(--faint);background:#F4F5F7;border:1px solid var(--line);border-radius:5px;padding:4px 5px}
 
   .btn{height:38px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);display:inline-flex;align-items:center;gap:7px;cursor:pointer;font-weight:600;transition:.15s;white-space:nowrap}
@@ -147,7 +147,7 @@
   /* ---------------- lista ---------------- */
   .list-scroll{flex:1;min-height:0;overflow:auto;padding-bottom:14px}
   .list-inner{min-width:1080px}
-  .list-head{display:grid;grid-template-columns:var(--cols);gap:12px;align-items:center;padding:9px 16px;font-size:10.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);position:sticky;top:0;z-index:6;background:var(--canvas);box-shadow:0 10px 14px -12px rgba(0,0,0,.45)}
+  .list-head{display:grid;grid-template-columns:var(--cols);gap:6px;align-items:center;padding:9px 16px;font-size:10.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);position:sticky;top:0;z-index:6;background:var(--canvas);box-shadow:0 10px 14px -12px rgba(0,0,0,.45)}
   .list-head .th{display:flex;align-items:center;gap:6px;min-width:0}
   .th-lbl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .th-lbl.act{color:var(--accent);text-transform:none;letter-spacing:0;font-size:11px;font-weight:700}
@@ -167,7 +167,7 @@
   }
   .row-card:hover{border-color:#D6DAE2;box-shadow:0 2px 6px rgba(15,23,42,.07)}
   .row-card.open{border-color:#C9CDE8}
-  .row-main{display:grid;grid-template-columns:var(--cols);gap:12px;align-items:center;padding:11px 16px;cursor:pointer}
+  .row-main{display:grid;grid-template-columns:var(--cols);gap:6px;align-items:center;padding:11px 16px;cursor:pointer}
   .c-chk{display:flex;align-items:center}
   .qa{margin-left:8px;height:22px;padding:0 8px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--accent);font:600 11px/1 inherit;cursor:pointer;white-space:nowrap}
   .qa:hover{background:var(--panel-bg)}
@@ -440,11 +440,7 @@
   /* ================= MÓVIL / TABLET ESTRECHA ================= */
   /* La tabla de 1080 px no se "achica": se convierte en tarjetas y el
      rail pasa a barra inferior. El hover no existe en táctil.            */
-  @media (max-width: 1180px){
-    :root{--cols:36px 120px minmax(130px,1fr) 100px 96px 120px 100px 70px}
-  }
   @media (max-width: 1000px){
-    :root{--cols:34px 108px minmax(120px,1fr) 90px 88px 110px 90px 64px}
     .page-head h1{font-size:22px}
   }
   @media (max-width: 780px){
@@ -943,6 +939,24 @@
   .aviso,html[data-theme="dark"] .aviso{border-color:var(--line);background:var(--red-bg);color:var(--red)}
   html.atras-saliendo{background:radial-gradient(circle at 50% 30%,#2B1843,#070310 72%)}
   html[data-theme="light"].atras-saliendo{background:radial-gradient(circle at 50% 30%,#FFFAF0,#EAD9C1 75%)}
+
+  /* --- porcentaje que representa el envío sobre el valor de los productos --- */
+  .pkg .pkg-pct{font-size:10.5px;font-weight:600;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+  .pct-envio{margin-left:auto;display:inline-flex;align-items:baseline;gap:4px;font-size:11.5px;font-weight:600;letter-spacing:0;text-transform:none;color:var(--muted);white-space:nowrap}
+  .pct-envio b{font-size:12.5px;font-weight:750;color:var(--accent);font-variant-numeric:tabular-nums}
+
+  /* --- imágenes de vista previa dentro de la fila de escritorio: 5 × 2 --- */
+  @media (min-width:781px){
+    .c-imgs{display:grid;direction:ltr;grid-template-columns:repeat(5,30px);grid-auto-rows:30px;gap:3px;
+      align-content:center;justify-content:start;flex:0 0 auto;min-width:0}
+    .c-imgs:empty{display:grid;visibility:hidden}
+    .c-imgs img{display:block;width:30px;height:30px;border-radius:6px;border:1px solid var(--line);object-fit:cover;background:var(--card)}
+    .c-imgs img:nth-child(n+11){display:none}
+  }
+  @media (max-width:780px){
+    /* En el teléfono se conserva la grilla compacta de 3 columnas. */
+    .c-imgs img:nth-child(n+10){display:none}
+  }
 </style>
 <script src="./boot-theme.js"></script>
 </head>
@@ -1313,8 +1327,6 @@
 </div>
 
 <div class="toast" id="toast"></div>
-<div class="hover-prev" id="hoverPrev"></div>
-
 <script src="./app.js"></script>
   <input type="file" id="imgPicker" accept="image/*" style="display:none">
 </body>
