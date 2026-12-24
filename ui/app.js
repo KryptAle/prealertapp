@@ -925,11 +925,10 @@ const HITOS_ENVIO = [
   ['fechaEnvio', 'Enviado a VZLA'],
   ['fechaEntrega', 'Recibido en VZLA']
 ];
-/* Etapa a resaltar: la más avanzada ya alcanzada; si aún no llega, la siguiente. */
+/* Etapa a resaltar: la próxima fecha pendiente. Si ya se recibió, no hay etapa actual. */
 function pasoActualRecorrido(e){
-  const alto = HITOS_ENVIO.reduce((a, [f], i) => e[f] ? i : a, -1);
-  const pendiente = HITOS_ENVIO.findIndex(([f]) => !e[f]);
-  return Math.max(alto, pendiente);
+  if (e.fechaEntrega) return -1;
+  return HITOS_ENVIO.findIndex(([f]) => !e[f]);
 }
 function recibido(e){ return RECIBIDOS.includes(statusOf(e)); }
 function thumbsHtml(e){
