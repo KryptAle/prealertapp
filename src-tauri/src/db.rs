@@ -39,6 +39,7 @@ CREATE TABLE IF NOT EXISTS envios (
     id              TEXT PRIMARY KEY,
     code            TEXT NOT NULL,
     tracking        TEXT NOT NULL DEFAULT '',
+    guia_casillero  TEXT NOT NULL DEFAULT '',
     casillero       TEXT NOT NULL DEFAULT 'Sin registrar',
     tienda          TEXT NOT NULL DEFAULT 'Sin registrar',
     tipo            TEXT NOT NULL DEFAULT 'Sin definir',
@@ -156,6 +157,10 @@ fn migrate(conn: &Connection) -> Result<()> {
         "ALTER TABLE envios ADD COLUMN eliminado_en TEXT NOT NULL DEFAULT ''",
         [],
     );
+    let _ = conn.execute(
+        "ALTER TABLE envios ADD COLUMN guia_casillero TEXT NOT NULL DEFAULT ''",
+        [],
+    );
     let _ = conn.execute("ALTER TABLE productos ADD COLUMN venta REAL", []);
     Ok(())
 }
@@ -220,6 +225,7 @@ fn envio_fingerprint(e: &Envio) -> String {
     fingerprint(&[
         e.code.clone(),
         e.tracking.clone(),
+        e.guia_casillero.clone(),
         e.casillero.clone(),
         e.tienda.clone(),
         e.tipo.clone(),
@@ -292,9 +298,9 @@ pub fn save_state(conn: &mut Connection, blobs_dir: &Path, doc: &AppStateDoc) ->
                     fecha_pedido, fecha_casillero, fecha_envio, fecha_entrega,
                     peso, volumen, costo_usd, tasa_bcv, tasa_usdt, notas,
                     prealertado, prealerta_fecha,
-                    fingerprint, updated_at, updated_seq, archivado, eliminado_en, deleted
+                    fingerprint, updated_at, updated_seq, archivado, eliminado_en, guia_casillero, deleted
                  ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10,
-                           ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, 0)
+                           ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24, 0)
                  ON CONFLICT(id) DO UPDATE SET
                     code = excluded.code, tracking = excluded.tracking,
                     casillero = excluded.casillero, tienda = excluded.tienda,
@@ -310,6 +316,7 @@ pub fn save_state(conn: &mut Connection, blobs_dir: &Path, doc: &AppStateDoc) ->
                     prealerta_fecha = excluded.prealerta_fecha,
                     archivado = excluded.archivado,
                     eliminado_en = excluded.eliminado_en,
+                    guia_casillero = excluded.guia_casillero,
                     fingerprint = excluded.fingerprint,
                     updated_at = excluded.updated_at,
                     updated_seq = excluded.updated_seq,
@@ -337,7 +344,8 @@ pub fn save_state(conn: &mut Connection, blobs_dir: &Path, doc: &AppStateDoc) ->
                     now,
                     seq,
                     i64::from(e.archivado),
-                    e.eliminado_en
+                    e.eliminado_en,
+                    e.guia_casillero
                 ],
             )?;
             cambios += 1;
@@ -636,7 +644,7 @@ pub fn load_state(conn: &Connection, blobs_dir: &Path) -> Result<Option<AppState
             "SELECT id, code, tracking, casillero, tienda, tipo,
                     fecha_pedido, fecha_casillero, fecha_envio, fecha_entrega,
                     peso, volumen, costo_usd, tasa_bcv, tasa_usdt, notas,
-                    prealertado, prealerta_fecha, archivado, eliminado_en
+                    prealertado, prealerta_fecha, archivado, eliminado_en, guia_casillero
              FROM envios
              WHERE deleted = 0
              ORDER BY fecha_pedido DESC, code DESC",
@@ -663,6 +671,7 @@ pub fn load_state(conn: &Connection, blobs_dir: &Path) -> Result<Option<AppState
                 prealerta_fecha: r.get(17)?,
                 archivado: r.get::<_, i64>(18)? != 0,
                 eliminado_en: r.get(19)?,
+                guia_casillero: r.get(20)?,
                 productos: Vec::new(),
             })
         })?;
@@ -822,7 +831,7 @@ pub fn export_ops(conn: &Connection, after_seq: i64, limit: usize) -> Result<Vec
             "SELECT id, code, tracking, casillero, tienda, tipo, fecha_pedido, fecha_casillero,
                     fecha_envio, fecha_entrega, peso, volumen, costo_usd, tasa_bcv, tasa_usdt, notas,
                     prealertado, prealerta_fecha, fingerprint, updated_at, updated_seq,
-                    device_id, deleted, archivado, eliminado_en
+                    device_id, deleted, archivado, eliminado_en, guia_casillero
              FROM envios WHERE updated_seq > ?1 ORDER BY updated_seq LIMIT ?2",
         )?;
         let rows = stmt.query_map(params![after_seq, lim], |r| {
@@ -848,6 +857,7 @@ pub fn export_ops(conn: &Connection, after_seq: i64, limit: usize) -> Result<Vec
                 fingerprint: r.get(18)?,
                 archivado: r.get::<_, i64>(23)? != 0,
                 eliminado_en: r.get(24)?,
+                guia_casillero: r.get(25)?,
             };
             Ok(RemoteOp {
                 entity: Entity::Envio,
@@ -1026,8 +1036,8 @@ pub fn apply_ops(conn: &mut Connection, ops: &[RemoteOp]) -> Result<MergeReport>
                      (id, code, tracking, casillero, tienda, tipo, fecha_pedido, fecha_casillero,
                       fecha_envio, fecha_entrega, peso, volumen, costo_usd, tasa_bcv, tasa_usdt, notas,
                       prealertado, prealerta_fecha, fingerprint, updated_at, updated_seq,
-                      device_id, deleted, archivado, eliminado_en)
-                     VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19,?20,?21,?22,?23,?24,?25)",
+                      device_id, deleted, archivado, eliminado_en, guia_casillero)
+                     VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19,?20,?21,?22,?23,?24,?25,?26)",
                     params![
                         d.id, d.code, d.tracking, d.casillero, d.tienda, d.tipo,
                         d.fecha_pedido, d.fecha_casillero, d.fecha_envio, d.fecha_entrega,
@@ -1036,7 +1046,8 @@ pub fn apply_ops(conn: &mut Connection, ops: &[RemoteOp]) -> Result<MergeReport>
                         op.updated_at, op.updated_seq, op.device_id,
                         i64::from(op.deleted),
                         i64::from(d.archivado),
-                        d.eliminado_en
+                        d.eliminado_en,
+                        d.guia_casillero
                     ],
                 )?;
             }

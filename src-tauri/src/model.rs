@@ -45,6 +45,7 @@ pub struct Envio {
     pub id: String,
     pub code: String,
     pub tracking: String,
+    pub guia_casillero: String,
     pub casillero: String,
     pub tienda: String,
     pub tipo: String,

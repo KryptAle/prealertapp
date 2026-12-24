@@ -71,7 +71,7 @@ const TIPO_ICONS = {
 
 const STATUS = {
   'En tránsito al casillero':'blue',
-  'En casillero (listo)':'amber',
+  'En casillero':'amber',
   'En tránsito a VZLA':'violet',
   'Recibido en VZLA':'green',
   'Retrasado':'red',
@@ -107,6 +107,9 @@ let view = 'envios';
 let tab = 'all';
 let fCasillero = '';
 let fTienda = '';
+let fEstado = '';
+let fPaquete = '';
+let fDias = '';
 let orden = 'reciente';
 let query = '';
 const expanded = new Set();
@@ -186,6 +189,7 @@ function normalize(d){
       if (p.venta === undefined) p.venta = null;
     }
     if (e.prealertado == null) e.prealertado = false;
+    if (typeof e.guiaCasillero !== 'string') e.guiaCasillero = '';
     if (!e.tipo) e.tipo = 'Sin definir';
     if (e.volumen === undefined) e.volumen = null;
     for (const p of e.productos){ if (!p.imagen) p.imagen = ''; }
@@ -455,12 +459,21 @@ const fmtDate = s => {
 const today = () => { const d = new Date(); return new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())); };
 const dparse = s => { if(!s) return null; const p = s.split('-').map(Number); if(p.length!==3||!p[0]||!p[1]||!p[2]) return null; return new Date(Date.UTC(p[0],p[1]-1,p[2])); };
 const daysBetween = (a,b) => a && b ? Math.round((b-a)/86400000) : null;
+/* Si la fecha cae sábado o domingo, se consultan las tasas del lunes siguiente. */
+function fechaConsultaTasa(fecha){
+  const d = dparse(fecha);
+  if (!d) return fecha;
+  const dia = d.getUTCDay();
+  if (dia !== 6 && dia !== 0) return fecha;
+  d.setUTCDate(d.getUTCDate() + (dia === 6 ? 2 : 1));
+  return d.toISOString().slice(0, 10);
+}
 
 function statusOf(e){
   if (e.fechaEntrega) return 'Recibido en VZLA';
   if (e.fechaEnvio) return 'En tránsito a VZLA';
   if ((e.casillero||'Sin registrar') === 'Sin registrar') return 'Sin casillero asignado';
-  if (e.fechaCasillero) return 'En casillero (listo)';
+  if (e.fechaCasillero) return 'En casillero';
   const d = daysBetween(dparse(e.fechaPedido), today());
   if (d !== null && d > umbralesCfg.retraso) return 'Retrasado';
   return 'En tránsito al casillero';
@@ -528,6 +541,10 @@ function porcentajeEnvio(e){
 function fmtPct(v){
   if (v === null || v === undefined || !isFinite(v)) return '—';
   return v.toLocaleString('es-VE', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' %';
+}
+function textoEnvioCorto(e){
+  const c = costoUsdt(e);
+  return c === null ? 'Envío —' : 'Envío ' + fmtUsd(c) + ' (' + fmtPct(porcentajeEnvio(e)) + ')';
 }
 function casilleroPartes(valor){
   const s = String(valor || '');
@@ -729,7 +746,7 @@ document.addEventListener('paste', async ev => {
 function tabMatch(e, id){
   const st = statusOf(e);
   switch(id){
-    case 'casillero': return st === 'En casillero (listo)';
+    case 'casillero': return st === 'En casillero';
     case 'transito': return st === 'En tránsito al casillero' || st === 'En tránsito a VZLA';
     case 'entregado': return st === 'Recibido en VZLA';
     case 'retrasado': return st === 'Retrasado';
@@ -740,6 +757,19 @@ function tabMatch(e, id){
     default: return true;
   }
 }
+function pasaFiltros(e){
+  if (fEstado && statusOf(e) !== fEstado) return false;
+  if (fPaquete !== '' && String((e.productos || []).length) !== fPaquete) return false;
+  if (fDias){
+    const n = diasTarjeta(e).n;
+    if (fDias === 'sin') return n === null;
+    const rangos = { '0-7':[0,7], '8-15':[8,15], '16-30':[16,30], '31-45':[31,45], '46+':[46, Infinity] };
+    const r = rangos[fDias];
+    if (!r) return true;
+    if (n === null || n < r[0] || n > r[1]) return false;
+  }
+  return true;
+}
 function visible(){
   const q = query.trim().toLowerCase();
   let list = state.envios.filter(e => {
@@ -749,8 +779,9 @@ function visible(){
     if (!tabMatch(e, tab)) return false;
     if (fCasillero && (e.casillero||'Sin registrar') !== fCasillero) return false;
     if (fTienda && (e.tienda||'Sin registrar') !== fTienda) return false;
+    if (!pasaFiltros(e)) return false;
     if (!q) return true;
-    return [e.id,e.tracking,e.casillero,e.tienda,e.notas]
+    return [e.id,e.tracking,e.guiaCasillero,e.casillero,e.tienda,e.notas]
       .concat((e.productos||[]).map(p => p.nombre)).join(' ').toLowerCase().includes(q);
   });
   const cmp = {
@@ -775,6 +806,11 @@ function headFilter(id, options, active, title){
   return `<div class="fbtn ${active?'on':''}" title="${esc(title)}">${FUNNEL_ICON}${CHEV_ICON}
     <select id="${id}">${options}</select></div>`;
 }
+function etiquetaPaquete(v){
+  if (v === '') return 'Paquete';
+  const n = Number(v);
+  return n === 0 ? 'Sin productos' : n + ' producto' + (n === 1 ? '' : 's');
+}
 function renderHeadRow(list){
   const items = list || visible();
   const casOpts = ['<option value="">Todos los casilleros</option>']
@@ -782,6 +818,14 @@ function renderHeadRow(list){
   const tieOpts = ['<option value="">Todos los marketplaces</option>']
     .concat(valoresMarketplace().map(c => `<option value="${esc(c)}" ${fTienda===c?'selected':''}>${esc(c)}</option>`)).join('');
   const ordOpts = ORDENES.map(o => `<option value="${o.v}" ${orden===o.v?'selected':''}>${o.l}</option>`).join('');
+  const estadoOpts = ['<option value="">Todos los estados</option>']
+    .concat(Object.keys(STATUS).map(c => `<option value="${esc(c)}" ${fEstado===c?'selected':''}>${esc(c)}</option>`)).join('');
+  const paqCuentas = [...new Set(state.envios.filter(e => !e.eliminadoEn).map(e => (e.productos||[]).length))].sort((a,b) => a-b);
+  if (fPaquete !== '' && !paqCuentas.includes(Number(fPaquete))) paqCuentas.push(Number(fPaquete));
+  const paqOpts = ['<option value="">Todos los paquetes</option>']
+    .concat(paqCuentas.map(n => `<option value="${n}" ${fPaquete===String(n)?'selected':''}>${n === 0 ? 'Sin productos' : n + ' producto' + (n===1?'':'s')}</option>`)).join('');
+  const diasOpts = ['<option value="">Todos los días</option>']
+    .concat(DIAS_FILTROS.map(d => `<option value="${d.v}" ${fDias===d.v?'selected':''}>${esc(d.l)}</option>`)).join('');
   const allChk = items.length > 0 && items.every(e => checked.has(e.id));
   $('#listHead').innerHTML = `
     <div><input type="checkbox" id="chkAll" ${allChk?'checked':''}></div>
@@ -790,9 +834,9 @@ function renderHeadRow(list){
     <div class="th"><span class="th-lbl">Imágenes</span></div>
     <div class="th"><span class="th-lbl ${fCasillero?'act':''}" title="${esc(fCasillero||'Casillero')}">${esc(fCasillero || 'Casillero')}</span>${headFilter('fCasillero', casOpts, !!fCasillero, 'Filtrar por casillero')}</div>
     <div class="th"><span class="th-lbl ${fTienda?'act':''}" title="${esc(fTienda||'Marketplace')}">${esc(fTienda || 'Marketplace')}</span>${headFilter('fTienda', tieOpts, !!fTienda, 'Filtrar por tienda')}</div>
-    <div class="th"><span class="th-lbl">Estado</span></div>
-    <div class="th"><span class="th-lbl">Paquete</span></div>
-    <div class="th"><span class="th-lbl">Días</span></div>`;
+    <div class="th"><span class="th-lbl ${fEstado?'act':''}" title="${esc(fEstado || 'Estado')}">${esc(fEstado || 'Estado')}</span>${headFilter('fEstado', estadoOpts, !!fEstado, 'Filtrar por estado')}</div>
+    <div class="th"><span class="th-lbl ${fPaquete!==''?'act':''}" title="${esc(etiquetaPaquete(fPaquete))}">${esc(etiquetaPaquete(fPaquete))}</span>${headFilter('fPaquete', paqOpts, fPaquete!=='', 'Filtrar por cantidad de productos')}</div>
+    <div class="th"><span class="th-lbl ${fDias?'act':''}" title="${esc(fDias ? (DIAS_FILTROS.find(d => d.v === fDias) || {}).l : 'Días')}">${esc(fDias ? (DIAS_FILTROS.find(d => d.v === fDias) || {}).l : 'Días')}</span>${headFilter('fDias', diasOpts, !!fDias, 'Filtrar por días')}</div>`;
 }
 function renderHead(){
   const titulos = { envios:'Envíos', archivados:'Archivados', resumen:'Resumen', casilleros:'Casilleros', marketplaces:'Marketplaces', ajustes:'Ajustes' };
@@ -817,6 +861,14 @@ const ORDENES = [
   { v:'antiguo',  l:'Más antiguos' },
   { v:'valor',    l:'Mayor valor' },
   { v:'espera',   l:'Más días esperando' }
+];
+const DIAS_FILTROS = [
+  { v:'0-7', l:'0–7 días' },
+  { v:'8-15', l:'8–15 días' },
+  { v:'16-30', l:'16–30 días' },
+  { v:'31-45', l:'31–45 días' },
+  { v:'46+', l:'46 días o más' },
+  { v:'sin', l:'Sin fecha' }
 ];
 const CHECK_ICON = '<svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="m5 13 4 4L19 7"/></svg>';
 const X_ICON = '<svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>';
@@ -851,7 +903,7 @@ function marcarHoy(id, campo){
   ofrecerDeshacer(campo === 'fechaCasillero' ? 'Marcado: llegó al casillero' : 'Marcado: recibido en VZLA', snap);
 }
 
-const RECIBIDOS = ['En casillero (listo)', 'En tránsito a VZLA', 'Recibido en VZLA'];
+const RECIBIDOS = ['En casillero', 'En tránsito a VZLA', 'Recibido en VZLA'];
 function recibido(e){ return RECIBIDOS.includes(statusOf(e)); }
 function thumbsHtml(e){
   const imgs = (e.productos || []).filter(p => p.imagen).slice(0, 10);
@@ -891,7 +943,7 @@ function rowHtml(e){
       <div class="cell c-cas${e.casillero?"":" cell-empty"}" title="${esc(e.casillero||'Sin registrar')}">${casilleroHtml(e.casillero)}</div>
       <div class="cell c-tie${e.tienda?"":" cell-empty"}" title="${esc(e.tienda||'Sin registrar')}">${marketplaceHtml(e.tienda)}</div>
         <div class="c-est"><span class="pill st-pill ${tone}" data-cell="estado">${estadoPillHtml(st, tone)}</span>${accionRapida(e)}</div>
-      <div class="pkg c-paq"><b data-cell="prods">${prods} producto${prods===1?'':'s'}</b><span data-cell="valor">${fmtUsd(valorEnvio(e))}</span><span class="pkg-pct" data-cell="pctEnvio" title="Costo de envío (USDT) ÷ valor de los productos">Envío ${fmtPct(porcentajeEnvio(e))}</span></div>
+      <div class="pkg c-paq"><b data-cell="prods">${prods} producto${prods===1?'':'s'}</b><span data-cell="valor">${fmtUsd(valorEnvio(e))}</span><span class="pkg-pct" data-cell="pctEnvio" title="Costo de envío (USDT) y porcentaje del valor de los productos">${esc(textoEnvioCorto(e))}</span></div>
       <div class="dias c-dia" title="${esc(dCard.tip)}"><b data-cell="dias">${diasB}</b><span data-cell="diasLbl">${esc(dCard.label)}</span></div>
     </div>
   </div>`;
@@ -1014,10 +1066,6 @@ function abrirVolModal(id){
 function panelHtml(e){
   const fd = fasesDias(e);
   const cBs = costoBs(e), cU = costoUsdt(e);
-  const kg = num(e.peso);
-  const vol = num(e.volumen);
-  const usaVol = !(kg > 0) && vol > 0;
-  const porUnidad = usaVol ? vol : kg;
   const st = statusOf(e), tone = STATUS[st] || 'gray';
   const vlab = volLabel(e);
   const prods = e.productos || [];
@@ -1037,6 +1085,8 @@ function panelHtml(e){
         <div class="field f-wide"><label>Tracking</label>
           <input class="mono" data-f="tracking" value="${esc(e.tracking||'')}" placeholder="Número de guía del courier" spellcheck="false" autocomplete="off">
           <div class="aviso" data-trk-warn></div></div>
+        <div class="field f-wide"><label>Guía del casillero</label>
+          <input class="mono" data-f="guiaCasillero" value="${esc(e.guiaCasillero||'')}" placeholder="Número de guía del casillero" spellcheck="false" autocomplete="off"></div>
         <div class="field"><label>Casillero</label>
           <select data-f="casillero">${casilleroOpciones(e.casillero).map(c => `<option ${c===e.casillero?'selected':''}>${esc(c)}</option>`).join('')}</select></div>
         <div class="field"><label>Marketplace</label>
@@ -1070,7 +1120,7 @@ function panelHtml(e){
     </div>
 
     <div class="pblk">
-      <h4>Costos <span class="pct-envio" title="Costo de envío (USDT) ÷ valor de los productos">Envío = <b data-s="porcEnvio">${fmtPct(porc)}</b> del valor de productos</span></h4>
+      <h4>Costos</h4>
       <div class="fields">
         <div class="field"><label>Costo de envío ($ BCV)</label>
           <input type="number" step="0.01" min="0" data-f="costoUsd" value="${e.costoUsd ?? ''}" placeholder="0.00"></div>
@@ -1081,7 +1131,7 @@ function panelHtml(e){
         <div class="field"><label>Tasa USDT</label>
           <input type="number" step="0.01" min="0" data-f="tasaUsdt" value="${e.tasaUsdt == null ? '' : num(e.tasaUsdt).toFixed(2)}" placeholder="0.00"></div>
         <div class="field"><label>&nbsp;</label>
-          <button class="btn sm" data-act="traertas" data-id="${esc(e.id)}">Traer tasas del día</button></div>
+          <button class="btn sm" data-act="traertas" data-id="${esc(e.id)}" title="Si la fecha cae sábado o domingo, se usan las tasas del lunes siguiente">Traer tasas del día</button></div>
       </div>
     </div>
 
@@ -1091,9 +1141,6 @@ function panelHtml(e){
       <div class="stat" title="${esc(fd.totTip)}"><b data-s="dTot">${fd.tot ?? '—'}</b><small data-s="dTotLbl">${esc(fd.totLbl)}</small></div>
       <div class="stat money"><b data-s="cBs">${cBs!==null?fmtBs(cBs):'—'}</b><small>Costo en bolívares</small></div>
       <div class="stat money"><b data-s="cUsdt">${cU!==null?fmtUsd(cU):'—'}</b><small>Costo en USDT</small></div>
-      <div class="stat money" data-s="kgCell" title="${usaVol
-        ? 'Costo del envío en USDT dividido entre el volumen (m³)'
-        : 'Costo del envío en USDT dividido entre el peso (kg)'}"><b data-s="kgUsdt">${(porUnidad>0&&cU!==null)?fmtUsd(cU/porUnidad):'—'}</b><small data-s="kgLbl">Costo por ${usaVol ? 'm³' : 'kg'} (USDT)</small></div>
     </div>
 
     <div class="sec">
@@ -1129,10 +1176,12 @@ function panelHtml(e){
           </div>`;
         }).join('') : `<div style="padding:14px 2px;color:var(--faint);font-size:13px">Sin productos cargados.</div>`}
       </div>
-      <div class="ptotal"><span>Total en productos</span><b data-s="total">${fmtUsd(total)}</b></div>
+      <div class="ptotal"><span>Total en productos (USDT)</span><b data-s="total">${fmtUsd(total)}</b></div>
+      <div class="ptotal"><span>Total de envío (USDT)</span><b data-s="totalEnvio">${cU!==null ? fmtUsd(cU) : '—'}</b></div>
       <div class="ptotal"><span>Costo total real (productos + envío)</span><b data-s="totalReal">${fmtUsd(total + (cU || 0))}</b></div>
       <div class="ptotal"><span>Ganancia estimada (según venta)</span><b data-s="ganancia">${
         prods.some(p => num(p.venta) > 0) ? fmtUsd(gananciaEnvio(e)) : '—'}</b></div>
+      <div class="ptotal-nota">Envío = <b data-s="porcEnvio">${fmtPct(porc)}</b> del valor de productos</div>
     </div>
 
     ${historialCfg.visible !== false ? `<div class="sec">
@@ -1143,7 +1192,7 @@ function panelHtml(e){
     <div class="sec">
       <div class="sec-h"><h4>Notas</h4></div>
       <div class="field">
-        <textarea data-f="notas" placeholder="Tracking alterno, incidencias, número de guía del casillero…">${esc(e.notas||'')}</textarea>
+        <textarea data-f="notas" placeholder="Tracking alterno, incidencias, otros detalles…">${esc(e.notas||'')}</textarea>
       </div>
     </div>
 
@@ -1184,6 +1233,7 @@ function renderRows(){
     host.innerHTML = partes.join('');
   }
   renderBulk();
+  actualizarBotonFiltros();
 }
 function renderBulk(){
   const n = checked.size;
@@ -1208,6 +1258,153 @@ function renderBulk(){
   if (allChk) allChk.checked = all.length > 0 && all.every(e => checked.has(e.id));
   marcarAtrasNativo();
 }
+
+/* ---------------- filtros del teléfono ---------------- */
+function filtrosActivosCantidad(){
+  let n = 0;
+  if (tab !== 'all') n++;
+  if (fCasillero) n++;
+  if (fTienda) n++;
+  if (fEstado) n++;
+  if (fPaquete !== '') n++;
+  if (fDias) n++;
+  if (query.trim()) n++;
+  return n;
+}
+function actualizarBotonFiltros(){
+  const b = document.getElementById('filtrosBtn'); if (!b) return;
+  const n = filtrosActivosCantidad();
+  const c = document.getElementById('filtrosCount');
+  if (c){ c.textContent = String(n); c.hidden = n === 0; }
+  b.classList.toggle('con-filtros', n > 0);
+  const ov = document.getElementById('filtrosOverlay');
+  b.setAttribute('aria-expanded', ov && ov.classList.contains('on') ? 'true' : 'false');
+}
+function renderFiltrosMovil(){
+  const host = document.getElementById('filtrosBody'); if (!host) return;
+  const universo = state.envios.filter(e => !e.eliminadoEn && (view === 'archivados' ? e.archivado : !e.archivado));
+  const chips = TABS.map(t => {
+    const n = t.id === 'all' ? universo.length : universo.filter(e => tabMatch(e, t.id)).length;
+    return `<button type="button" class="fchip ${tab===t.id?'on':''}" data-mftab="${t.id}">${t.label}<span class="mf-count">${n}</span></button>`;
+  }).join('');
+  const casOpts = ['<option value="">Todos los casilleros</option>']
+    .concat(valoresCasillero().map(c => `<option value="${esc(c)}" ${fCasillero===c?'selected':''}>${esc(c)}</option>`)).join('');
+  const tieOpts = ['<option value="">Todos los marketplaces</option>']
+    .concat(valoresMarketplace().map(c => `<option value="${esc(c)}" ${fTienda===c?'selected':''}>${esc(c)}</option>`)).join('');
+  const estadoOpts = ['<option value="">Todos los estados</option>']
+    .concat(Object.keys(STATUS).map(c => `<option value="${esc(c)}" ${fEstado===c?'selected':''}>${esc(c)}</option>`)).join('');
+  const paqCuentas = [...new Set(state.envios.filter(e => !e.eliminadoEn).map(e => (e.productos||[]).length))].sort((a,b) => a-b);
+  if (fPaquete !== '' && !paqCuentas.includes(Number(fPaquete))) paqCuentas.push(Number(fPaquete));
+  const paqOpts = ['<option value="">Todos los paquetes</option>']
+    .concat(paqCuentas.map(n => `<option value="${n}" ${fPaquete===String(n)?'selected':''}>${n === 0 ? 'Sin productos' : n + ' producto' + (n===1?'':'s')}</option>`)).join('');
+  const diasOpts = ['<option value="">Todos los días</option>']
+    .concat(DIAS_FILTROS.map(d => `<option value="${d.v}" ${fDias===d.v?'selected':''}>${esc(d.l)}</option>`)).join('');
+  const ordOpts = ORDENES.map(o => `<option value="${o.v}" ${orden===o.v?'selected':''}>${o.l}</option>`).join('');
+  host.innerHTML = `<div class="fgroup"><h4>Etapa</h4><div class="fchips">${chips}</div></div>
+    <div class="fgrid">
+      <label>Casillero<select id="mfCasillero">${casOpts}</select></label>
+      <label>Marketplace<select id="mfTienda">${tieOpts}</select></label>
+      <label>Estado<select id="mfEstado">${estadoOpts}</select></label>
+      <label>Paquetes<select id="mfPaquete">${paqOpts}</select></label>
+      <label>Días<select id="mfDias">${diasOpts}</select></label>
+      <label>Ordenar por<select id="mfOrden">${ordOpts}</select></label>
+    </div>`;
+}
+function abrirFiltrosMovil(){
+  const ov = document.getElementById('filtrosOverlay'); if (!ov) return;
+  mostrarCabecera();
+  const sc = document.querySelector('.list-scroll');
+  if (sc) ultimoScrollY = sc.scrollTop;
+  renderFiltrosMovil();
+  ov.classList.add('on');
+  actualizarBotonFiltros();
+  marcarAtrasNativo();
+}
+function cerrarFiltrosMovil(){
+  const ov = document.getElementById('filtrosOverlay'); if (!ov) return;
+  ov.classList.remove('on');
+  const sc = document.querySelector('.list-scroll');
+  if (sc) ultimoScrollY = sc.scrollTop;
+  actualizarBotonFiltros();
+  marcarAtrasNativo();
+}
+(function inicializarFiltrosMovil(){
+  const btn = document.getElementById('filtrosBtn');
+  const ov = document.getElementById('filtrosOverlay');
+  if (!btn || !ov) return;
+  btn.addEventListener('click', abrirFiltrosMovil);
+  ov.addEventListener('click', ev => { if (ev.target === ov) cerrarFiltrosMovil(); });
+  document.getElementById('filtrosCerrar').addEventListener('click', cerrarFiltrosMovil);
+  document.getElementById('filtrosAplicar').addEventListener('click', cerrarFiltrosMovil);
+  document.getElementById('filtrosLimpiar').addEventListener('click', () => {
+    tab = 'all'; fCasillero = ''; fTienda = ''; fEstado = ''; fPaquete = ''; fDias = ''; orden = 'reciente'; query = '';
+    const q = $('#q'); if (q) q.value = '';
+    document.body.classList.remove('buscar-abierto');
+    renderTabs(); renderRows(); renderFiltrosMovil(); actualizarBotonFiltros();
+  });
+  const host = document.getElementById('filtrosBody');
+  host.addEventListener('click', ev => {
+    const chip = ev.target.closest('[data-mftab]'); if (!chip) return;
+    tab = chip.dataset.mftab;
+    host.querySelectorAll('[data-mftab]').forEach(el => el.classList.toggle('on', el.dataset.mftab === tab));
+    renderTabs(); renderRows(); actualizarBotonFiltros();
+  });
+  host.addEventListener('change', ev => {
+    const t = ev.target;
+    if (t.id === 'mfCasillero') fCasillero = t.value;
+    else if (t.id === 'mfTienda') fTienda = t.value;
+    else if (t.id === 'mfEstado') fEstado = t.value;
+    else if (t.id === 'mfPaquete') fPaquete = t.value;
+    else if (t.id === 'mfDias') fDias = t.value;
+    else if (t.id === 'mfOrden') orden = t.value;
+    else return;
+    renderTabs(); renderRows(); actualizarBotonFiltros();
+  });
+})();
+
+/* ---------------- encabezado que se esconde al bajar (Android) ---------------- */
+let ultimoScrollY = 0;
+let scrollCabeceraRaf = 0;
+let cabeceraOculta = false;
+function mostrarCabecera(){
+  cabeceraOculta = false;
+  document.documentElement.classList.remove('cabecera-oculta');
+}
+function reiniciarCabeceraScroll(){
+  mostrarCabecera();
+  const sc = document.querySelector('.list-scroll');
+  ultimoScrollY = sc ? sc.scrollTop : 0;
+}
+function actualizarCabeceraPorScroll(){
+  scrollCabeceraRaf = 0;
+  const sc = document.querySelector('.list-scroll'); if (!sc) return;
+  if (!document.documentElement.classList.contains('android') ||
+      !window.matchMedia('(max-width:780px)').matches ||
+      document.body.classList.contains('buscar-abierto') ||
+      sheetId || document.querySelector('.filtros-overlay.on')) return;
+  const y = sc.scrollTop, dy = y - ultimoScrollY;
+  if (y <= 12){ ultimoScrollY = y; mostrarCabecera(); return; }
+  if (dy > 6){
+    ultimoScrollY = y;
+    cabeceraOculta = true;
+    document.documentElement.classList.add('cabecera-oculta');
+  } else if (dy < -6){
+    ultimoScrollY = y;
+    mostrarCabecera();
+  }
+}
+(function inicializarCabeceraScroll(){
+  if (typeof window === 'undefined' || !window.addEventListener) return;
+  const sc = document.querySelector('.list-scroll'); if (!sc) return;
+  sc.addEventListener('scroll', () => {
+    if (scrollCabeceraRaf) return;
+    scrollCabeceraRaf = requestAnimationFrame(actualizarCabeceraPorScroll);
+  }, { passive: true });
+  window.addEventListener('resize', () => {
+    mostrarCabecera();
+    ultimoScrollY = sc.scrollTop;
+  });
+})();
 
 const CAS_COLORS = {
   'Sin registrar':'#94A3B8',
@@ -1270,7 +1467,7 @@ function fmtPromedioDias(v){
 function resumenDatos(lista){
   const activos = (lista || enviosActivos()).slice();
   const total = activos.reduce((a,e) => a + valorEnvio(e), 0);
-  const enCas = activos.filter(e => statusOf(e) === 'En casillero (listo)');
+  const enCas = activos.filter(e => statusOf(e) === 'En casillero');
   const valCas = enCas.reduce((a,e) => a + valorEnvio(e), 0);
   const prods = activos.reduce((a,e) => a + (e.productos||[]).length, 0);
   const fleteUsd = activos.reduce((a,e) => a + (num(e.costoUsd) || 0), 0);
@@ -1640,7 +1837,7 @@ function csvCampo(v){
 }
 function generarCsvReporte(desde, hasta){
   const envios = filtrarRango(enviosActivos(), desde, hasta);
-  const cab = ['Codigo','Tracking','Estado','Casillero','Marketplace','Tipo','Pedido','Llegada casillero','Enviado a VZLA','Recibido en VZLA','Peso kg','Volumen m3','Valor productos USDT','Costo envio USD','Costo envio USDT','Venta USDT','Ganancia USDT','Costo total real USDT','Archivado','Productos','Notas'];
+  const cab = ['Codigo','Tracking','Guia casillero','Estado','Casillero','Marketplace','Tipo','Pedido','Llegada casillero','Enviado a VZLA','Recibido en VZLA','Peso kg','Volumen m3','Valor productos USDT','Costo envio USD','Costo envio USDT','Venta USDT','Ganancia USDT','Costo total real USDT','Archivado','Productos','Notas'];
   const lineas = [cab.map(csvCampo).join(';')];
   for (const e of envios){
     const rep = repartoFletePorEnvio(e);
@@ -1648,7 +1845,7 @@ function generarCsvReporte(desde, hasta){
     const hayVenta = (e.productos || []).some(p => num(p.venta) > 0);
     const prods = (e.productos || []).map((p, i) => `${p.nombre || 'Producto'} x${num(p.cant) || 1} valor ${num(p.valor).toFixed(2)} flete ${num(rep[i]).toFixed(2)}` + (num(p.venta) > 0 ? ` venta ${num(p.venta).toFixed(2)}` : '')).join(' | ');
     const fila = [
-      e.code || e.id, e.tracking || '', statusOf(e), e.casillero || '', e.tienda || '', e.tipo || '',
+      e.code || e.id, e.tracking || '', e.guiaCasillero || '', statusOf(e), e.casillero || '', e.tienda || '', e.tipo || '',
       e.fechaPedido || '', e.fechaCasillero || '', e.fechaEnvio || '', e.fechaEntrega || '',
       e.peso ?? '', e.volumen ?? '', valorEnvio(e).toFixed(2),
       num(e.costoUsd).toFixed(2), costoUsdt(e) == null ? '' : costoUsdt(e).toFixed(2),
@@ -1942,15 +2139,31 @@ async function traerTasas(id, forzar){
   const e = envioById(id); if (!e) return;
   const fecha = e.fechaTasa || e.fechaCasillero || e.fechaPedido;
   if (!fecha){ toast('Indica la fecha de la tasa'); return; }
+  const fechaConsulta = fechaConsultaTasa(fecha);
   const snap = JSON.stringify(state);
   try {
-    const t = await TAURI.invoke('tasas_del_dia', { fecha });
+    const t = await TAURI.invoke('tasas_del_dia', { fecha: fechaConsulta });
     let puestos = 0;
-    if (t.bcv != null && (forzar || !e.tasaBcv)){ e.tasaBcv = t.bcv; puestos++; }
-    if (t.usdt != null && (forzar || !e.tasaUsdt)){ e.tasaUsdt = t.usdt; puestos++; }
-    if (!e.fechaTasa) e.fechaTasa = fecha;
-    save(); render(); refreshSheet();
-    if (puestos) ofrecerDeshacer('Tasas del ' + fmtDate(fecha) + ' guardadas', snap);
+    let bcvPuesto = false, usdtPuesto = false;
+    if (t.bcv != null && (forzar || !e.tasaBcv)){ e.tasaBcv = t.bcv; puestos++; bcvPuesto = true; }
+    if (t.usdt != null && (forzar || !e.tasaUsdt)){ e.tasaUsdt = t.usdt; puestos++; usdtPuesto = true; }
+    let fechaTasaPuesta = false;
+    if (!e.fechaTasa){ e.fechaTasa = fecha; fechaTasaPuesta = true; }
+    save();
+    // Actualización dirigida: no reconstruir la hoja evita quitar el foco o
+    // interrumpir una fecha que se está escribiendo.
+    const panel = document.querySelector(`[data-panel="${CSS.escape(id)}"]`);
+    if (panel){
+      const pintarInput = (nombre, valor) => {
+        const campo = panel.querySelector(`[data-f="${nombre}"]`);
+        if (campo && document.activeElement !== campo) campo.value = valor;
+      };
+      if (bcvPuesto) pintarInput('tasaBcv', num(e.tasaBcv).toFixed(2));
+      if (usdtPuesto) pintarInput('tasaUsdt', num(e.tasaUsdt).toFixed(2));
+      if (fechaTasaPuesta) pintarInput('fechaTasa', e.fechaTasa);
+    }
+    refreshRow(id);
+    if (puestos) ofrecerDeshacer('Tasas del ' + fmtDate(fechaConsulta) + ' guardadas', snap);
     else toast('Ya tenías tasas: no se tocaron');
   } catch (err) {
     toast('No se pudieron traer las tasas: ' + (err.message || err));
@@ -2026,7 +2239,7 @@ function refreshRow(id){
     const pEl = card.querySelector('[data-cell="prods"]'); if (pEl) pEl.textContent = pr + ' producto' + (pr===1?'':'s');
     const vEl = card.querySelector('[data-cell="valor"]'); if (vEl) vEl.textContent = fmtUsd(valorEnvio(e));
     const pctEl = card.querySelector('[data-cell="pctEnvio"]');
-    if (pctEl) pctEl.textContent = 'Envío ' + fmtPct(porcentajeEnvio(e));
+    if (pctEl) pctEl.textContent = textoEnvioCorto(e);
     const dCard = diasTarjeta(e);
     const dEl = card.querySelector('[data-cell="dias"]');
     if (dEl) dEl.textContent = dCard.n !== null ? (dCard.n+' d') : '—';
@@ -2041,17 +2254,11 @@ function refreshRow(id){
     set('dCas', fd.cas ?? '—'); set('dCasLbl', fd.casLbl);
     set('dEsp', fd.esp ?? '—'); set('dEspLbl', fd.espLbl);
     set('dTot', fd.tot ?? '—'); set('dTotLbl', fd.totLbl);
-    const cBs = costoBs(e), cU = costoUsdt(e), kg = num(e.peso), vol = num(e.volumen);
-    const usaVol = !(kg > 0) && vol > 0;
+    const cBs = costoBs(e), cU = costoUsdt(e);
     set('cBs', cBs !== null ? fmtBs(cBs) : '—');
     set('cUsdt', cU !== null ? fmtUsd(cU) : '—');
-    set('kgUsdt', ((usaVol ? vol : kg) > 0 && cU!==null) ? fmtUsd(cU / (usaVol ? vol : kg)) : '—');
-    set('kgLbl', usaVol ? 'Costo por m³ (USDT)' : 'Costo por kg (USDT)');
-    const kgCell = panel.querySelector('[data-s="kgCell"]');
-    if (kgCell) kgCell.title = usaVol
-      ? 'Costo del envío en USDT dividido entre el volumen (m³)'
-      : 'Costo del envío en USDT dividido entre el peso (kg)';
     set('total', fmtUsd(valorEnvio(e)));
+    set('totalEnvio', cU !== null ? fmtUsd(cU) : '—');
     set('totalReal', fmtUsd(valorEnvio(e) + (cU || 0)));
     set('porcEnvio', fmtPct(porcentajeEnvio(e)));
     const hayVenta = (e.productos || []).some(p => num(p.venta) > 0);
@@ -2195,6 +2402,9 @@ $('#listHead').addEventListener('change', ev => {
   }
   if (t.id === 'fCasillero'){ fCasillero = t.value; renderRows(); return; }
   if (t.id === 'fTienda'){ fTienda = t.value; renderRows(); return; }
+  if (t.id === 'fEstado'){ fEstado = t.value; renderRows(); return; }
+  if (t.id === 'fPaquete'){ fPaquete = t.value; renderRows(); return; }
+  if (t.id === 'fDias'){ fDias = t.value; renderRows(); return; }
   if (t.id === 'fOrden'){ orden = t.value; renderRows(); return; }
 });
   let qTimer = null;
@@ -2433,6 +2643,9 @@ document.addEventListener('input', ev => {
   }
   const f = inp.dataset.f;
   if (f){
+    // Las fechas se confirman en `change`: a medio escribir el navegador aún
+    // está completando día/mes/año y no hay que refrescar ni pedir tasas.
+    if (inp.type === 'date') return;
     const old = e[f];
     e[f] = inp.type === 'number' ? (inp.value === '' ? null : num(inp.value)) : inp.value;
     if (f === 'fechaCasillero' && !e.fechaTasa) e.fechaTasa = e.fechaCasillero;
@@ -2466,6 +2679,26 @@ document.addEventListener('change', ev => {
     }
     inp.dataset.prev = e.tracking || '';
     save(); refreshRow(e.id);
+    return;
+  }
+  if (inp.matches && inp.matches('input[type="date"][data-f]')){
+    const panel = inp.closest('[data-panel]'); if (!panel) return;
+    const e = envioById(panel.dataset.panel); if (!e) return;
+    const f = inp.dataset.f;
+    const old = e[f];
+    e[f] = inp.value;
+    if (f === 'fechaCasillero' && !e.fechaTasa){
+      e.fechaTasa = e.fechaCasillero;
+      const tf = panel.querySelector('[data-f="fechaTasa"]');
+      if (tf && tf !== inp) tf.value = e.fechaTasa;
+    }
+    if (FD_LBL[f] && String(old || '') !== String(e[f] || '')){
+      registrarHist(e.id, e[f] ? (FD_LBL[f] + ': ' + fmtDate(e[f])) : (FD_LBL[f] + ' borrado'));
+    }
+    save(); refreshRow(e.id);
+    if (f === 'fechaPedido' || f === 'fechaCasillero' || f === 'fechaEnvio' || f === 'fechaEntrega') renderTabs();
+    paintRecorrido();
+    if ((f === 'fechaCasillero' || f === 'fechaTasa') && inp.value && !e.tasaBcv && !e.tasaUsdt) traerTasas(e.id, false);
     return;
   }
   if (inp.dataset && inp.dataset.pf === 'venta'){
@@ -2512,6 +2745,7 @@ function crearNuevo(){
   const last = activos[activos.length - 1];
   const e = {
     id: newId(), code: nextEnvioCode(), tracking:'', casillero:'Sin registrar', tienda:'Sin registrar',
+    guiaCasillero:'',
     fechaPedido: hoyLocal(),
     fechaCasillero:'', fechaEnvio:'', fechaEntrega:'',
     peso:null, volumen:null, costoUsd:null,
@@ -2523,7 +2757,7 @@ function crearNuevo(){
   state.envios.push(e);
   registrarHist(e.id, 'Envío creado');
   pasteTarget = null;
-  tab = 'all'; fCasillero = ''; fTienda = ''; query = '';
+  tab = 'all'; fCasillero = ''; fTienda = ''; fEstado = ''; fPaquete = ''; fDias = ''; orden = 'reciente'; query = '';
   $('#q').value = '';
   view = 'envios';
   save(); render();
@@ -2542,6 +2776,7 @@ $('#newBtn').addEventListener('click', crearNuevo);
 })();
 function alternarBusqueda(){
   if (document.body.classList.contains('buscar-abierto')){ cerrarBusqueda(); return; }
+  mostrarCabecera();
   document.body.classList.add('buscar-abierto');
   const q = $('#q');
   if (q){ q.focus(); try { q.select(); } catch (e) {} }
@@ -2560,6 +2795,7 @@ document.querySelector('.rail').addEventListener('click', ev => {
   const b = ev.target.closest('[data-view]'); if (!b) return;
   if (sheetId) closeSheet();
   view = b.dataset.view; render();
+  reiniciarCabeceraScroll();
 });
 
 /* Android: deslizar el dedo a los lados cambia de panel (mismo orden del rail) */
@@ -2573,6 +2809,7 @@ function cambiarVistaGesto(dir){
   if (document.body.classList.contains('buscar-abierto')) cerrarBusqueda();
   view = ORDEN_VISTAS[j];
   render();
+  reiniciarCabeceraScroll();
   const v = document.querySelector('.view.on');
   if (v && document.documentElement.classList.contains('android')){
     const clase = dir > 0 ? 'pp-desde-der' : 'pp-desde-izq';
@@ -2859,10 +3096,15 @@ function atrasInicioGesto(){
   atrasGesto = null;
   const hoja = document.querySelector('.sheet');
   const vol = document.querySelector('.vol-overlay');
+  const filtros = document.querySelector('.filtros-overlay.on');
   const buscar = document.querySelector('.search-mini');
   if (vol){
     const modal = vol.querySelector('.modal');
     atrasGesto = { tipo:'vol', el: vol, modal,
+      baseModal: modal ? getComputedStyle(modal).transform : 'none' };
+  } else if (filtros){
+    const modal = filtros.querySelector('.modal');
+    atrasGesto = { tipo:'vol', el: filtros, modal,
       baseModal: modal ? getComputedStyle(modal).transform : 'none' };
   } else if (sheetId && hoja){
     atrasGesto = { tipo:'hoja', el: hoja, bg: document.querySelector('.sheet-bg'),
@@ -3011,13 +3253,15 @@ function marcarAtrasNativo(){
     const pb = window.prealertBack;
     if (!pb || typeof pb.consumir !== 'function') return;
     const vol = document.querySelector ? !!document.querySelector('.vol-overlay') : false;
+    const filtros = !!document.querySelector('.filtros-overlay.on');
     const buscando = document.body && document.body.classList && document.body.classList.contains('buscar-abierto');
-    const consumir = !!vol || !!sheetId || !!buscando || checked.size > 0 || !!modoSel;
+    const consumir = !!vol || filtros || !!sheetId || !!buscando || checked.size > 0 || !!modoSel;
     pb.consumir(consumir);
   } catch (e) {}
 }
 window.__marcarAtrasNativo = marcarAtrasNativo;
 window.__atrasAndroid = function(){
+  if (document.querySelector('.filtros-overlay.on')){ cerrarFiltrosMovil(); return 'seleccion'; }
   if (document.querySelector('.vol-overlay')){ cerrarVolModal(); return 'seleccion'; }
   if (sheetId){ closeSheet(); return 'seleccion'; }
   if (document.body.classList.contains('buscar-abierto')){ cerrarBusqueda(); return 'seleccion'; }
@@ -3036,6 +3280,7 @@ function estaEscribiendo(el){
 document.addEventListener('keydown', ev => {
   const k = String(ev.key || '').toLowerCase();
   const ctrl = ev.ctrlKey || ev.metaKey;
+  if (ev.key === 'Escape' && document.querySelector('.filtros-overlay.on')){ cerrarFiltrosMovil(); return; }
   if (ev.key === 'Escape' && document.querySelector('.vol-overlay')){ cerrarVolModal(); return; }
   if (ev.key === 'Escape' && sheetId){ closeSheet(); return; }
   if (ev.key === 'Escape' && document.body.classList.contains('buscar-abierto')){

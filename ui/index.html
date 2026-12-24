@@ -30,7 +30,7 @@
     --st-violet:#D7ADFF; --st-violet-ink:#2C1247;
     --radius:12px;
     --shadow:0 1px 2px rgba(71,42,16,.05),0 2px 5px rgba(71,42,16,.06);
-    --cols:24px 122px minmax(120px,1fr) 164px 104px 120px 152px 96px 82px;
+    --cols:24px 122px minmax(120px,1fr) 164px 104px 120px 152px 104px 82px;
   }
   *{box-sizing:border-box}
   html,body{height:100%}
@@ -147,7 +147,7 @@
   /* ---------------- lista ---------------- */
   .list-scroll{flex:1;min-height:0;overflow:auto;padding-bottom:14px}
   .list-inner{min-width:1080px}
-  .list-head{display:grid;grid-template-columns:var(--cols);gap:6px;align-items:center;padding:9px 16px;font-size:10.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);position:sticky;top:0;z-index:6;background:var(--canvas);box-shadow:0 10px 14px -12px rgba(0,0,0,.45)}
+  .list-head{display:grid;grid-template-columns:var(--cols);gap:5px;align-items:center;padding:9px 16px;font-size:10.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);position:sticky;top:0;z-index:6;background:var(--canvas);box-shadow:0 10px 14px -12px rgba(0,0,0,.45)}
   .list-head .th{display:flex;align-items:center;gap:6px;min-width:0}
   .th-lbl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .th-lbl.act{color:var(--accent);text-transform:none;letter-spacing:0;font-size:11px;font-weight:700}
@@ -167,7 +167,7 @@
   }
   .row-card:hover{border-color:#D6DAE2;box-shadow:0 2px 6px rgba(15,23,42,.07)}
   .row-card.open{border-color:#C9CDE8}
-  .row-main{display:grid;grid-template-columns:var(--cols);gap:6px;align-items:center;padding:11px 16px;cursor:pointer}
+  .row-main{display:grid;grid-template-columns:var(--cols);gap:5px;align-items:center;padding:11px 16px;cursor:pointer}
   .c-chk{display:flex;align-items:center}
   .qa{margin-left:8px;height:22px;padding:0 8px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--accent);font:600 11px/1 inherit;cursor:pointer;white-space:nowrap}
   .qa:hover{background:var(--panel-bg)}
@@ -942,8 +942,13 @@
 
   /* --- porcentaje que representa el envío sobre el valor de los productos --- */
   .pkg .pkg-pct{font-size:10.5px;font-weight:600;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
-  .pct-envio{margin-left:auto;display:inline-flex;align-items:baseline;gap:4px;font-size:11.5px;font-weight:600;letter-spacing:0;text-transform:none;color:var(--muted);white-space:nowrap}
-  .pct-envio b{font-size:12.5px;font-weight:750;color:var(--accent);font-variant-numeric:tabular-nums}
+  .ptotal-nota{margin-top:8px;text-align:right;font-size:11.5px;font-weight:600;color:var(--muted);line-height:1.35}
+  .ptotal-nota b{color:var(--accent);font-size:12.5px;font-weight:750;font-variant-numeric:tabular-nums}
+
+  /* el número de cada pestaña conserva su color también en tema oscuro */
+  html[data-theme="dark"] .tab .badge.green,html[data-theme="dark"] .tab.on .badge.green{background:var(--green-bg);color:var(--green)}
+  html[data-theme="dark"] .tab .badge.amber,html[data-theme="dark"] .tab.on .badge.amber{background:var(--amber-bg);color:var(--amber)}
+  html[data-theme="dark"] .tab .badge.red,html[data-theme="dark"] .tab.on .badge.red{background:var(--red-bg);color:var(--red)}
 
   /* --- imágenes de vista previa dentro de la fila de escritorio: 5 × 2 --- */
   @media (min-width:781px){
@@ -956,6 +961,49 @@
   @media (max-width:780px){
     /* En el teléfono se conserva la grilla compacta de 3 columnas. */
     .c-imgs img:nth-child(n+10){display:none}
+  }
+
+  /* --- filtros del teléfono: botón compacto y hoja inferior --- */
+  .filtro-btn{display:none}
+  .filtros-overlay{display:none;align-items:flex-end;padding:0}
+  .filtros-overlay.on{display:flex}
+  .filtros-modal{width:100%;max-width:560px;max-height:90vh;display:flex;flex-direction:column;overflow:hidden;
+    border-radius:20px 20px 0 0;padding:16px 16px calc(14px + env(safe-area-inset-bottom,0px));animation:none}
+  .filtros-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+  .filtros-head h3{margin:0;font-size:17px}
+  .filtros-x{width:32px;height:32px;display:grid;place-items:center;border:0;border-radius:8px;
+    background:transparent;color:var(--muted);cursor:pointer;padding:0}
+  .filtros-x:hover{background:var(--panel-bg);color:var(--ink)}
+  .filtros-body{overflow-y:auto;display:flex;flex-direction:column;gap:14px;padding:2px 2px 2px 0;min-height:0}
+  .fgroup h4{margin:0 0 7px;font-size:10.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+  .fchips{display:flex;flex-wrap:wrap;gap:6px}
+  .fchip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--card);
+    border-radius:999px;padding:6px 10px;color:var(--ink);font-size:12px;font-weight:600;cursor:pointer}
+  .fchip .mf-count{color:var(--muted);font-size:11px;font-variant-numeric:tabular-nums}
+  .fchip.on,html[data-theme="dark"] .fchip.on{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+  .fchip.on .mf-count{color:var(--accent)}
+  .fgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px 12px}
+  .fgrid label{display:flex;flex-direction:column;gap:5px;min-width:0;font-size:10.5px;font-weight:700;
+    letter-spacing:.03em;text-transform:uppercase;color:var(--muted)}
+  .fgrid select{width:100%;min-width:0;height:38px;border:1px solid var(--line);border-radius:9px;
+    background:var(--card);color:var(--ink);padding:0 8px;font-size:12.5px;font-weight:600}
+  .filtros-actions{justify-content:space-between;margin-top:12px;padding-top:12px;border-top:1px solid var(--line2)}
+
+  @media (max-width:780px){
+    body.vista-envios .filtro-btn{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 10px;font-size:12.5px}
+    body.vista-envios .filtro-btn.con-filtros{border-color:var(--accent);color:var(--accent)}
+    .filtro-count{display:inline-grid;place-items:center;min-width:17px;height:17px;padding:0 3px;border-radius:999px;
+      background:var(--accent);color:#2A143A;font-size:10px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+    .filtro-count[hidden]{display:none}
+    /* con el botón de filtros ya no se reserva una fila fija para las pestañas */
+    #viewEnvios .bar-card{display:none}
+    /* al bajar se colapsa la fila superior; al subir vuelve */
+    html.android .page-head{max-height:240px;overflow:hidden;
+      transition:max-height .22s ease,padding .22s ease,opacity .16s ease}
+    html.android.cabecera-oculta .page-head{max-height:0;padding-top:0;padding-bottom:0;opacity:0;pointer-events:none}
+  }
+  @media (max-width:480px){
+    .fgrid{grid-template-columns:1fr}
   }
 </style>
 <script src="./boot-theme.js"></script>
@@ -1008,6 +1056,11 @@
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
         </button>
       </div>
+      <button class="btn filtro-btn" id="filtrosBtn" type="button" title="Filtros" aria-label="Filtros" aria-controls="filtrosOverlay" aria-expanded="false">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M3 6h18M7 12h10M10 18h4"/></svg>
+        <span>Filtros</span>
+        <b class="filtro-count" id="filtrosCount" hidden></b>
+      </button>
       <button class="btn icon" id="themeBtn" title="Cambiar tema"></button>
       <button class="btn" id="exportBtn">Exportar</button>
       <button class="btn dark" id="newBtn">
@@ -1327,6 +1380,21 @@
 </div>
 
 <div class="toast" id="toast"></div>
+<div class="overlay filtros-overlay" id="filtrosOverlay" role="dialog" aria-modal="true" aria-labelledby="filtrosTitulo">
+  <div class="modal filtros-modal">
+    <div class="filtros-head">
+      <h3 id="filtrosTitulo">Filtros</h3>
+      <button class="filtros-x" id="filtrosCerrar" type="button" aria-label="Cerrar filtros" title="Cerrar">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <div class="filtros-body" id="filtrosBody"></div>
+    <div class="modal-actions filtros-actions">
+      <button class="btn sm plain" id="filtrosLimpiar" type="button">Limpiar</button>
+      <button class="btn sm dark" id="filtrosAplicar" type="button">Aplicar</button>
+    </div>
+  </div>
+</div>
 <script src="./app.js"></script>
   <input type="file" id="imgPicker" accept="image/*" style="display:none">
 </body>
