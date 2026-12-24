@@ -30,7 +30,7 @@
     --st-violet:#D7ADFF; --st-violet-ink:#2C1247;
     --radius:12px;
     --shadow:0 1px 2px rgba(71,42,16,.05),0 2px 5px rgba(71,42,16,.06);
-    --cols:24px 122px minmax(120px,1fr) 164px 104px 120px 152px 104px 82px;
+  --cols:24px 122px minmax(120px,1fr) 164px 104px 120px 152px 104px 88px;
   }
   *{box-sizing:border-box}
   html,body{height:100%}
@@ -652,14 +652,18 @@
 
   /* recorrido vertical en Android */
   html.android .recorrido{display:flex;flex-direction:column;gap:0}
-  html.android .hito{display:grid;grid-template-columns:22px minmax(0,1fr);
-    grid-template-rows:auto auto;column-gap:10px;padding-bottom:14px}
+  html.android .rprog{display:none}
+  html.android .hito{display:grid;grid-template-columns:32px minmax(0,1fr);
+    grid-template-rows:auto auto;column-gap:12px;padding-bottom:18px}
   html.android .hito:last-child{padding-bottom:0}
-  html.android .hline{grid-column:1;grid-row:1 / span 2;position:relative;width:22px;height:auto;margin:0}
-  html.android .hline::before{left:9px;right:auto;top:0;bottom:-14px;width:2px;height:auto}
-  html.android .hito:last-child .hline::before{bottom:0}
-  html.android .hline i{left:3px;top:2px;right:auto}
-  html.android .hlbl{grid-column:2;grid-row:1;margin-bottom:6px;white-space:normal}
+  html.android .hline{grid-column:1;grid-row:1 / span 2;position:relative;display:block;
+    width:32px;height:auto;margin:0}
+  html.android .hline::before{content:"";position:absolute;left:15px;top:27px;bottom:-18px;
+    width:2px;border-radius:99px;background:var(--line)}
+  html.android .hito:last-child .hline::before{display:none}
+  html.android .hito.hecho .hline::before{background:var(--accent)}
+  html.android .hline i{position:relative;left:3px;top:1px;width:26px;height:26px;font-size:11px}
+  html.android .hlbl{grid-column:2;grid-row:1;margin-bottom:6px;white-space:normal;font-size:11.5px}
   html.android .hdate{grid-column:2;grid-row:2}
   .trk,html[data-theme="dark"] .trk{color:var(--ink)}
   .cell,html[data-theme="dark"] .cell{color:var(--ink)}
@@ -705,18 +709,21 @@
   html.android .sheet-head .sheet-id .pill{display:none}
   html.android .pblk > h4 .p-pill{display:inline-flex}
 
-  /* --- recorrido: 4 hitos equidistantes; cada uno se pinta si su fecha existe --- */
-  .recorrido{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+  /* --- recorrido en PC: barra de avance por etapas y paso actual resaltado --- */
+  .recorrido{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));column-gap:12px;row-gap:0;align-items:start}
+  .rprog{grid-column:1/-1;height:4px;margin:0 12% 12px;border-radius:99px;background:var(--line);overflow:hidden}
+  .rprog i{display:block;height:100%;border-radius:inherit;background:var(--accent);transition:width .25s ease}
   .hito{min-width:0}
-  .hline{position:relative;height:14px;margin-bottom:6px}
-  .hline::before{content:"";position:absolute;left:0;right:0;top:6px;height:2px;background:var(--line);border-radius:2px}
-  .hline i{position:absolute;right:0;top:0;width:12px;height:12px;border-radius:50%;
-    background:var(--card);border:2px solid var(--line);box-sizing:border-box;z-index:1}
-  .hito.hecho .hline::before{background:var(--accent)}
-  .hito.hecho .hline i{background:var(--accent);border-color:var(--accent)}
+  .hline{height:24px;display:flex;align-items:center;margin-bottom:5px}
+  .hline i{display:grid;place-items:center;width:22px;height:22px;box-sizing:border-box;border-radius:50%;
+    border:2px solid var(--line);background:var(--card);color:var(--faint);font-size:10px;font-weight:800;line-height:1;font-style:normal}
+  .hline i svg{display:block;width:10px;height:10px}
+  .hito.hecho .hline i{background:var(--accent);border-color:var(--accent);color:#2A143A}
+  .hito.actual .hline i{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);box-shadow:0 0 0 4px var(--accent-soft)}
   .hlbl{font-size:10.5px;font-weight:600;letter-spacing:.3px;text-transform:uppercase;
     color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:6px}
   .hito.hecho .hlbl{color:var(--muted);font-weight:700}
+  .hito.actual .hlbl{color:var(--accent);font-weight:700}
   .hdate{display:flex;gap:6px;align-items:center}
   .hdate input[type=date]{flex:1;min-width:0;height:34px;padding:0 8px;border-radius:8px;
     border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:12.5px;outline:none}

@@ -759,7 +759,13 @@ function tabMatch(e, id){
 }
 function pasaFiltros(e){
   if (fEstado && statusOf(e) !== fEstado) return false;
-  if (fPaquete !== '' && String((e.productos || []).length) !== fPaquete) return false;
+  if (fPaquete){
+    const r = PAQUETES_FILTROS.find(x => x.v === fPaquete);
+    if (r){
+      const n = (e.productos || []).length;
+      if (n < r.min || n > r.max) return false;
+    }
+  }
   if (fDias){
     const n = diasTarjeta(e).n;
     if (fDias === 'sin') return n === null;
@@ -808,8 +814,12 @@ function headFilter(id, options, active, title){
 }
 function etiquetaPaquete(v){
   if (v === '') return 'Paquete';
-  const n = Number(v);
-  return n === 0 ? 'Sin productos' : n + ' producto' + (n === 1 ? '' : 's');
+  const r = PAQUETES_FILTROS.find(x => x.v === v);
+  return r ? (r.c || r.l) : 'Paquete';
+}
+function etiquetaDiaCorta(v){
+  const d = DIAS_FILTROS.find(x => x.v === v);
+  return d ? (d.c || d.l) : 'Días';
 }
 function renderHeadRow(list){
   const items = list || visible();
@@ -820,10 +830,8 @@ function renderHeadRow(list){
   const ordOpts = ORDENES.map(o => `<option value="${o.v}" ${orden===o.v?'selected':''}>${o.l}</option>`).join('');
   const estadoOpts = ['<option value="">Todos los estados</option>']
     .concat(Object.keys(STATUS).map(c => `<option value="${esc(c)}" ${fEstado===c?'selected':''}>${esc(c)}</option>`)).join('');
-  const paqCuentas = [...new Set(state.envios.filter(e => !e.eliminadoEn).map(e => (e.productos||[]).length))].sort((a,b) => a-b);
-  if (fPaquete !== '' && !paqCuentas.includes(Number(fPaquete))) paqCuentas.push(Number(fPaquete));
   const paqOpts = ['<option value="">Todos los paquetes</option>']
-    .concat(paqCuentas.map(n => `<option value="${n}" ${fPaquete===String(n)?'selected':''}>${n === 0 ? 'Sin productos' : n + ' producto' + (n===1?'':'s')}</option>`)).join('');
+    .concat(PAQUETES_FILTROS.map(r => `<option value="${r.v}" ${fPaquete===r.v?'selected':''}>${esc(r.l)}</option>`)).join('');
   const diasOpts = ['<option value="">Todos los días</option>']
     .concat(DIAS_FILTROS.map(d => `<option value="${d.v}" ${fDias===d.v?'selected':''}>${esc(d.l)}</option>`)).join('');
   const allChk = items.length > 0 && items.every(e => checked.has(e.id));
@@ -835,8 +843,8 @@ function renderHeadRow(list){
     <div class="th"><span class="th-lbl ${fCasillero?'act':''}" title="${esc(fCasillero||'Casillero')}">${esc(fCasillero || 'Casillero')}</span>${headFilter('fCasillero', casOpts, !!fCasillero, 'Filtrar por casillero')}</div>
     <div class="th"><span class="th-lbl ${fTienda?'act':''}" title="${esc(fTienda||'Marketplace')}">${esc(fTienda || 'Marketplace')}</span>${headFilter('fTienda', tieOpts, !!fTienda, 'Filtrar por tienda')}</div>
     <div class="th"><span class="th-lbl ${fEstado?'act':''}" title="${esc(fEstado || 'Estado')}">${esc(fEstado || 'Estado')}</span>${headFilter('fEstado', estadoOpts, !!fEstado, 'Filtrar por estado')}</div>
-    <div class="th"><span class="th-lbl ${fPaquete!==''?'act':''}" title="${esc(etiquetaPaquete(fPaquete))}">${esc(etiquetaPaquete(fPaquete))}</span>${headFilter('fPaquete', paqOpts, fPaquete!=='', 'Filtrar por cantidad de productos')}</div>
-    <div class="th"><span class="th-lbl ${fDias?'act':''}" title="${esc(fDias ? (DIAS_FILTROS.find(d => d.v === fDias) || {}).l : 'Días')}">${esc(fDias ? (DIAS_FILTROS.find(d => d.v === fDias) || {}).l : 'Días')}</span>${headFilter('fDias', diasOpts, !!fDias, 'Filtrar por días')}</div>`;
+    <div class="th"><span class="th-lbl ${fPaquete!==''?'act':''}" title="${esc(fPaquete ? ((PAQUETES_FILTROS.find(r => r.v === fPaquete) || {}).l || 'Paquete') : 'Paquete')}">${esc(etiquetaPaquete(fPaquete))}</span>${headFilter('fPaquete', paqOpts, fPaquete!=='', 'Filtrar por cantidad de productos')}</div>
+    <div class="th"><span class="th-lbl ${fDias?'act':''}" title="${esc(fDias ? (DIAS_FILTROS.find(d => d.v === fDias) || {}).l : 'Días')}">${esc(etiquetaDiaCorta(fDias))}</span>${headFilter('fDias', diasOpts, !!fDias, 'Filtrar por días')}</div>`;
 }
 function renderHead(){
   const titulos = { envios:'Envíos', archivados:'Archivados', resumen:'Resumen', casilleros:'Casilleros', marketplaces:'Marketplaces', ajustes:'Ajustes' };
@@ -863,12 +871,19 @@ const ORDENES = [
   { v:'espera',   l:'Más días esperando' }
 ];
 const DIAS_FILTROS = [
-  { v:'0-7', l:'0–7 días' },
-  { v:'8-15', l:'8–15 días' },
-  { v:'16-30', l:'16–30 días' },
-  { v:'31-45', l:'31–45 días' },
-  { v:'46+', l:'46 días o más' },
+  { v:'0-7', l:'0–7 días', c:'0–7 d' },
+  { v:'8-15', l:'8–15 días', c:'8–15 d' },
+  { v:'16-30', l:'16–30 días', c:'16–30 d' },
+  { v:'31-45', l:'31–45 días', c:'31–45 d' },
+  { v:'46+', l:'46 días o más', c:'46+ d' },
   { v:'sin', l:'Sin fecha' }
+];
+const PAQUETES_FILTROS = [
+  { v:'sin', l:'Sin productos', c:'Sin prod.', min:0, max:0 },
+  { v:'1-2', l:'1–2 productos', c:'1–2 prod.', min:1, max:2 },
+  { v:'3-4', l:'3–4 productos', c:'3–4 prod.', min:3, max:4 },
+  { v:'5-10', l:'5–10 productos', c:'5–10 prod.', min:5, max:10 },
+  { v:'11+', l:'11 o más productos', c:'11+ prod.', min:11, max:Infinity }
 ];
 const CHECK_ICON = '<svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="m5 13 4 4L19 7"/></svg>';
 const X_ICON = '<svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>';
@@ -904,6 +919,18 @@ function marcarHoy(id, campo){
 }
 
 const RECIBIDOS = ['En casillero', 'En tránsito a VZLA', 'Recibido en VZLA'];
+const HITOS_ENVIO = [
+  ['fechaPedido', 'Pedido'],
+  ['fechaCasillero', 'Llegó al casillero'],
+  ['fechaEnvio', 'Enviado a VZLA'],
+  ['fechaEntrega', 'Recibido en VZLA']
+];
+/* Etapa a resaltar: la más avanzada ya alcanzada; si aún no llega, la siguiente. */
+function pasoActualRecorrido(e){
+  const alto = HITOS_ENVIO.reduce((a, [f], i) => e[f] ? i : a, -1);
+  const pendiente = HITOS_ENVIO.findIndex(([f]) => !e[f]);
+  return Math.max(alto, pendiente);
+}
 function recibido(e){ return RECIBIDOS.includes(statusOf(e)); }
 function thumbsHtml(e){
   const imgs = (e.productos || []).filter(p => p.imagen).slice(0, 10);
@@ -1071,12 +1098,8 @@ function panelHtml(e){
   const prods = e.productos || [];
   const total = valorEnvio(e);
   const porc = porcentajeEnvio(e);
-  const HITOS = [
-    ['fechaPedido', 'Pedido'],
-    ['fechaCasillero', 'Llegó al casillero'],
-    ['fechaEnvio', 'Enviado a VZLA'],
-    ['fechaEntrega', 'Recibido en VZLA']
-  ];
+  const pasosHechos = HITOS_ENVIO.filter(([f]) => !!e[f]).length;
+  const pasoActual = pasoActualRecorrido(e);
 
   return `<div class="panel-inner" data-panel="${esc(e.id)}">
     <div class="pblk">
@@ -1105,10 +1128,11 @@ function panelHtml(e){
 
     <div class="pblk">
       <h4>Recorrido</h4>
-      <div class="recorrido">
-        ${HITOS.map(([f, etiqueta]) => `
-          <div class="hito ${e[f] ? 'hecho' : ''}" data-hito="${f}">
-            <div class="hline"><i></i></div>
+      <div class="recorrido" role="group" aria-label="Etapas del envío">
+        <div class="rprog" aria-hidden="true"><i style="width:${Math.round((pasosHechos / HITOS_ENVIO.length) * 100)}%"></i></div>
+        ${HITOS_ENVIO.map(([f, etiqueta], i) => `
+          <div class="hito ${e[f] ? 'hecho' : ''} ${i === pasoActual ? 'actual' : ''}" data-hito="${f}"${i === pasoActual ? ' aria-current="step"' : ''}>
+            <div class="hline"><i>${e[f] ? CHECK_ICON : i + 1}</i></div>
             <div class="hlbl">${etiqueta}</div>
             <div class="hdate">
               <input type="date" data-f="${f}" value="${esc(e[f] || '')}">
@@ -1293,10 +1317,8 @@ function renderFiltrosMovil(){
     .concat(valoresMarketplace().map(c => `<option value="${esc(c)}" ${fTienda===c?'selected':''}>${esc(c)}</option>`)).join('');
   const estadoOpts = ['<option value="">Todos los estados</option>']
     .concat(Object.keys(STATUS).map(c => `<option value="${esc(c)}" ${fEstado===c?'selected':''}>${esc(c)}</option>`)).join('');
-  const paqCuentas = [...new Set(state.envios.filter(e => !e.eliminadoEn).map(e => (e.productos||[]).length))].sort((a,b) => a-b);
-  if (fPaquete !== '' && !paqCuentas.includes(Number(fPaquete))) paqCuentas.push(Number(fPaquete));
   const paqOpts = ['<option value="">Todos los paquetes</option>']
-    .concat(paqCuentas.map(n => `<option value="${n}" ${fPaquete===String(n)?'selected':''}>${n === 0 ? 'Sin productos' : n + ' producto' + (n===1?'':'s')}</option>`)).join('');
+    .concat(PAQUETES_FILTROS.map(r => `<option value="${r.v}" ${fPaquete===r.v?'selected':''}>${esc(r.l)}</option>`)).join('');
   const diasOpts = ['<option value="">Todos los días</option>']
     .concat(DIAS_FILTROS.map(d => `<option value="${d.v}" ${fDias===d.v?'selected':''}>${esc(d.l)}</option>`)).join('');
   const ordOpts = ORDENES.map(o => `<option value="${o.v}" ${orden===o.v?'selected':''}>${o.l}</option>`).join('');
@@ -2366,9 +2388,21 @@ function paintRecorrido(){
   if (!host || !sheetId) return;
   const e = envioById(sheetId);
   if (!e) return;
-  host.querySelectorAll('[data-hito]').forEach(h => {
-    h.classList.toggle('hecho', !!e[h.dataset.hito]);
+  const hitos = [...host.querySelectorAll('[data-hito]')];
+  let hechos = 0;
+  hitos.forEach((h, i) => {
+    const hecho = !!e[h.dataset.hito];
+    h.classList.toggle('hecho', hecho);
+    if (hecho) hechos++;
   });
+  const pasoActual = pasoActualRecorrido(e);
+  hitos.forEach((h, i) => {
+    const actual = i === pasoActual;
+    h.classList.toggle('actual', actual);
+    if (actual) h.setAttribute('aria-current', 'step'); else h.removeAttribute('aria-current');
+  });
+  const barra = host.querySelector('.rprog i');
+  if (barra) barra.style.width = Math.round((hechos / Math.max(1, hitos.length)) * 100) + '%';
 }
 
 function toggleOpen(id){
@@ -2820,13 +2854,16 @@ function cambiarVistaGesto(dir){
   }
   return true;
 }
+function hayOverlayAbierto(){
+  return !!document.querySelector('.overlay:not(.filtros-overlay), .filtros-overlay.on');
+}
 let gestoVista = null;
 document.addEventListener('touchstart', ev => {
   gestoVista = null;
   if (!document.documentElement.classList.contains('android')) return;
   if (!ev.touches || ev.touches.length !== 1) return;
   if (sheetId || modoSel || checked.size) return;
-  if (document.querySelector('.overlay')) return;
+  if (hayOverlayAbierto()) return;
   const target = ev.target;
   if (target && target.closest && target.closest('.rail, .fab-col, .tabs, .undo-bar, .bulk, .search-mini, .sheet, .overlay')) return;
   const t = ev.touches[0];
@@ -3291,7 +3328,7 @@ document.addEventListener('keydown', ev => {
   if (ctrl && k === 'n'){ ev.preventDefault(); crearNuevo(); return; }
   if (ctrl && k === 's'){ ev.preventDefault(); flushSave().then(() => toast('Guardado')); return; }
   if (ctrl && k === 'z' && !estaEscribiendo(ev.target) && undoSnapshot){ ev.preventDefault(); deshacerUltimo(); return; }
-  if (ev.key === '/' && !ctrl && !estaEscribiendo(ev.target) && !document.querySelector('.overlay') && !sheetId){
+  if (ev.key === '/' && !ctrl && !estaEscribiendo(ev.target) && !hayOverlayAbierto() && !sheetId){
     if (document.body.classList.contains('vista-envios')){
       const q = $('#q');
       if (q){ ev.preventDefault(); q.focus(); q.select(); }
