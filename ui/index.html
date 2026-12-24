@@ -1003,6 +1003,13 @@
   @media (max-width:480px){
     .fgrid{grid-template-columns:1fr}
   }
+  @media (max-width:440px){
+    /* un poco más de aire para la fecha en pantallas de teléfono con texto ampliado */
+    .hito{padding:10px 8px}
+    .hdate{gap:3px}
+    .hdate input[type=date]{padding:0 4px;font-size:11px}
+    .hbtn{padding:0 6px;font-size:10px}
+  }
   @media (max-width:360px){
     /* en pantallas muy estrechas la fecha y «Hoy» van uno debajo del otro */
     .recorrido{gap:8px}
