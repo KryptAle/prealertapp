@@ -8,6 +8,7 @@
 //! El transporte (subir/bajar a un bucket S3) se construye sobre esto.
 
 use crate::{Error, Result};
+use crate::model::VolumenDetalle;
 use argon2::Argon2;
 use chacha20poly1305::aead::{Aead, AeadCore, KeyInit, OsRng};
 use chacha20poly1305::{Key, XChaCha20Poly1305, XNonce};
@@ -77,8 +78,10 @@ pub struct EnvioRow {
     pub fecha_casillero: String,
     pub fecha_envio: String,
     pub fecha_entrega: String,
+    pub fecha_tasa: String,
     pub peso: Option<f64>,
     pub volumen: Option<f64>,
+    pub volumen_detalle: Option<VolumenDetalle>,
     pub costo_usd: Option<f64>,
     pub tasa_bcv: Option<f64>,
     pub tasa_usdt: Option<f64>,

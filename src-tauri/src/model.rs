@@ -38,6 +38,16 @@ pub struct Producto {
     pub imagen: String,
 }
 
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct VolumenDetalle {
+    pub a: Option<f64>,
+    pub l: Option<f64>,
+    pub w: Option<f64>,
+    pub u: String,
+    pub mostrar: String,
+}
+
 /// Un envío. `id` es la identidad estable (uuid); `code` es lo que ve el usuario.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
@@ -53,8 +63,10 @@ pub struct Envio {
     pub fecha_casillero: String,
     pub fecha_envio: String,
     pub fecha_entrega: String,
+    pub fecha_tasa: String,
     pub peso: Option<f64>,
     pub volumen: Option<f64>,
+    pub volumen_detalle: Option<VolumenDetalle>,
     pub costo_usd: Option<f64>,
     pub tasa_bcv: Option<f64>,
     pub tasa_usdt: Option<f64>,

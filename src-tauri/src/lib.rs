@@ -111,33 +111,11 @@ fn build_transport(
     app: &tauri::AppHandle,
 ) -> Result<Box<dyn transport::Transport>> {
     if cfg.transporte.eq_ignore_ascii_case("s3") {
-        if cfg.endpoint.trim().is_empty() || cfg.access_key.trim().is_empty() {
-            return Err(Error::Red(
-                "faltan el endpoint o las credenciales de S3".into(),
-            ));
-        }
-        let endpoint = if cfg.endpoint.starts_with("http") {
-            cfg.endpoint.trim().to_string()
-        } else {
-            format!("https://{}", cfg.endpoint.trim())
-        };
-        let blobs = transport::S3 {
-            endpoint,
-            bucket: cfg.bucket.trim().to_string(),
-            region: if cfg.region.trim().is_empty() {
-                "auto".into()
-            } else {
-                cfg.region.trim().to_string()
-            },
-            access_key: cfg.access_key.trim().to_string(),
-            secret_key: cfg.secret_key.trim().to_string(),
-        };
-        // Las operaciones viven en el Durable Object; R2/B2/MinIO sólo
-        // transporta las imágenes.
+        // Todo vive en el Durable Object: la cola de operaciones y también las
+        // imágenes direccionadas por hash. Ya no se necesitan credenciales R2.
         Ok(Box::new(transport::DoSync::new(
             transport::DURABLE_SYNC_URL,
             &cfg.frase,
-            Some(Box::new(blobs)),
         )))
     } else {
         let base = if cfg.carpeta.trim().is_empty() {
@@ -199,13 +177,16 @@ async fn sync_run(app: tauri::AppHandle) -> std::result::Result<sync::SyncReport
 
         let tr = build_transport(&cfg, &app).map_err(|e| e.to_string())?;
         let mut conn = db.conn.lock().map_err(|e| e.to_string())?;
-        // Primera vez que este equipo usa el Durable Object: hay que subir su
-        // estado completo una vez aunque su última sincronización S3 coincida.
+        // Primera vez con las imágenes dentro del Durable Object: reenviar el
+        // estado y subir todos los blobs locales una vez. Los marcadores se
+        // guardan antes para que un fallo de red se pueda reintentar.
         if cfg.transporte.eq_ignore_ascii_case("s3")
-            && db::meta_get_str(&conn, "do_sync_ready").map_err(|e| e.to_string())?.as_deref() != Some("1")
+            && db::meta_get_str(&conn, "do_blobs_ready").map_err(|e| e.to_string())?.as_deref() != Some("1")
         {
             db::meta_set_str(&conn, "ultima_sync_seq", "-1").map_err(|e| e.to_string())?;
-            db::meta_set_str(&conn, "do_sync_ready", "1").map_err(|e| e.to_string())?;
+            db::meta_set_str(&conn, "blobs_local_fingerprint", "").map_err(|e| e.to_string())?;
+            db::meta_set_str(&conn, "blobs_pendientes", "1").map_err(|e| e.to_string())?;
+            db::meta_set_str(&conn, "do_blobs_ready", "1").map_err(|e| e.to_string())?;
         }
         sync::sync_now(tr.as_ref(), &mut conn, &db.blobs, &cfg.frase).map_err(|e| e.to_string())
     })

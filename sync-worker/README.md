@@ -6,9 +6,9 @@ Prealertapp. Usa un Durable Object (SQLite) con WebSocket Hibernation API.
 - `GET /health`: estado público del Worker.
 - `WS /ws?token=<sha256-de-la-frase>`: sala autenticada. Un mensaje JSON
   `{"type":"change"}` se reenvía a los demás clientes conectados.
-- El Durable Object guarda los archivos cifrados de operaciones
-  (`ops/<equipo>.papp`) en su almacenamiento SQLite. Las imágenes siguen en
-  R2/S3 mediante el transporte de blobs.
+- El Durable Object guarda en su almacenamiento SQLite los archivos cifrados de
+  operaciones (`ops/<equipo>.papp`) y las imágenes cifradas direccionadas por
+  hash (`blobs/<sha256>.bin`). Ya no se usa R2/S3.
 
 ## API de operaciones
 
@@ -18,6 +18,9 @@ Todas las rutas requieren `?token=<sha256-de-la-frase>`.
 - `GET /api/ops?key=ops/<equipo>.papp` → bytes del archivo cifrado (o `404`).
 - `PUT /api/ops?key=ops/<equipo>.papp` con cuerpo binario → lo guarda.
 - `DELETE /api/ops?key=ops/<equipo>.papp` → lo elimina (sólo pruebas).
+- Las mismas rutas aceptan `blobs/<sha256>.bin` para las imágenes. El límite
+  por valor de SQLite es amplio para estos archivos; el cupo gratuito total es
+  de 5 GB.
 - `GET /status` → `{"ok":true,"peers":<conexiones WebSocket>}`.
 
 ## Configurar el token

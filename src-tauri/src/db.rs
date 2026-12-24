@@ -10,7 +10,7 @@
 //! - las imágenes viven fuera, en blobs direccionados por contenido.
 
 use crate::blobs;
-use crate::model::{AppStateDoc, Direccion, Envio, Fila, Marketplace, Producto};
+use crate::model::{AppStateDoc, Direccion, Envio, Fila, Marketplace, Producto, VolumenDetalle};
 use crate::sync::{
     self, DireccionRow, Entity, EnvioRow, FilaRow, MarketplaceRow, MergeReport, ProductoRow, RemoteOp,
 };
@@ -60,7 +60,9 @@ CREATE TABLE IF NOT EXISTS envios (
     fingerprint     TEXT NOT NULL DEFAULT '',
     updated_at      TEXT NOT NULL DEFAULT '',
     updated_seq     INTEGER NOT NULL DEFAULT 0,
-    deleted         INTEGER NOT NULL DEFAULT 0
+    deleted         INTEGER NOT NULL DEFAULT 0,
+    fecha_tasa      TEXT NOT NULL DEFAULT '',
+    volumen_detalle TEXT
 );
 
 CREATE TABLE IF NOT EXISTS productos (
@@ -161,6 +163,11 @@ fn migrate(conn: &Connection) -> Result<()> {
         "ALTER TABLE envios ADD COLUMN guia_casillero TEXT NOT NULL DEFAULT ''",
         [],
     );
+    let _ = conn.execute(
+        "ALTER TABLE envios ADD COLUMN fecha_tasa TEXT NOT NULL DEFAULT ''",
+        [],
+    );
+    let _ = conn.execute("ALTER TABLE envios ADD COLUMN volumen_detalle TEXT", []);
     let _ = conn.execute("ALTER TABLE productos ADD COLUMN venta REAL", []);
     Ok(())
 }
@@ -233,8 +240,10 @@ fn envio_fingerprint(e: &Envio) -> String {
         e.fecha_casillero.clone(),
         e.fecha_envio.clone(),
         e.fecha_entrega.clone(),
+        e.fecha_tasa.clone(),
         format!("{:?}", e.peso),
         format!("{:?}", e.volumen),
+        format!("{:?}", e.volumen_detalle),
         format!("{:?}", e.costo_usd),
         format!("{:?}", e.tasa_bcv),
         format!("{:?}", e.tasa_usdt),
@@ -244,6 +253,20 @@ fn envio_fingerprint(e: &Envio) -> String {
         e.archivado.to_string(),
         e.eliminado_en.clone(),
     ])
+}
+
+fn volumen_detalle_json(v: &Option<VolumenDetalle>) -> Option<String> {
+    v.as_ref().and_then(|d| serde_json::to_string(d).ok())
+}
+
+fn parse_volumen_detalle(raw: Option<String>) -> Option<VolumenDetalle> {
+    raw.and_then(|s| {
+        if s.trim().is_empty() {
+            None
+        } else {
+            serde_json::from_str(&s).ok()
+        }
+    })
 }
 
 fn producto_fingerprint(p: &Producto, hash: Option<&str>) -> String {
@@ -298,9 +321,10 @@ pub fn save_state(conn: &mut Connection, blobs_dir: &Path, doc: &AppStateDoc) ->
                     fecha_pedido, fecha_casillero, fecha_envio, fecha_entrega,
                     peso, volumen, costo_usd, tasa_bcv, tasa_usdt, notas,
                     prealertado, prealerta_fecha,
-                    fingerprint, updated_at, updated_seq, archivado, eliminado_en, guia_casillero, deleted
+                    fingerprint, updated_at, updated_seq, archivado, eliminado_en, guia_casillero,
+                    fecha_tasa, volumen_detalle, deleted
                  ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10,
-                           ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24, 0)
+                           ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25, ?26, 0)
                  ON CONFLICT(id) DO UPDATE SET
                     code = excluded.code, tracking = excluded.tracking,
                     casillero = excluded.casillero, tienda = excluded.tienda,
@@ -317,6 +341,8 @@ pub fn save_state(conn: &mut Connection, blobs_dir: &Path, doc: &AppStateDoc) ->
                     archivado = excluded.archivado,
                     eliminado_en = excluded.eliminado_en,
                     guia_casillero = excluded.guia_casillero,
+                    fecha_tasa = excluded.fecha_tasa,
+                    volumen_detalle = excluded.volumen_detalle,
                     fingerprint = excluded.fingerprint,
                     updated_at = excluded.updated_at,
                     updated_seq = excluded.updated_seq,
@@ -345,7 +371,9 @@ pub fn save_state(conn: &mut Connection, blobs_dir: &Path, doc: &AppStateDoc) ->
                     seq,
                     i64::from(e.archivado),
                     e.eliminado_en,
-                    e.guia_casillero
+                    e.guia_casillero,
+                    e.fecha_tasa,
+                    volumen_detalle_json(&e.volumen_detalle)
                 ],
             )?;
             cambios += 1;
@@ -644,7 +672,8 @@ pub fn load_state(conn: &Connection, blobs_dir: &Path) -> Result<Option<AppState
             "SELECT id, code, tracking, casillero, tienda, tipo,
                     fecha_pedido, fecha_casillero, fecha_envio, fecha_entrega,
                     peso, volumen, costo_usd, tasa_bcv, tasa_usdt, notas,
-                    prealertado, prealerta_fecha, archivado, eliminado_en, guia_casillero
+                    prealertado, prealerta_fecha, archivado, eliminado_en, guia_casillero,
+                    fecha_tasa, volumen_detalle
              FROM envios
              WHERE deleted = 0
              ORDER BY fecha_pedido DESC, code DESC",
@@ -672,6 +701,8 @@ pub fn load_state(conn: &Connection, blobs_dir: &Path) -> Result<Option<AppState
                 archivado: r.get::<_, i64>(18)? != 0,
                 eliminado_en: r.get(19)?,
                 guia_casillero: r.get(20)?,
+                fecha_tasa: r.get(21)?,
+                volumen_detalle: parse_volumen_detalle(r.get(22)?),
                 productos: Vec::new(),
             })
         })?;
@@ -831,7 +862,8 @@ pub fn export_ops(conn: &Connection, after_seq: i64, limit: usize) -> Result<Vec
             "SELECT id, code, tracking, casillero, tienda, tipo, fecha_pedido, fecha_casillero,
                     fecha_envio, fecha_entrega, peso, volumen, costo_usd, tasa_bcv, tasa_usdt, notas,
                     prealertado, prealerta_fecha, fingerprint, updated_at, updated_seq,
-                    device_id, deleted, archivado, eliminado_en, guia_casillero
+                    device_id, deleted, archivado, eliminado_en, guia_casillero,
+                    fecha_tasa, volumen_detalle
              FROM envios WHERE updated_seq > ?1 ORDER BY updated_seq LIMIT ?2",
         )?;
         let rows = stmt.query_map(params![after_seq, lim], |r| {
@@ -858,6 +890,8 @@ pub fn export_ops(conn: &Connection, after_seq: i64, limit: usize) -> Result<Vec
                 archivado: r.get::<_, i64>(23)? != 0,
                 eliminado_en: r.get(24)?,
                 guia_casillero: r.get(25)?,
+                fecha_tasa: r.get(26)?,
+                volumen_detalle: parse_volumen_detalle(r.get(27)?),
             };
             Ok(RemoteOp {
                 entity: Entity::Envio,
@@ -1036,8 +1070,9 @@ pub fn apply_ops(conn: &mut Connection, ops: &[RemoteOp]) -> Result<MergeReport>
                      (id, code, tracking, casillero, tienda, tipo, fecha_pedido, fecha_casillero,
                       fecha_envio, fecha_entrega, peso, volumen, costo_usd, tasa_bcv, tasa_usdt, notas,
                       prealertado, prealerta_fecha, fingerprint, updated_at, updated_seq,
-                      device_id, deleted, archivado, eliminado_en, guia_casillero)
-                     VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19,?20,?21,?22,?23,?24,?25,?26)",
+                      device_id, deleted, archivado, eliminado_en, guia_casillero,
+                      fecha_tasa, volumen_detalle)
+                     VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19,?20,?21,?22,?23,?24,?25,?26,?27,?28)",
                     params![
                         d.id, d.code, d.tracking, d.casillero, d.tienda, d.tipo,
                         d.fecha_pedido, d.fecha_casillero, d.fecha_envio, d.fecha_entrega,
@@ -1047,7 +1082,9 @@ pub fn apply_ops(conn: &mut Connection, ops: &[RemoteOp]) -> Result<MergeReport>
                         i64::from(op.deleted),
                         i64::from(d.archivado),
                         d.eliminado_en,
-                        d.guia_casillero
+                        d.guia_casillero,
+                        d.fecha_tasa,
+                        volumen_detalle_json(&d.volumen_detalle)
                     ],
                 )?;
             }

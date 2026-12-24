@@ -992,10 +992,25 @@ function volCacheSet(id, val){
     localStorage.setItem(VOL_KEY, JSON.stringify(all));
   } catch (e) {}
 }
+function migrarVolumenLocal(){
+  let all = null;
+  try { all = JSON.parse(localStorage.getItem(VOL_KEY) || '{}'); } catch (e) { return 0; }
+  if (!all || typeof all !== 'object') return 0;
+  let migradas = 0;
+  for (const e of state.envios){
+    if (e.volumenDetalle) continue;
+    const c = all[e.id];
+    if (c && num(e.volumen) > 0){ e.volumenDetalle = c; migradas++; }
+  }
+  // Ya vive dentro del envío y se sincroniza; no debe volver a leerse del
+  // almacenamiento local de este equipo.
+  try { localStorage.removeItem(VOL_KEY); } catch (e) {}
+  return migradas;
+}
 function volLabel(e){
   const v = num(e.volumen);
   if (!(v > 0)) return { txt: 'Colocar medidas', has: false };
-  const c = volCacheGet(e.id);
+  const c = e.volumenDetalle;
   const ft = c && c.mostrar === 'ft3';
   const val = ft ? v * M3_A_FT3 : v;
   const txt = val.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -1010,7 +1025,7 @@ function abrirVolModal(id){
   const e = envioById(id);
   if (!e) return;
   cerrarVolModal();
-  const c = volCacheGet(id) || {};
+  const c = e.volumenDetalle || {};
   const ov = document.createElement('div');
   ov.className = 'overlay vol-overlay';
   ov.innerHTML = `<div class="modal vol-modal" role="dialog" aria-modal="true" aria-label="Volumen">
@@ -1067,7 +1082,7 @@ function abrirVolModal(id){
     if (ev.target === ov || ev.target.closest('#volCancel')){ cerrarVolModal(); return; }
     if (ev.target.closest('#volQuitar')){
       const snap = JSON.stringify(state);
-      e.volumen = null; volCacheSet(id, null);
+      e.volumen = null; e.volumenDetalle = null;
       registrarHist(e.id, 'Volumen quitado');
       save(); cerrarVolModal(); refreshSheet(); refreshRow(e.id);
       ofrecerDeshacer('Volumen quitado', snap);
@@ -1078,7 +1093,7 @@ function abrirVolModal(id){
       if (!r.ok){ toast('Completa alto, largo y ancho'); return; }
       const snap = JSON.stringify(state);
       e.volumen = Math.round(r.m3 * 1e6) / 1e6;
-      volCacheSet(id, { a: r.a, l: r.l, w: r.w, u: r.u, mostrar: q('#volMostrar').value });
+      e.volumenDetalle = { a: r.a, l: r.l, w: r.w, u: r.u, mostrar: q('#volMostrar').value };
       registrarHist(e.id, 'Volumen guardado: ' + volLabel(e).txt);
       save(); cerrarVolModal(); refreshSheet(); refreshRow(e.id);
       ofrecerDeshacer('Volumen guardado: ' + volLabel(e).txt, snap);
@@ -3444,7 +3459,8 @@ async function syncLoad(){
 function syncToggle(){
   const sel = document.getElementById('sy_transporte');
   const esS3 = sel && sel.value === 's3';
-  document.querySelectorAll('[data-s3]').forEach(el => { el.style.display = esS3 ? '' : 'none'; });
+  // R2/S3 ya no se usa: el Durable Object guarda también las imágenes.
+  document.querySelectorAll('[data-s3]').forEach(el => { el.style.display = 'none'; });
   document.querySelectorAll('[data-carpeta]').forEach(el => { el.style.display = esS3 ? 'none' : ''; });
 }
 
@@ -3551,7 +3567,7 @@ async function syncRunInner(silent){
     if ((Number(r && r.enviadas) || 0) > 0 || (Number(r && r.imagenesSubidas) || 0) > 0){
       avisarCambioSyncWs();
     }
-    if (!silent || aplicadas > 0){
+    if (!silent || aplicadas > 0 || (Number(r && r.imagenesBajadas) || 0) > 0){
       const fresh = await STORE.load();
       if (fresh){
         const recien = normalize(fresh);
@@ -3938,6 +3954,7 @@ async function boot(){
     if (!saved) { try { saved = await STORE.load(); } catch (e) { console.warn('load', e); } }
     // Sin datos guardados se empieza vacío: la app es para datos reales.
     state = normalize(saved || { envios: [], direcciones: [] });
+    if (migrarVolumenLocal()) save();
     invalidarFilas();
     purgarPapelera(true);
     try { pendingSync = localStorage.getItem('prealertapp.pending') === '1'; } catch (e) {}

@@ -381,25 +381,18 @@ impl Transport for S3 {
 /// Worker de sincronización de Prealertapp.
 pub const DURABLE_SYNC_URL: &str = "https://prealert-sync.ale-aguilera-ve.workers.dev";
 
-/// Guarda los archivos de operaciones dentro del Durable Object (SQLite).
-/// Las imágenes (`blobs/...`) se siguen enviando por el transporte anterior.
+/// Guarda las operaciones y las imágenes dentro del Durable Object (SQLite).
 pub struct DoSync {
     base: String,
     token: String,
-    blobs: Option<Box<dyn Transport>>,
 }
 
 impl DoSync {
-    pub fn new(base: &str, frase: &str, blobs: Option<Box<dyn Transport>>) -> Self {
+    pub fn new(base: &str, frase: &str) -> Self {
         Self {
             base: base.trim_end_matches('/').to_string(),
             token: sha256_hex(frase.as_bytes()),
-            blobs,
         }
-    }
-
-    fn es_blob(key: &str) -> bool {
-        key.starts_with("blobs/")
     }
 
     fn request(&self, method: &str, query: &str, body: Option<&[u8]>) -> Result<(u16, Vec<u8>)> {
@@ -439,12 +432,6 @@ impl DoSync {
 
 impl Transport for DoSync {
     fn put(&self, key: &str, bytes: &[u8]) -> Result<()> {
-        if Self::es_blob(key) {
-            return match &self.blobs {
-                Some(b) => b.put(key, bytes),
-                None => Ok(()),
-            };
-        }
         let query = format!("key={}", urlencode(key));
         let (status, body) = self.request("PUT", &query, Some(bytes))?;
         if (200..300).contains(&status) {
@@ -458,12 +445,6 @@ impl Transport for DoSync {
     }
 
     fn get(&self, key: &str) -> Result<Option<Vec<u8>>> {
-        if Self::es_blob(key) {
-            return match &self.blobs {
-                Some(b) => b.get(key),
-                None => Ok(None),
-            };
-        }
         let query = format!("key={}", urlencode(key));
         let (status, body) = self.request("GET", &query, None)?;
         match status {
@@ -474,12 +455,6 @@ impl Transport for DoSync {
     }
 
     fn list(&self, prefix: &str) -> Result<Vec<String>> {
-        if prefix.starts_with("blobs/") {
-            return match &self.blobs {
-                Some(b) => b.list(prefix),
-                None => Ok(Vec::new()),
-            };
-        }
         let query = format!("prefix={}", urlencode(prefix));
         let (status, body) = self.request("GET", &query, None)?;
         if status != 200 {

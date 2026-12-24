@@ -43,7 +43,9 @@ export class SyncRoom {
         return Response.json({ keys: [...guardados.keys()].sort() });
       }
       const key = url.searchParams.get('key') || '';
-      if (!key.startsWith('ops/')) return new Response('Invalid key', { status: 400 });
+      if (!key.startsWith('ops/') && !key.startsWith('blobs/')) {
+        return new Response('Invalid key', { status: 400 });
+      }
       if (request.method === 'GET') {
         const value = await this.ctx.storage.get(key);
         if (value === undefined) return new Response(null, { status: 404 });
