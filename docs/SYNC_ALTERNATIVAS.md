@@ -25,7 +25,7 @@ pueden cambiar. Todos los importes son en USD.
 | **Supabase** (Postgres + Realtime) | **$0** (Free); Pro $25/mes | Sí: WebSocket de Realtime (`postgres_changes`) | Bueno: tablas SQL, Auth y RLS; el SQLite local sigue siendo la copia offline | Medio. Hay que hacer una outbox local y suscribirse al WebSocket; Free pausa proyectos tras 1 semana sin actividad |
 | **Firebase Firestore** | **$0** (Spark); Blaze por uso | Sí: listeners `onSnapshot` | Regular: hay que trocear el estado en documentos; su SDK web pesa y no es SQL | Medio. Lógica offline y Auth ya vienen; lock-in y sin SQL |
 | **PowerSync** | **$0** (Cloud Free); Pro desde $49/mes | Sí, motor de sincronización en tiempo real | Muy bueno para SQLite offline, pero el SDK de Tauri está **alpha** | Alto. Hay que usar su esquema y base Postgres/MySQL; la capa Rust local se cambia bastante |
-| **Cloudflare Durable Objects + WebSocket** (a medida) | **$5/mes** (Workers Paid) | Sí: WebSocket Hibernation | Muy bueno: ya usas Cloudflare R2 y se puede conservar el cifrado actual | Alto. Hay que escribir y mantener el Worker/DO, la autenticación y la recuperación de caídas |
+| **Cloudflare Durable Objects + WebSocket** (a medida) | **$0** (Workers Free, DO SQLite); Paid $5/mes | Sí: WebSocket Hibernation | Muy bueno: ya usas Cloudflare R2 y se puede conservar el cifrado actual | Alto. Hay que escribir y mantener el Worker/DO, la autenticación y la recuperación de caídas |
 | **PocketBase** (autoalojado) | $0 de licencia + VPS (~$4–6/mes) | Sí, por SSE (equivale a WebSocket para recibir) | Bueno: un binario con SQLite y panel de administración | Medio-alto. Hay que administrar servidor, TLS, backups y dominio |
 
 ## Detalle de las opciones recomendables
@@ -63,9 +63,21 @@ pueden cambiar. Todos los importes son en USD.
 
 ### Cloudflare Durable Objects + WebSocket — la más barata y flexible
 
-- Workers Paid cuesta $5/mes y cubre 1 millón de peticiones a Durable Objects y
-  400.000 GB-s al mes (luego se cobra por exceso). Con la API de WebSocket
-  Hibernation, la duración no se cobra mientras el objeto está dormido.
+- Se puede empezar gratis: Workers Free ya incluye Durable Objects con backend
+  SQLite. Límites diarios: 100.000 peticiones, 13.000 GB-s de duración,
+  5 millones de filas leídas y 100.000 filas escritas, además de 5 GB de
+  almacenamiento total. Para dos dispositivos con ediciones ocasionales sobra.
+- Si se necesita más cupo o evitar los cortes diarios del plan gratuito:
+  Workers Paid cuesta $5/mes por cuenta (no por proyecto) e incluye 1 millón de
+  peticiones a Durable Objects y 400.000 GB-s al mes. Los excesos se cobran por
+  uso: $0,15 por millón de peticiones adicionales y $12,50 por millón de GB-s
+  adicionales; también se cobran las filas leídas/escritas y el almacenamiento
+  SQLite. No se paga por “tokens”: se mide número de peticiones, tiempo activo y
+  filas/almacenamiento.
+- La conexión WebSocket es una petición; los mensajes salientes no se cobran y
+  los entrantes cuentan con una proporción 20:1 para facturación. Con la API de
+  WebSocket Hibernation el objeto duerme sin cerrar las conexiones y no genera
+  duración mientras esté inactivo.
 - Ya tienes R2 para las imágenes; ésta sería la forma natural de quedarse en
   Cloudflare. El Durable Object lleva la secuencia de cambios y los clientes
   reciben un WebSocket; al reconectar piden los cambios perdidos.
@@ -94,8 +106,9 @@ pueden cambiar. Todos los importes son en USD.
    cuenta de usuario para iniciar sesión en ambos equipos. Si molesta la pausa
    por inactividad, se pasa a Pro ($25/mes).
 2. Si prefieres quedarte en **Cloudflare**, la opción con WebSocket real
-   (Durable Objects) es la más barata a largo plazo ($5/mes) y conserva R2, pero
-   requiere construir el backend.
+   (Durable Objects) puede empezar en $0/mes (Workers Free), conserva R2 y no
+   tiene un costo fijo mientras el uso quede dentro de los límites diarios;
+   requiere construir el backend (Worker + Durable Object).
 3. **PowerSync** sería la opción técnicamente más alineada con SQLite
    offline-first, pero su SDK de Tauri está alpha y es la migración más grande.
    Yo la dejaría como plan B o siguiente iteración.

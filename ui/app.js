@@ -1098,7 +1098,6 @@ function panelHtml(e){
   const prods = e.productos || [];
   const total = valorEnvio(e);
   const porc = porcentajeEnvio(e);
-  const pasosHechos = HITOS_ENVIO.filter(([f]) => !!e[f]).length;
   const pasoActual = pasoActualRecorrido(e);
 
   return `<div class="panel-inner" data-panel="${esc(e.id)}">
@@ -1129,7 +1128,6 @@ function panelHtml(e){
     <div class="pblk">
       <h4>Recorrido</h4>
       <div class="recorrido" role="group" aria-label="Etapas del envío">
-        <div class="rprog" aria-hidden="true"><i style="width:${Math.round((pasosHechos / HITOS_ENVIO.length) * 100)}%"></i></div>
         ${HITOS_ENVIO.map(([f, etiqueta], i) => `
           <div class="hito ${e[f] ? 'hecho' : ''} ${i === pasoActual ? 'actual' : ''}" data-hito="${f}"${i === pasoActual ? ' aria-current="step"' : ''}>
             <div class="hline"><i>${e[f] ? CHECK_ICON : i + 1}</i></div>
@@ -1397,6 +1395,11 @@ function reiniciarCabeceraScroll(){
   const sc = document.querySelector('.list-scroll');
   ultimoScrollY = sc ? sc.scrollTop : 0;
 }
+function sincronizarAltoCabecera(){
+  const h = document.querySelector('.page-head'); if (!h) return;
+  const alto = Math.round(h.getBoundingClientRect().height * 10) / 10;
+  if (alto > 0) document.documentElement.style.setProperty('--cabecera-alto', alto + 'px');
+}
 function actualizarCabeceraPorScroll(){
   scrollCabeceraRaf = 0;
   const sc = document.querySelector('.list-scroll'); if (!sc) return;
@@ -1422,8 +1425,13 @@ function actualizarCabeceraPorScroll(){
     if (scrollCabeceraRaf) return;
     scrollCabeceraRaf = requestAnimationFrame(actualizarCabeceraPorScroll);
   }, { passive: true });
+  sincronizarAltoCabecera();
+  if (typeof ResizeObserver !== 'undefined'){
+    try { new ResizeObserver(sincronizarAltoCabecera).observe(document.querySelector('.page-head')); } catch (e) {}
+  }
   window.addEventListener('resize', () => {
     mostrarCabecera();
+    sincronizarAltoCabecera();
     ultimoScrollY = sc.scrollTop;
   });
 })();
@@ -2389,11 +2397,9 @@ function paintRecorrido(){
   const e = envioById(sheetId);
   if (!e) return;
   const hitos = [...host.querySelectorAll('[data-hito]')];
-  let hechos = 0;
-  hitos.forEach((h, i) => {
+  hitos.forEach(h => {
     const hecho = !!e[h.dataset.hito];
     h.classList.toggle('hecho', hecho);
-    if (hecho) hechos++;
   });
   const pasoActual = pasoActualRecorrido(e);
   hitos.forEach((h, i) => {
@@ -2401,8 +2407,6 @@ function paintRecorrido(){
     h.classList.toggle('actual', actual);
     if (actual) h.setAttribute('aria-current', 'step'); else h.removeAttribute('aria-current');
   });
-  const barra = host.querySelector('.rprog i');
-  if (barra) barra.style.width = Math.round((hechos / Math.max(1, hitos.length)) * 100) + '%';
 }
 
 function toggleOpen(id){

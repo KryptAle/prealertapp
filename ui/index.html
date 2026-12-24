@@ -650,21 +650,6 @@
   html[data-theme="dark"] .row-card.tone-gray{background:rgba(162,170,184,.12)}
   html[data-theme="dark"] .row-card.tone-violet{background:rgba(180,155,240,.17)}
 
-  /* recorrido vertical en Android */
-  html.android .recorrido{display:flex;flex-direction:column;gap:0}
-  html.android .rprog{display:none}
-  html.android .hito{display:grid;grid-template-columns:32px minmax(0,1fr);
-    grid-template-rows:auto auto;column-gap:12px;padding-bottom:18px}
-  html.android .hito:last-child{padding-bottom:0}
-  html.android .hline{grid-column:1;grid-row:1 / span 2;position:relative;display:block;
-    width:32px;height:auto;margin:0}
-  html.android .hline::before{content:"";position:absolute;left:15px;top:27px;bottom:-18px;
-    width:2px;border-radius:99px;background:var(--line)}
-  html.android .hito:last-child .hline::before{display:none}
-  html.android .hito.hecho .hline::before{background:var(--accent)}
-  html.android .hline i{position:relative;left:3px;top:1px;width:26px;height:26px;font-size:11px}
-  html.android .hlbl{grid-column:2;grid-row:1;margin-bottom:6px;white-space:normal;font-size:11.5px}
-  html.android .hdate{grid-column:2;grid-row:2}
   .trk,html[data-theme="dark"] .trk{color:var(--ink)}
   .cell,html[data-theme="dark"] .cell{color:var(--ink)}
   .ord b{color:var(--ink)}
@@ -709,29 +694,33 @@
   html.android .sheet-head .sheet-id .pill{display:none}
   html.android .pblk > h4 .p-pill{display:inline-flex}
 
-  /* --- recorrido en PC: barra de avance por etapas y paso actual resaltado --- */
-  .recorrido{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));column-gap:12px;row-gap:0;align-items:start}
-  .rprog{grid-column:1/-1;height:4px;margin:0 12% 12px;border-radius:99px;background:var(--line);overflow:hidden}
-  .rprog i{display:block;height:100%;border-radius:inherit;background:var(--accent);transition:width .25s ease}
-  .hito{min-width:0}
-  .hline{height:24px;display:flex;align-items:center;margin-bottom:5px}
-  .hline i{display:grid;place-items:center;width:22px;height:22px;box-sizing:border-box;border-radius:50%;
-    border:2px solid var(--line);background:var(--card);color:var(--faint);font-size:10px;font-weight:800;line-height:1;font-style:normal}
+  /* --- recorrido: cuatro tarjetas de etapa en cuadrícula 2×2 (PC y Android) --- */
+  .recorrido{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:stretch}
+  .hito{display:flex;flex-direction:column;min-width:0;padding:10px 11px;border:1px solid var(--line);
+    border-radius:12px;background:var(--panel-bg)}
+  .hito.actual{border-color:var(--accent);background:var(--accent-soft)}
+  .hline{display:flex;align-items:center;height:24px;margin:0 0 6px}
+  .hline i{display:grid;place-items:center;width:24px;height:24px;box-sizing:border-box;border-radius:50%;
+    border:2px solid var(--line);background:var(--card);color:var(--faint);font-size:10.5px;font-weight:800;line-height:1;font-style:normal}
   .hline i svg{display:block;width:10px;height:10px}
   .hito.hecho .hline i{background:var(--accent);border-color:var(--accent);color:#2A143A}
   .hito.actual .hline i{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);box-shadow:0 0 0 4px var(--accent-soft)}
-  .hlbl{font-size:10.5px;font-weight:600;letter-spacing:.3px;text-transform:uppercase;
-    color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:6px}
+  .hlbl{display:flex;align-items:center;flex-wrap:wrap;gap:5px;font-size:10.5px;font-weight:600;letter-spacing:.3px;
+    text-transform:uppercase;color:var(--faint);line-height:1.3;margin-bottom:7px;white-space:normal}
   .hito.hecho .hlbl{color:var(--muted);font-weight:700}
   .hito.actual .hlbl{color:var(--accent);font-weight:700}
-  .hdate{display:flex;gap:6px;align-items:center}
-  .hdate input[type=date]{flex:1;min-width:0;height:34px;padding:0 8px;border-radius:8px;
-    border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:12.5px;outline:none}
+  .hlbl::after{display:inline-block;padding:1px 5px;border-radius:5px;font-size:8.5px;font-weight:800;letter-spacing:.02em;line-height:1.35;vertical-align:1px}
+  .hito.hecho .hlbl::after{content:"Hecho";background:var(--accent);color:#2A143A}
+  .hito.actual .hlbl::after{content:"Actual";background:var(--accent);color:#2A143A}
+  .hito:not(.hecho):not(.actual) .hlbl::after{content:"Pendiente";background:var(--line);color:var(--muted)}
+  .hdate{display:flex;gap:4px;align-items:center;margin-top:auto}
+  .hdate input[type=date]{flex:1;min-width:0;height:32px;padding:0 6px;border-radius:8px;
+    border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:11.5px;outline:none}
   .hdate input[type=date]:focus{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
   html[data-theme="dark"] .hdate input[type=date]{color-scheme:dark}
-  .hbtn{flex:0 0 auto;height:34px;padding:0 10px;border-radius:8px;border:1px solid var(--line);
-    background:var(--card);color:var(--ink);font-weight:600;font-size:11.5px;cursor:pointer}
-  .hbtn:hover{background:var(--panel-bg)}
+  .hbtn{flex:0 0 auto;height:32px;padding:0 8px;border-radius:8px;border:1px solid var(--line);
+    background:var(--card);color:var(--ink);font-weight:600;font-size:10.5px;cursor:pointer}
+  .hbtn:hover{background:var(--card)}
   .hito.hecho .hbtn{display:none}
 
   .sheet .field input,.sheet .field select,.sheet .field textarea{background:var(--card)}
@@ -848,7 +837,6 @@
     body.sheet-open .sheet{transform:translateY(0);opacity:1}
     .sheet-head{padding:12px 14px}
     .sheet-scroll{padding:12px 14px calc(18px + env(safe-area-inset-bottom,0px))}
-    .recorrido{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:14px}
   }
 
   /* --- mejoras: tracking, avisos, productos, historial y ajustes --- */
@@ -1004,13 +992,24 @@
     .filtro-count[hidden]{display:none}
     /* con el botón de filtros ya no se reserva una fila fija para las pestañas */
     #viewEnvios .bar-card{display:none}
-    /* al bajar se colapsa la fila superior; al subir vuelve */
-    html.android .page-head{max-height:240px;overflow:hidden;
-      transition:max-height .22s ease,padding .22s ease,opacity .16s ease}
-    html.android.cabecera-oculta .page-head{max-height:0;padding-top:0;padding-bottom:0;opacity:0;pointer-events:none}
+    /* cabecera flotante: mostrarla/ocultarla no cambia el alto del contenido */
+    html.android body.vista-envios .main{position:relative}
+    html.android body.vista-envios .page-head{position:absolute;left:0;right:0;top:0;z-index:30;
+      background:var(--canvas);box-shadow:0 8px 16px -12px rgba(0,0,0,.45);
+      transition:transform .2s ease,opacity .16s ease;will-change:transform}
+    html.android.cabecera-oculta body.vista-envios .page-head{transform:translateY(-105%);opacity:0;pointer-events:none}
+    html.android body.vista-envios #viewEnvios .list-scroll{padding-top:var(--cabecera-alto,54px)}
   }
   @media (max-width:480px){
     .fgrid{grid-template-columns:1fr}
+  }
+  @media (max-width:360px){
+    /* en pantallas muy estrechas la fecha y «Hoy» van uno debajo del otro */
+    .recorrido{gap:8px}
+    .hito{padding:9px 8px}
+    .hdate{gap:3px;flex-wrap:wrap}
+    .hdate input[type=date]{flex:1 1 100%;width:100%}
+    .hbtn{flex:1 1 100%;height:28px}
   }
 </style>
 <script src="./boot-theme.js"></script>
