@@ -3342,6 +3342,87 @@ document.addEventListener('keydown', ev => {
 /* ------------------------------ sincronización ------------------------------ */
 const SYNC_FIELDS = ['transporte','carpeta','endpoint','bucket','region','accessKey','secretKey','frase'];
 
+/* Aviso en tiempo real por Cloudflare Durable Object + WebSocket. Es opcional:
+   si falla, la sincronización periódica existente sigue funcionando igual. */
+const SYNC_WS_URL = 'wss://prealert-sync.ale-aguilera-ve.workers.dev/ws';
+let syncWs = null;
+let syncWsFrase = '';
+let syncWsTimer = null;
+let syncWsEspera = 1000;
+let syncWsSeq = 0;
+let syncWsSyncTimer = null;
+
+async function syncWsHash(frase){
+  if (!(globalThis.crypto && crypto.subtle)) return '';
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(frase));
+  return Array.from(new Uint8Array(buf), b => b.toString(16).padStart(2, '0')).join('');
+}
+function cerrarSyncWs(){
+  syncWsSeq++;
+  if (syncWsTimer){ clearTimeout(syncWsTimer); syncWsTimer = null; }
+  if (syncWs){
+    const viejo = syncWs; syncWs = null;
+    try { viejo.onclose = viejo.onerror = viejo.onmessage = viejo.onopen = null; viejo.close(); } catch (e) {}
+  }
+  syncWsFrase = '';
+  syncWsEspera = 1000;
+}
+function programarReintentoSyncWs(){
+  if (syncWsTimer) return;
+  const espera = syncWsEspera;
+  syncWsEspera = Math.min(30000, syncWsEspera * 2);
+  syncWsTimer = setTimeout(() => { syncWsTimer = null; iniciarSyncWs(); }, espera);
+}
+function agendarSyncPorWs(){
+  if (syncWsSyncTimer) return;
+  syncWsSyncTimer = setTimeout(() => {
+    syncWsSyncTimer = null;
+    if (!autoSync || !TAURI) return;
+    if (syncing || syncBlocking || dirty) { agendarSyncPorWs(); return; }
+    syncRun({ silent: true });
+  }, 150);
+}
+async function iniciarSyncWs(){
+  if (!TAURI || typeof WebSocket === 'undefined') return;
+  const frase = ((document.getElementById('sy_frase') || {}).value || '').trim();
+  if (frase.length < 8){ cerrarSyncWs(); return; }
+  if (syncWs && syncWsFrase === frase && (syncWs.readyState === 0 || syncWs.readyState === 1)) return;
+
+  const seq = ++syncWsSeq;
+  let token = '';
+  try { token = await syncWsHash(frase); } catch (e) {}
+  if (seq !== syncWsSeq) return;
+  if (!token) return;
+  if (syncWs){ try { syncWs.onclose = syncWs.onerror = syncWs.onmessage = syncWs.onopen = null; syncWs.close(); } catch (e) {} syncWs = null; }
+  if (syncWsTimer){ clearTimeout(syncWsTimer); syncWsTimer = null; }
+
+  let ws;
+  try { ws = new WebSocket(SYNC_WS_URL + '?token=' + token); }
+  catch (e) { syncWsFrase = frase; programarReintentoSyncWs(); return; }
+  syncWs = ws; syncWsFrase = frase;
+  ws.onopen = () => {
+    if (syncWs !== ws) return;
+    syncWsEspera = 1000;
+    if (autoSync) agendarSyncPorWs();
+  };
+  ws.onmessage = ev => {
+    if (syncWs !== ws) return;
+    try {
+      const d = JSON.parse(ev.data);
+      if (d && d.type === 'change' && autoSync) agendarSyncPorWs();
+    } catch (e) {}
+  };
+  ws.onclose = () => {
+    if (syncWs !== ws) return;
+    syncWs = null;
+    programarReintentoSyncWs();
+  };
+  ws.onerror = () => { try { ws.close(); } catch (e) {} };
+}
+function avisarCambioSyncWs(){
+  try { if (syncWs && syncWs.readyState === 1) syncWs.send(JSON.stringify({ type: 'change' })); } catch (e) {}
+}
+
 async function syncLoad(){
   if (!TAURI) return;
   try {
@@ -3356,6 +3437,7 @@ async function syncLoad(){
     syncToggle();
     const chk = document.getElementById('sy_auto');
     if (chk) chk.checked = autoSync;
+    iniciarSyncWs();
   } catch (e) { console.warn('sync_get_config', e); }
 }
 
@@ -3466,6 +3548,9 @@ async function syncRunInner(silent){
     const huboCambios = (Number(r && r.enviadas) || 0) > 0 || aplicadas > 0 ||
       (Number(r && r.imagenesSubidas) || 0) > 0 || (Number(r && r.imagenesBajadas) || 0) > 0 ||
       (Number(r && r.conflictos) || 0) > 0;
+    if ((Number(r && r.enviadas) || 0) > 0 || (Number(r && r.imagenesSubidas) || 0) > 0){
+      avisarCambioSyncWs();
+    }
     if (!silent || aplicadas > 0){
       const fresh = await STORE.load();
       if (fresh){
@@ -3530,7 +3615,7 @@ let syncCfgTimer = null;
 function programarGuardarSyncCfg(){
   clearTimeout(syncCfgTimer);
   syncCfgTimer = setTimeout(() => {
-    syncSave().catch(e => console.warn('sync_set_config', e));
+    syncSave().then(() => iniciarSyncWs()).catch(e => console.warn('sync_set_config', e));
   }, 500);
 }
 SYNC_FIELDS.forEach(f => {
