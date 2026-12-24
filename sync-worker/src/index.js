@@ -3,7 +3,11 @@
  *
  * El Worker autentica la conexión y delega en un único Durable Object (con
  * almacenamiento SQLite). El object actúa como sala: reenvía cada aviso de
- * "cambio" a los demás clientes conectados. No guarda datos de envíos.
+ * "cambio" a los demás clientes conectados.
+ *
+ * También guarda los archivos de sincronización (`ops/<equipo>.papp`) en su
+ * almacenamiento SQLite. Las imágenes siguen en R2: el DO solo lleva los datos
+ * de envíos, productos, direcciones y marketplaces.
  *
  * El token es el SHA-256 de la frase de sincronización; la frase nunca viaja.
  */
@@ -31,6 +35,33 @@ export class SyncRoom {
     const url = new URL(request.url);
     if (url.pathname === '/health') {
       return Response.json({ ok: true, peers: this.ctx.getWebSockets().length });
+    }
+    if (url.pathname === '/api/ops') {
+      if (request.method === 'GET' && url.searchParams.has('prefix')) {
+        const prefix = url.searchParams.get('prefix') || '';
+        const guardados = await this.ctx.storage.list({ prefix });
+        return Response.json({ keys: [...guardados.keys()].sort() });
+      }
+      const key = url.searchParams.get('key') || '';
+      if (!key.startsWith('ops/')) return new Response('Invalid key', { status: 400 });
+      if (request.method === 'GET') {
+        const value = await this.ctx.storage.get(key);
+        if (value === undefined) return new Response(null, { status: 404 });
+        if (value instanceof ArrayBuffer) {
+          return new Response(value, { headers: { 'content-type': 'application/octet-stream' } });
+        }
+        return new Response('Unexpected stored value', { status: 500 });
+      }
+      if (request.method === 'PUT') {
+        const body = await request.arrayBuffer();
+        await this.ctx.storage.put(key, body);
+        return Response.json({ ok: true });
+      }
+      if (request.method === 'DELETE') {
+        await this.ctx.storage.delete(key);
+        return Response.json({ ok: true });
+      }
+      return new Response('Method not allowed', { status: 405 });
     }
     if (request.headers.get('Upgrade') !== 'websocket') {
       return new Response('Expected WebSocket', { status: 426 });
@@ -85,6 +116,14 @@ export default {
       return env.SYNC_ROOM.get(id).fetch(new Request('https://do/health'));
     }
     if (url.pathname === '/ws') {
+      const token = url.searchParams.get('token') || '';
+      if (!(await tokenMatches(token, env.SYNC_TOKEN))) {
+        return new Response('Unauthorized', { status: 401 });
+      }
+      const id = env.SYNC_ROOM.idFromName(ROOM);
+      return env.SYNC_ROOM.get(id).fetch(request);
+    }
+    if (url.pathname === '/api/ops') {
       const token = url.searchParams.get('token') || '';
       if (!(await tokenMatches(token, env.SYNC_TOKEN))) {
         return new Response('Unauthorized', { status: 401 });

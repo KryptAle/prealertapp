@@ -121,7 +121,7 @@ fn build_transport(
         } else {
             format!("https://{}", cfg.endpoint.trim())
         };
-        Ok(Box::new(transport::S3 {
+        let blobs = transport::S3 {
             endpoint,
             bucket: cfg.bucket.trim().to_string(),
             region: if cfg.region.trim().is_empty() {
@@ -131,7 +131,14 @@ fn build_transport(
             },
             access_key: cfg.access_key.trim().to_string(),
             secret_key: cfg.secret_key.trim().to_string(),
-        }))
+        };
+        // Las operaciones viven en el Durable Object; R2/B2/MinIO sólo
+        // transporta las imágenes.
+        Ok(Box::new(transport::DoSync::new(
+            transport::DURABLE_SYNC_URL,
+            &cfg.frase,
+            Some(Box::new(blobs)),
+        )))
     } else {
         let base = if cfg.carpeta.trim().is_empty() {
             let dir = app
@@ -192,6 +199,14 @@ async fn sync_run(app: tauri::AppHandle) -> std::result::Result<sync::SyncReport
 
         let tr = build_transport(&cfg, &app).map_err(|e| e.to_string())?;
         let mut conn = db.conn.lock().map_err(|e| e.to_string())?;
+        // Primera vez que este equipo usa el Durable Object: hay que subir su
+        // estado completo una vez aunque su última sincronización S3 coincida.
+        if cfg.transporte.eq_ignore_ascii_case("s3")
+            && db::meta_get_str(&conn, "do_sync_ready").map_err(|e| e.to_string())?.as_deref() != Some("1")
+        {
+            db::meta_set_str(&conn, "ultima_sync_seq", "-1").map_err(|e| e.to_string())?;
+            db::meta_set_str(&conn, "do_sync_ready", "1").map_err(|e| e.to_string())?;
+        }
         sync::sync_now(tr.as_ref(), &mut conn, &db.blobs, &cfg.frase).map_err(|e| e.to_string())
     })
     .await

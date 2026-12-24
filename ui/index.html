@@ -1292,9 +1292,9 @@
       <div class="aj-card" id="syncCard">
         <div class="sec-h"><h4>Sincronización</h4></div>
         <div class="aj-row">
-          <div class="txt"><b>Transporte</b><span>Carpeta compartida o almacenamiento S3 (Cloudflare R2, Backblaze B2, MinIO).</span></div>
+          <div class="txt"><b>Transporte</b><span>Durable Object en Cloudflare para los datos; R2 (u otro S3) sólo para las imágenes. La carpeta compartida sigue disponible.</span></div>
           <select id="sy_transporte" class="inp sel">
-            <option value="s3">S3 (R2 / B2 / MinIO)</option>
+            <option value="s3">Cloudflare Durable Object + R2 (imágenes)</option>
             <option value="carpeta">Carpeta</option>
           </select>
         </div>

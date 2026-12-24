@@ -376,6 +376,126 @@ impl Transport for S3 {
     }
 }
 
+/* ---------------------------- Durable Object ---------------------------- */
+
+/// Worker de sincronización de Prealertapp.
+pub const DURABLE_SYNC_URL: &str = "https://prealert-sync.ale-aguilera-ve.workers.dev";
+
+/// Guarda los archivos de operaciones dentro del Durable Object (SQLite).
+/// Las imágenes (`blobs/...`) se siguen enviando por el transporte anterior.
+pub struct DoSync {
+    base: String,
+    token: String,
+    blobs: Option<Box<dyn Transport>>,
+}
+
+impl DoSync {
+    pub fn new(base: &str, frase: &str, blobs: Option<Box<dyn Transport>>) -> Self {
+        Self {
+            base: base.trim_end_matches('/').to_string(),
+            token: sha256_hex(frase.as_bytes()),
+            blobs,
+        }
+    }
+
+    fn es_blob(key: &str) -> bool {
+        key.starts_with("blobs/")
+    }
+
+    fn request(&self, method: &str, query: &str, body: Option<&[u8]>) -> Result<(u16, Vec<u8>)> {
+        let url = format!("{}/api/ops?{}&token={}", self.base, query, self.token);
+        let agent = ureq::AgentBuilder::new()
+            .timeout_connect(std::time::Duration::from_secs(10))
+            .timeout_read(std::time::Duration::from_secs(30))
+            .build();
+        let mut req = agent.request(method, &url);
+        if body.is_some() {
+            req = req.set("content-type", "application/octet-stream");
+        }
+        let resp = if let Some(b) = body {
+            req.send_bytes(b)
+        } else {
+            req.call()
+        };
+        match resp {
+            Ok(r) => {
+                let status = r.status();
+                let mut buf = Vec::new();
+                let mut reader = r.into_reader();
+                std::io::Read::read_to_end(&mut reader, &mut buf)
+                    .map_err(|e| Error::Red(format!("lectura DO: {e}")))?;
+                Ok((status, buf))
+            }
+            Err(ureq::Error::Status(code, r)) => {
+                let mut buf = Vec::new();
+                let mut reader = r.into_reader();
+                let _ = std::io::Read::read_to_end(&mut reader, &mut buf);
+                Ok((code, buf))
+            }
+            Err(e) => Err(Error::Red(format!("conexión DO: {e}"))),
+        }
+    }
+}
+
+impl Transport for DoSync {
+    fn put(&self, key: &str, bytes: &[u8]) -> Result<()> {
+        if Self::es_blob(key) {
+            return match &self.blobs {
+                Some(b) => b.put(key, bytes),
+                None => Ok(()),
+            };
+        }
+        let query = format!("key={}", urlencode(key));
+        let (status, body) = self.request("PUT", &query, Some(bytes))?;
+        if (200..300).contains(&status) {
+            Ok(())
+        } else {
+            Err(Error::Red(format!(
+                "DO rechazó la subida ({status}): {}",
+                String::from_utf8_lossy(&body).chars().take(200).collect::<String>()
+            )))
+        }
+    }
+
+    fn get(&self, key: &str) -> Result<Option<Vec<u8>>> {
+        if Self::es_blob(key) {
+            return match &self.blobs {
+                Some(b) => b.get(key),
+                None => Ok(None),
+            };
+        }
+        let query = format!("key={}", urlencode(key));
+        let (status, body) = self.request("GET", &query, None)?;
+        match status {
+            200 => Ok(Some(body)),
+            404 => Ok(None),
+            _ => Err(Error::Red(format!("DO falló al bajar ({status})"))),
+        }
+    }
+
+    fn list(&self, prefix: &str) -> Result<Vec<String>> {
+        if prefix.starts_with("blobs/") {
+            return match &self.blobs {
+                Some(b) => b.list(prefix),
+                None => Ok(Vec::new()),
+            };
+        }
+        let query = format!("prefix={}", urlencode(prefix));
+        let (status, body) = self.request("GET", &query, None)?;
+        if status != 200 {
+            return Err(Error::Red(format!("DO falló al listar ({status})")));
+        }
+        let value: serde_json::Value = serde_json::from_slice(&body)?;
+        let mut out: Vec<String> = value
+            .get("keys")
+            .and_then(|k| k.as_array())
+            .map(|a| a.iter().filter_map(|x| x.as_str().map(|s| s.to_string())).collect())
+            .unwrap_or_default();
+        out.sort();
+        Ok(out)
+    }
+}
+
 fn urlencode(s: &str) -> String {
     // RFC 3986 estricto: la barra TAMBIÉN se codifica (%2F). Si no, la cadena
     // canónica no coincide con la que recalcula el servidor y responde 403.
