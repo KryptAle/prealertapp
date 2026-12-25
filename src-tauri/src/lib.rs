@@ -242,23 +242,29 @@ fn promedio(url: &str) -> Option<f64> {
 /// Tasa BCV y USDT (paralelo) del día indicado. No borra nada: si la API no
 /// responde, los campos que ya tenían valor se quedan como estaban.
 #[tauri::command]
-fn tasas_del_dia(fecha: String) -> std::result::Result<Tasas, String> {
-    let f = fecha.replace('-', "/");
-    if f.trim().is_empty() {
-        return Err("falta la fecha".into());
-    }
-    let bcv = promedio(&format!(
-        "https://ve.dolarapi.com/v1/historicos/dolares/oficial/{}",
-        f
-    ));
-    let usdt = promedio(&format!(
-        "https://ve.dolarapi.com/v1/historicos/dolares/paralelo/{}",
-        f
-    ));
-    if bcv.is_none() && usdt.is_none() {
-        return Err("la API no devolvió datos para esa fecha".into());
-    }
-    Ok(Tasas { bcv, usdt })
+async fn tasas_del_dia(fecha: String) -> std::result::Result<Tasas, String> {
+    // ureq es bloqueante: si corre en el hilo de la interfaz, la app entera se
+    // congela mientras espera a dolarapi. Se ejecuta en un hilo de trabajo.
+    tauri::async_runtime::spawn_blocking(move || -> std::result::Result<Tasas, String> {
+        let f = fecha.replace('-', "/");
+        if f.trim().is_empty() {
+            return Err("falta la fecha".into());
+        }
+        let bcv = promedio(&format!(
+            "https://ve.dolarapi.com/v1/historicos/dolares/oficial/{}",
+            f
+        ));
+        let usdt = promedio(&format!(
+            "https://ve.dolarapi.com/v1/historicos/dolares/paralelo/{}",
+            f
+        ));
+        if bcv.is_none() && usdt.is_none() {
+            return Err("la API no devolvió datos para esa fecha".into());
+        }
+        Ok(Tasas { bcv, usdt })
+    })
+    .await
+    .map_err(|e| format!("tarea de tasas: {e}"))?
 }
 
 #[tauri::command]

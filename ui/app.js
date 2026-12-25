@@ -215,6 +215,10 @@ function trackingsPaquete(e){
   return out;
 }
 
+function esEnvioConsolidado(e){
+  return !!(e && ((e.trackingsConsolidados || []).length || fuentesConsolidadas(e.id).length));
+}
+
 function normalizarBusqueda(s){
   return String(s == null ? '' : s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 }
@@ -269,6 +273,126 @@ function quitarEnvioConsolidado(src, dst){
   src.archivado = false;
   recalcularTrackingsConsolidados(dst);
   return { ok: true, productos };
+}
+
+function valorMasComun(fuentes, campo, defecto){
+  const cuenta = new Map();
+  for (const e of fuentes){
+    const v = String(e[campo] || defecto).trim() || defecto;
+    cuenta.set(v, (cuenta.get(v) || 0) + 1);
+  }
+  let mejor = defecto, veces = -1;
+  for (const [v, n] of cuenta){ if (n > veces){ mejor = v; veces = n; } }
+  return mejor;
+}
+
+function crearEnvioConsolidado(fuentes){
+  const ids = new Set();
+  const lista = [];
+  for (const e of fuentes || []){
+    if (!e || ids.has(e.id)) continue;
+    ids.add(e.id); lista.push(e);
+  }
+  if (lista.length < 2) return { ok:false, error:'Necesitás al menos dos paquetes para consolidar' };
+  if (lista.some(e => e.eliminadoEn || e.archivado || e.consolidadoEn || esEnvioConsolidado(e))){
+    return { ok:false, error:'Solo se pueden consolidar paquetes individuales activos' };
+  }
+  const faltan = lista.filter(e => !e.fechaCasillero);
+  if (faltan.length) return { ok:false, faltan:faltan.map(e => e.code) };
+
+  const fechasPedido = lista.map(e => e.fechaPedido).filter(Boolean).sort();
+  const fechasCasillero = lista.map(e => e.fechaCasillero).filter(Boolean).sort();
+  const sumaCampo = campo => {
+    const valores = lista.map(e => num(e[campo])).filter(v => v > 0);
+    return valores.length ? Math.round(valores.reduce((a, b) => a + b, 0) * 1e6) / 1e6 : null;
+  };
+  const nuevo = {
+    id: newId(), code: nextEnvioCode(), tracking: '', guiaCasillero: '',
+    casillero: valorMasComun(lista, 'casillero', 'Sin registrar'),
+    tienda: valorMasComun(lista, 'tienda', 'Sin registrar'),
+    tipo: valorMasComun(lista, 'tipo', 'Sin definir'),
+    fechaPedido: fechasPedido[0] || '',
+    fechaCasillero: fechasCasillero[fechasCasillero.length - 1] || '',
+    fechaEnvio: '', fechaEntrega: '', fechaTasa: '',
+    peso: sumaCampo('peso'), volumen: sumaCampo('volumen'), volumenDetalle: null, costoUsd: sumaCampo('costoUsd'),
+    tasaBcv: null, tasaUsdt: null, notas: '', imagen: '',
+    prealertado: false, prealertaFecha: '', archivado: false, eliminadoEn: '',
+    productos: [], trackingsConsolidados: [], consolidadoEn: ''
+  };
+  state.envios.push(nuevo);
+  for (const src of lista){
+    consolidarEnvioEn(src, nuevo);
+    registrarHist(src.id, 'Consolidado en ' + nuevo.code);
+  }
+  registrarHist(nuevo.id, 'Envío consolidado creado con ' + lista.map(e => e.code).join(', '));
+  return { ok:true, envio:nuevo };
+}
+
+function avisoEsperaCasillero(faltan){
+  const div = document.createElement('div');
+  div.className = 'overlay';
+  div.innerHTML = `<div class="modal aviso-modal" role="alertdialog" aria-modal="true" aria-labelledby="waitTitle">
+    <h3 id="waitTitle">Todavía falta que lleguen al casillero</h3>
+    <p>Para consolidar, <b>todos</b> los paquetes tienen que haber llegado al casillero.</p>
+    <div class="wait-list">${faltan.map(c => `<span class="wait-code">${esc(c)}</span>`).join('')}</div>
+    <p class="wait-note">Cuando lleguen, poné su fecha en «Llegó al casillero». Después vas a poder consolidarlos.</p>
+    <div class="modal-actions"><button class="btn primary" data-wait-ok>Entendido</button></div>
+  </div>`;
+  document.body.appendChild(div);
+  const cerrar = () => div.remove();
+  div.addEventListener('click', ev => {
+    if (ev.target === div || ev.target.closest('[data-wait-ok]')) cerrar();
+  });
+  const ok = div.querySelector('[data-wait-ok]');
+  if (ok) setTimeout(() => ok.focus(), 30);
+}
+
+function confirmarCrearConsolidado(fuentes){
+  return new Promise(resolve => {
+    const div = document.createElement('div');
+    div.className = 'overlay';
+    div.innerHTML = `<div class="modal consolidar-confirm" role="dialog" aria-modal="true" aria-labelledby="consTitle">
+      <h3 id="consTitle">Crear envío consolidado</h3>
+      <p>Se creará un <b>nuevo envío consolidado</b> con estos ${fuentes.length} paquetes. Los originales quedarán archivados.</p>
+      <div class="confirm-list">${fuentes.map(e => `<span class="confirm-chip">${esc(e.code)}</span>`).join('')}</div>
+      <p class="wait-note">Se conservarán todos los trackings para buscar y revisar. Después podés quitar cualquier paquete del consolidado.</p>
+      <div class="modal-actions"><button class="btn" data-confirm-no>Cancelar</button><button class="btn primary" data-confirm-si>Crear consolidado</button></div>
+    </div>`;
+    let hecho = false;
+    const terminar = valor => { if (hecho) return; hecho = true; div.remove(); resolve(valor); };
+    div.addEventListener('click', ev => {
+      if (ev.target === div || ev.target.closest('[data-confirm-no]')) terminar(false);
+      else if (ev.target.closest('[data-confirm-si]')) terminar(true);
+    });
+    document.body.appendChild(div);
+    const si = div.querySelector('[data-confirm-si]');
+    if (si) setTimeout(() => si.focus(), 30);
+  });
+}
+
+/* Las consolidaciones válidas de 1.3.30 usaban uno de los paquetes como
+   contenedor. Al pasar al formato de envío consolidado nuevo, se deshacen una
+   sola vez (los productos originales de cada paquete siguen intactos). Las
+   consolidaciones de 1.3.29 no tienen esa información y no se tocan. */
+function revertirConsolidadosViejos(){
+  let revertidos = 0;
+  for (const e of state.envios){
+    if (e.eliminadoEn || e.consolidadoEn || !String(e.tracking || '').trim()) continue;
+    const fuentes = fuentesConsolidadas(e.id);
+    if (!fuentes.length) continue;
+    const marcas = fuentes.map(s => s.id + '::');
+    const copias = (e.productos || []).filter(p => marcas.some(m => String(p.id || '').startsWith(m)));
+    if (!copias.length) continue;
+    e.productos = (e.productos || []).filter(p => !marcas.some(m => String(p.id || '').startsWith(m)));
+    e.trackingsConsolidados = [];
+    for (const s of fuentes){
+      s.consolidadoEn = ''; s.archivado = false;
+      registrarHist(s.id, 'Devuelto a Envíos al actualizar el formato de consolidación');
+    }
+    registrarHist(e.id, 'Devuelto a Envíos al actualizar el formato de consolidación');
+    revertidos++;
+  }
+  return revertidos;
 }
 
 /* ------------------------- ajustes locales y utilidades ------------------------- */
@@ -543,6 +667,10 @@ function fechaConsultaTasa(fecha){
 function statusOf(e){
   if (e.fechaEntrega) return 'Recibido en VZLA';
   if (e.fechaEnvio) return 'En tránsito a VZLA';
+  if (esEnvioConsolidado(e)){
+    return (e.casillero || 'Sin registrar') === 'Sin registrar'
+      ? 'Sin casillero asignado' : 'En casillero';
+  }
   if ((e.casillero||'Sin registrar') === 'Sin registrar') return 'Sin casillero asignado';
   if (e.fechaCasillero) return 'En casillero';
   const d = daysBetween(dparse(e.fechaPedido), today());
@@ -971,6 +1099,11 @@ function hoyLocal(){
 }
 
 function accionRapida(e){
+  if (esEnvioConsolidado(e)){
+    if (statusOf(e) === 'En tránsito a VZLA')
+      return `<button class="qa" data-quick="entrega" data-id="${esc(e.id)}" title="Marcar hoy como recibido en VZLA">Marcar recibido</button>`;
+    return '';
+  }
   if (!e.fechaPedido) return '';
   if (!e.fechaCasillero)
     return `<button class="qa" data-quick="casillero" data-id="${esc(e.id)}" title="Marcar hoy como llegada al casillero">Marcar llegada</button>`;
@@ -995,10 +1128,14 @@ const HITOS_ENVIO = [
   ['fechaEnvio', 'Enviado a VZLA'],
   ['fechaEntrega', 'Recibido en VZLA']
 ];
+function hitosRecorrido(e){
+  if (esEnvioConsolidado(e)) return [['fechaEnvio', 'Enviado a VZLA'], ['fechaEntrega', 'Recibido en VZLA']];
+  return HITOS_ENVIO;
+}
 /* Etapa a resaltar: la próxima fecha pendiente. Si ya se recibió, no hay etapa actual. */
 function pasoActualRecorrido(e){
   if (e.fechaEntrega) return -1;
-  return HITOS_ENVIO.findIndex(([f]) => !e[f]);
+  return hitosRecorrido(e).findIndex(([f]) => !e[f]);
 }
 function recibido(e){ return RECIBIDOS.includes(statusOf(e)); }
 function thumbsHtml(e){
@@ -1007,15 +1144,33 @@ function thumbsHtml(e){
 }
 
 function ordHtml(e){
-  const pre = e.tracking && !recibido(e) ? preBadge(e) : '';
+  const esConsolidado = esEnvioConsolidado(e);
+  const pre = !esConsolidado && e.tracking && !recibido(e) ? preBadge(e) : '';
   return `<div class="ord-top">
       <b>${esc(e.code || e.id)}</b>
       <div class="ord-badges">
-        ${!e.tracking ? '<span class="trk none">sin tracking</span>' : pre}
+        ${esConsolidado ? '' : (!e.tracking ? '<span class="trk none">sin tracking</span>' : pre)}
       </div>
     </div>
     <span>${fmtDate(e.fechaPedido)}</span>
     ${pre}`;
+}
+
+function cTrkHtml(e){
+  const esConsolidado = esEnvioConsolidado(e);
+  const consoCant = trackingsPaquete(e).length;
+  const consoDest = e.consolidadoEn ? envioById(e.consolidadoEn) : null;
+  const valorTrk = esConsolidado
+    ? (e.guiaCasillero
+      ? `<span class="trk guia-consolidado" title="Guía del casillero: ${esc(e.guiaCasillero)}"><span class="guia-lbl">Guía del casillero</span>${esc(e.guiaCasillero)}</span>`
+      : `<span class="trk sin-guia" title="Este paquete consolidado todavía no tiene guía del casillero">Sin guía del casillero</span>`)
+    : (e.tracking
+      ? `<span class="trk" title="${esc(e.tracking)}">${esc(e.tracking)}</span>`
+      : `<span class="trk none">sin tracking</span>`);
+  return `${valorTrk}${e.tipo && e.tipo !== 'Sin definir'
+    ? `<span class="tipo">${TIPO_ICONS[e.tipo] || ''}${esc(e.tipo)}</span>` : ''}${esConsolidado
+    ? `<span class="consol-pill" title="Trackings del consolidado: ${esc(trackingsPaquete(e).join(' · '))}">Consolidado · ${consoCant}</span>` : ''}${e.consolidadoEn
+    ? `<span class="consol-pill archived" title="Sus productos y trackings están en ${esc(consoDest ? consoDest.code : 'otro envío')}">Consolidado en ${esc(consoDest ? consoDest.code : 'otro envío')}</span>` : ''}`;
 }
 
 function rowHtml(e){
@@ -1026,24 +1181,12 @@ function rowHtml(e){
   const isOpen = expanded.has(e.id);
   const isChk = checked.has(e.id);
   const diasB = dCard.n !== null ? (dCard.n + ' d') : '—';
-  const esConsolidado = (e.trackingsConsolidados || []).length > 0 || fuentesConsolidadas(e.id).length > 0;
-  const consoCant = trackingsPaquete(e).length;
-  const consoDest = e.consolidadoEn ? envioById(e.consolidadoEn) : null;
 
   return `<div class="row-card tone-${tone} ${isOpen?'open':''}" data-id="${esc(e.id)}">
     <div class="row-main">
       <div class="c-chk"><input type="checkbox" data-chk="${esc(e.id)}" ${isChk?'checked':''}></div>
       <div class="ord">${ordHtml(e)}</div>
-      <div class="c-trk">${esConsolidado
-        ? (e.guiaCasillero
-          ? `<span class="trk guia-consolidado" title="Guía del casillero: ${esc(e.guiaCasillero)}"><span class="guia-lbl">Guía del casillero</span>${esc(e.guiaCasillero)}</span>`
-          : `<span class="trk sin-guia" title="Este paquete consolidado todavía no tiene guía del casillero">Sin guía del casillero</span>`)
-        : (e.tracking
-          ? `<span class="trk" title="${esc(e.tracking)}">${esc(e.tracking)}</span>`
-          : `<span class="trk none">sin tracking</span>`)}${e.tipo && e.tipo !== 'Sin definir'
-        ? `<span class="tipo">${TIPO_ICONS[e.tipo] || ''}${esc(e.tipo)}</span>` : ''}${e.trackingsConsolidados && e.trackingsConsolidados.length
-        ? `<span class="consol-pill" title="Trackings del consolidado: ${esc(trackingsPaquete(e).join(' · '))}">Consolidado · ${consoCant}</span>` : ''}${e.consolidadoEn
-        ? `<span class="consol-pill archived" title="Sus productos y trackings están en ${esc(consoDest ? consoDest.code : 'otro envío')}">Consolidado en ${esc(consoDest ? consoDest.code : 'otro envío')}</span>` : ''}</div>
+      <div class="c-trk">${cTrkHtml(e)}</div>
       <div class="c-imgs">${thumbsHtml(e)}</div>
       <div class="cell c-cas${e.casillero?"":" cell-empty"}" title="${esc(e.casillero||'Sin registrar')}">${casilleroHtml(e.casillero)}</div>
       <div class="cell c-tie${e.tienda?"":" cell-empty"}" title="${esc(e.tienda||'Sin registrar')}">${marketplaceHtml(e.tienda)}</div>
@@ -1196,6 +1339,7 @@ function panelHtml(e){
   const consoDest = e.consolidadoEn ? envioById(e.consolidadoEn) : null;
   const fuentesConso = fuentesConsolidadas(e.id);
   const esConsolidado = (e.trackingsConsolidados || []).length > 0 || fuentesConso.length > 0;
+  const hitos = hitosRecorrido(e);
 
   return `<div class="panel-inner" data-panel="${esc(e.id)}">
     <div class="pblk">
@@ -1241,7 +1385,7 @@ function panelHtml(e){
     <div class="pblk">
       <h4>Recorrido</h4>
       <div class="recorrido" role="group" aria-label="Etapas del envío">
-        ${HITOS_ENVIO.map(([f, etiqueta], i) => `
+        ${hitos.map(([f, etiqueta], i) => `
           <div class="hito ${e[f] ? 'hecho' : ''} ${i === pasoActual ? 'actual' : ''}" data-hito="${f}"${i === pasoActual ? ' aria-current="step"' : ''}>
             <div class="hline"><i>${e[f] ? CHECK_ICON : i + 1}</i></div>
             <div class="hlbl">${etiqueta}</div>
@@ -1332,10 +1476,10 @@ function panelHtml(e){
     </div>
 
     <div class="p-actions">
-      ${(!e.tracking && !e.prealertado)
+      ${!esConsolidado ? ((!e.tracking && !e.prealertado)
         ? `<button class="btn sm" data-pre="${esc(e.id)}" disabled title="Añade el tracking para poder prealertar">Marcar prealerta</button>`
-        : `<button class="btn sm ${e.prealertado?'':'dark'}" data-pre="${esc(e.id)}">${e.prealertado ? 'Prealertado · quitar' : 'Marcar prealerta'}</button>`}
-      ${!e.consolidadoEn ? `<button class="btn sm" data-act="consolidar" data-id="${esc(e.id)}">Consolidar envíos</button>` : ''}
+        : `<button class="btn sm ${e.prealertado?'':'dark'}" data-pre="${esc(e.id)}">${e.prealertado ? 'Prealertado · quitar' : 'Marcar prealerta'}</button>`) : ''}
+      ${!esConsolidado && !e.consolidadoEn ? `<button class="btn sm" data-act="consolidar" data-id="${esc(e.id)}">Consolidar envíos</button>` : ''}
       <div style="flex:1"></div>
       <button class="btn sm" data-act="dup" data-id="${esc(e.id)}">Duplicar</button>
       <button class="btn sm danger" data-act="delenv" data-id="${esc(e.id)}">Eliminar envío</button>
@@ -2364,17 +2508,10 @@ function refreshRow(id){
       pill.className = 'pill st-pill ' + tone + (cambio ? ' bump' : '');
       if (cambio) setTimeout(() => pill.classList.remove('bump'), 260);
     }
-    const tech = card.querySelector('.type');
-    if (tech) tech.className = 'type ' + tone;
-
-    // el tracking se edita en el panel: reflejarlo en la fila sin redibujar
-    const trkEl = card.querySelector('.c-trk .trk');
-    if (trkEl){
-      const t = (e.tracking || '').trim();
-      trkEl.textContent = t || 'sin tracking';
-      trkEl.classList.toggle('none', !t);
-      if (t) trkEl.setAttribute('title', t); else trkEl.removeAttribute('title');
-    }
+    // La celda Tracking / Guía se rehace completa: en un consolidado debe
+    // seguir mostrando la guía y nunca reemplazarse por el tracking viejo.
+    const trkCell = card.querySelector('.c-trk');
+    if (trkCell) trkCell.innerHTML = cTrkHtml(e);
     // el código, la fecha y las insignias (sin tracking / prealerta) se rehacen
     const ordCell = card.querySelector('.ord');
     if (ordCell) ordCell.innerHTML = ordHtml(e);
@@ -2598,7 +2735,7 @@ document.addEventListener('click', ev => {
     refreshSheet();
     refreshRow(e.id);
     renderTabs();
-    if ((f === 'fechaCasillero' || f === 'fechaTasa') && !e.tasaBcv && !e.tasaUsdt) traerTasas(e.id, false);
+    if (f === 'fechaCasillero' && !e.tasaBcv && !e.tasaUsdt) traerTasas(e.id, false);
     ofrecerDeshacer('Fecha de hoy marcada', snap);
     return;
   }
@@ -2727,12 +2864,22 @@ document.addEventListener('click', ev => {
       if (!confirm('Este envío se consolidó con la versión 1.3.29, que no guardó qué productos le correspondían. Se quitará del consolidado y volverá a Envíos, pero sus productos quedarán en el consolidado. Después podés pasarlos con «Mover productos». ¿Continuar?')) return;
     }
     const snap = JSON.stringify(state);
+    const contenedorNuevo = !String(e.tracking || '').trim() && esEnvioConsolidado(e);
     const r = quitarEnvioConsolidado(src, e);
     if (!r.ok) return;
     registrarHist(src.id, 'Desconsolidado de ' + e.code);
     registrarHist(e.id, 'Paquete quitado del consolidado: ' + src.code);
-    save(); render(); refreshSheet();
-    ofrecerDeshacer(src.code + ' quitado del consolidado' + (r.productos ? ' · ' + r.productos + ' producto' + (r.productos === 1 ? '' : 's') + ' devuelto' + (r.productos === 1 ? '' : 's') : ''), snap);
+    const mensaje = src.code + ' quitado del consolidado' + (r.productos ? ' · ' + r.productos + ' producto' + (r.productos === 1 ? '' : 's') + ' devuelto' + (r.productos === 1 ? '' : 's') : '');
+    if (contenedorNuevo && !fuentesConsolidadas(e.id).length){
+      state.envios = state.envios.filter(x => x.id !== e.id);
+      expanded.delete(e.id); checked.delete(e.id);
+      if (sheetId === e.id) closeSheet();
+      save(); render();
+      ofrecerDeshacer(mensaje + ' · consolidado vacío eliminado', snap);
+    } else {
+      save(); render(); refreshSheet();
+      ofrecerDeshacer(mensaje, snap);
+    }
   } else if (kind === 'add' && e){
     e.productos.push({ id: nextProdId(), nombre:'', valor:null, cant:1, venta:null });
     registrarHist(id, 'Producto añadido');
@@ -2772,29 +2919,23 @@ document.addEventListener('click', ev => {
 
 armarPulsacionLarga();
 $('#bulkClear').addEventListener('click', () => { checked.clear(); modoSel = false; document.body.classList.remove('sel-mode'); renderRows(); });
-$('#bulkCons').addEventListener('click', () => {
+$('#bulkCons').addEventListener('click', async () => {
   if (checked.size < 2){ toast('Marca al menos dos envíos para consolidar'); return; }
   const seleccion = [...checked].map(x => envioById(x)).filter(Boolean);
-  if (seleccion.some(e => e.eliminadoEn || e.archivado || e.consolidadoEn)){
-    toast('Solo se pueden consolidar envíos activos que no estén ya dentro de otro consolidado');
+  if (seleccion.some(e => e.eliminadoEn || e.archivado || e.consolidadoEn || esEnvioConsolidado(e))){
+    toast('Solo se pueden consolidar paquetes individuales activos');
     return;
   }
-  const grupos = seleccion.filter(e => (e.trackingsConsolidados || []).length);
-  if (grupos.length > 1){ toast('Seleccioná un solo paquete consolidado, o varios envíos simples'); return; }
-  const dst = grupos[0] || seleccion[0];
-  const fuentes = seleccion.filter(e => e.id !== dst.id);
-  if (!fuentes.length){ toast('Marca al menos dos envíos para consolidar'); return; }
-  if (!confirm('¿Consolidar ' + seleccion.length + ' envíos en ' + dst.code + '?\n\nSe conservarán todos los trackings y los envíos originales quedarán archivados.')) return;
+  const faltan = seleccion.filter(e => !e.fechaCasillero).map(e => e.code);
+  if (faltan.length){ avisoEsperaCasillero(faltan); return; }
+  const confirmado = await confirmarCrearConsolidado(seleccion);
+  if (!confirmado) return;
   const snap = JSON.stringify(state);
-  const codigos = fuentes.map(e => e.code);
-  for (const src of fuentes){
-    consolidarEnvioEn(src, dst);
-    registrarHist(src.id, 'Consolidado dentro de ' + dst.code);
-  }
-  registrarHist(dst.id, 'Envíos consolidados: ' + codigos.join(', '));
+  const r = crearEnvioConsolidado(seleccion);
+  if (!r.ok){ toast(r.error || 'No se pudo consolidar'); return; }
   checked.clear(); modoSel = false; document.body.classList.remove('sel-mode');
-  save(); render(); openSheet(dst.id);
-  ofrecerDeshacer('Consolidados ' + seleccion.length + ' envíos en ' + dst.code, snap);
+  save(); render(); openSheet(r.envio.id);
+  ofrecerDeshacer('Consolidados ' + seleccion.length + ' paquetes en ' + r.envio.code, snap);
 });
 $('#bulkArch').addEventListener('click', () => {
   if (!checked.size) return;
@@ -2852,7 +2993,7 @@ document.addEventListener('input', ev => {
     if (f === 'fechaPedido' || f === 'fechaCasillero' || f === 'fechaEnvio' || f === 'fechaEntrega') renderTabs();
     paintRecorrido();
     // Al fijar la llegada al casillero se piden las tasas de ese día si faltan.
-    if ((f === 'fechaCasillero' || f === 'fechaTasa') && !e.tasaBcv && !e.tasaUsdt) traerTasas(e.id, false);
+    if (f === 'fechaCasillero' && !e.tasaBcv && !e.tasaUsdt) traerTasas(e.id, false);
   }
 });
 document.addEventListener('change', ev => {
@@ -2893,7 +3034,7 @@ document.addEventListener('change', ev => {
     save(); refreshRow(e.id);
     if (f === 'fechaPedido' || f === 'fechaCasillero' || f === 'fechaEnvio' || f === 'fechaEntrega') renderTabs();
     paintRecorrido();
-    if ((f === 'fechaCasillero' || f === 'fechaTasa') && inp.value && !e.tasaBcv && !e.tasaUsdt) traerTasas(e.id, false);
+    if (f === 'fechaCasillero' && inp.value && !e.tasaBcv && !e.tasaUsdt) traerTasas(e.id, false);
     return;
   }
   if (inp.dataset && inp.dataset.pf === 'venta'){
@@ -3234,27 +3375,29 @@ $('#qClear').addEventListener('click', () => {
 })();
 
 function abrirConsolidar(id){
-  const dst = envioById(id);
-  if (!dst) return;
-  const fuentes = enviosActivos().filter(e => e.id !== dst.id && !e.archivado && !e.consolidadoEn);
-  if (!fuentes.length){ toast('No hay otros envíos activos para consolidar'); return; }
+  const actual = envioById(id);
+  if (!actual) return;
+  if (esEnvioConsolidado(actual)){ toast('Este envío ya es un consolidado'); return; }
+  if (!actual.fechaCasillero){ avisoEsperaCasillero([actual.code]); return; }
+  const fuentes = enviosActivos().filter(e => e.id !== actual.id && !esEnvioConsolidado(e));
+  if (!fuentes.length){ toast('No hay otros paquetes individuales activos para consolidar'); return; }
   const elegidos = new Set();
   const div = document.createElement('div');
   div.className = 'overlay';
   div.innerHTML = `<div class="modal consol-modal" role="dialog" aria-modal="true" aria-label="Consolidar envíos">
     <h3>Consolidar envíos</h3>
-    <p>Elige los envíos que quieres unir a <b>${esc(dst.code)}</b>. Se incorporarán sus productos al paquete consolidado y se conservarán todos los números de tracking. Los envíos originales quedarán archivados.</p>
+    <p>Se creará un <b>nuevo envío consolidado</b> con <b>${esc(actual.code)}</b> y los paquetes que elijas. Todos deben haber llegado al casillero; los originales quedarán archivados.</p>
+    <div class="consol-base"><span><b>${esc(actual.code)}</b> · este envío</span><small>${esc(actual.tracking || 'Sin tracking')} · llegada ${fmtDate(actual.fechaCasillero)}</small></div>
     <div class="field"><label for="conBuscar">Buscar envío</label><input id="conBuscar" type="search" autocomplete="off" placeholder="Código, tracking, casillero, tienda o producto"></div>
     <div class="move-list consol-list" id="conList">${fuentes.map(e => {
       const cant = (e.productos || []).length;
-      const extra = (e.trackingsConsolidados || []).length ? ' +' + e.trackingsConsolidados.length : '';
       return `<label class="pick consol-pick" data-con-id="${esc(e.id)}">
         <input type="checkbox" data-con-pick="${esc(e.id)}">
-        <span><b class="ci-code">${esc(e.code)}</b><span class="ci-meta">${fmtDate(e.fechaPedido)} · ${cant} producto${cant === 1 ? '' : 's'} · ${esc(e.casillero || 'Sin registrar')}</span><small>${esc((e.tracking || 'Sin tracking') + extra)}</small></span>
+        <span><b class="ci-code">${esc(e.code)}</b><span class="ci-meta">${fmtDate(e.fechaPedido)} · ${cant} producto${cant === 1 ? '' : 's'} · ${esc(e.casillero || 'Sin registrar')}${e.fechaCasillero ? '' : ' · esperando llegada'}</span><small>${esc(e.tracking || 'Sin tracking')}</small></span>
       </label>`;
     }).join('')}</div>
     <div class="consol-empty" id="conEmpty" hidden>No hay envíos que coincidan con la búsqueda.</div>
-    <div class="modal-actions"><button class="btn" data-con-cancel>Cancelar</button><button class="btn primary" data-con-go disabled>Consolidar seleccionados</button></div>
+    <div class="modal-actions"><button class="btn" data-con-cancel>Cancelar</button><button class="btn primary" data-con-go disabled>Crear consolidado</button></div>
   </div>`;
   document.body.appendChild(div);
   const inp = div.querySelector('#conBuscar');
@@ -3280,17 +3423,15 @@ function abrirConsolidar(id){
   div.addEventListener('click', ev => {
     if (ev.target === div || ev.target.closest('[data-con-cancel]')){ div.remove(); return; }
     if (!ev.target.closest('[data-con-go]')) return;
-    const lista = [...elegidos].map(x => envioById(x)).filter(Boolean);
-    if (!lista.length){ toast('Marca al menos un envío'); return; }
+    const lista = [actual, ...[...elegidos].map(x => envioById(x)).filter(Boolean)];
+    if (lista.length < 2){ toast('Marca al menos un envío'); return; }
+    const faltan = lista.filter(e => !e.fechaCasillero).map(e => e.code);
+    if (faltan.length){ avisoEsperaCasillero(faltan); return; }
     const snap = JSON.stringify(state);
-    const codigos = lista.map(x => x.code);
-    for (const src of lista){
-      consolidarEnvioEn(src, dst);
-      registrarHist(src.id, 'Consolidado dentro de ' + dst.code);
-    }
-    registrarHist(dst.id, (codigos.length === 1 ? 'Envío consolidado: ' : 'Envíos consolidados: ') + codigos.join(', '));
-    div.remove(); save(); render(); refreshSheet();
-    ofrecerDeshacer(codigos.length + (codigos.length === 1 ? ' envío consolidado en ' : ' envíos consolidados en ') + dst.code, snap);
+    const r = crearEnvioConsolidado(lista);
+    if (!r.ok){ toast(r.error || 'No se pudo consolidar'); return; }
+    div.remove(); save(); render(); openSheet(r.envio.id);
+    ofrecerDeshacer('Consolidados ' + lista.length + ' paquetes en ' + r.envio.code, snap);
   });
   filtro();
   setTimeout(() => { if (inp) inp.focus(); }, 30);
@@ -3299,14 +3440,14 @@ function abrirConsolidar(id){
 function moverProducto(key){
   const src = envioById(String(key).split(':')[0]);
   if (!src || !src.productos || !src.productos.length) return;
-  const destinos = enviosActivos().filter(e => e.id !== src.id && !e.archivado && !e.consolidadoEn);
+  const destinos = enviosActivos().filter(e => e.id !== src.id && !esEnvioConsolidado(e));
   if (!destinos.length){ toast('No hay otro envío al que moverlo'); return; }
   let marcados = new Set([Number(String(key).split(':')[1])]);
   let antesConsolidar = new Set(marcados);
   const div = document.createElement('div');
   div.className = 'overlay';
   div.innerHTML = '<div class="modal move-modal"><h3>Mover productos</h3>' +
-    '<p>Marca los que quieras pasar, busca el envío de destino y elige si querés mantener el tracking de origen como parte de un consolidado.</p>' +
+    '<p>Marca los que quieras pasar, busca el envío de destino y elegí si es un movimiento normal o si querés consolidar ambos paquetes en un envío nuevo.</p>' +
     '<div class="move-list">' +
       src.productos.map((p, i) =>
         '<label class="pick"><input type="checkbox" data-pick="' + i + '"' + (marcados.has(i) ? ' checked' : '') + '>' +
@@ -3318,7 +3459,7 @@ function moverProducto(key){
     '</select></div>' +
     '<div class="move-opts">' +
       '<label class="mv-opt"><input type="radio" name="mvModo" value="mover" checked><span><b>Mover sin consolidar</b><small>Solo cambia de envío los productos marcados. No toca los trackings.</small></span></label>' +
-      '<label class="mv-opt"><input type="radio" name="mvModo" value="consolidar"><span><b>Consolidar en el destino</b><small>Mueve todos los productos, conserva el tracking de origen en el destino y archiva este envío.</small></span></label>' +
+      '<label class="mv-opt"><input type="radio" name="mvModo" value="consolidar"><span><b>Consolidar (crear envío nuevo)</b><small>Agrupa este envío y el destino en un consolidado nuevo. Mueve todos los productos, conserva los trackings y archiva ambos originales.</small></span></label>' +
     '</div>' +
     '<div class="modal-actions"><button class="btn" data-move-cancel>Cancelar</button>' +
     '<button class="btn primary" data-move-go>Mover</button></div></div>';
@@ -3361,15 +3502,18 @@ function moverProducto(key){
     const dst = sel ? envioById(sel.value) : null;
     if (!dst){ toast('Elige un envío de destino'); return; }
     const modo = (div.querySelector('input[name="mvModo"]:checked') || {}).value || 'mover';
-    const snap = JSON.stringify(state);
     if (modo === 'consolidar'){
-      consolidarEnvioEn(src, dst);
-      registrarHist(src.id, 'Consolidado dentro de ' + dst.code);
-      registrarHist(dst.id, 'Envío consolidado: ' + src.code);
-      div.remove(); save(); render(); openSheet(dst.id);
-      ofrecerDeshacer('Envío ' + src.code + ' consolidado en ' + dst.code, snap);
+      if (esEnvioConsolidado(src)){ toast('Este envío ya es un consolidado; quitale paquetes en vez de volver a consolidarlo'); return; }
+      const faltan = [src, dst].filter(x => !x.fechaCasillero).map(x => x.code);
+      if (faltan.length){ avisoEsperaCasillero(faltan); return; }
+      const snap = JSON.stringify(state);
+      const r = crearEnvioConsolidado([src, dst]);
+      if (!r.ok){ toast(r.error || 'No se pudo consolidar'); return; }
+      div.remove(); save(); render(); openSheet(r.envio.id);
+      ofrecerDeshacer('Envíos ' + src.code + ' y ' + dst.code + ' consolidados en ' + r.envio.code, snap);
       return;
     }
+    const snap = JSON.stringify(state);
     const mover = src.productos.filter((p, i) => marcados.has(i));
     if (!mover.length){ toast('No hay productos marcados'); return; }
     src.productos = src.productos.filter((p, i) => !marcados.has(i));
@@ -4203,13 +4347,15 @@ async function boot(){
     if (!saved) { try { saved = await STORE.load(); } catch (e) { console.warn('load', e); } }
     // Sin datos guardados se empieza vacío: la app es para datos reales.
     state = normalize(saved || { envios: [], direcciones: [] });
-    if (migrarVolumenLocal()) save();
+    const revertidos = revertirConsolidadosViejos();
+    if (migrarVolumenLocal() || revertidos) save();
     invalidarFilas();
     purgarPapelera(true);
     try { pendingSync = localStorage.getItem('prealertapp.pending') === '1'; } catch (e) {}
     applyTheme(currentTheme());
     updateSyncBadge();
     render();
+    if (revertidos) setTimeout(() => toast('Se deshizo la consolidación anterior: sus paquetes volvieron a Envíos para usar el formato nuevo'), 700);
     programarAvisos();
     programarBackupAutomatico();
     setInterval(programarBackupAutomatico, 6 * 60 * 60 * 1000);
