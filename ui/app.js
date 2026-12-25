@@ -1510,6 +1510,9 @@ function panelHtml(e){
   const tipoMostrado = esIncluido && consoDest ? (consoDest.tipo || 'Sin definir') : (e.tipo || 'Sin definir');
   const casillerosDistintos = esConsolidado ? fuentesCasilleroDistinto(e) : [];
   const casilleroDistintoHijo = esIncluido && consoDest && (e.casillero || 'Sin registrar') !== (consoDest.casillero || 'Sin registrar');
+  const tituloProductos = esConsolidado
+    ? (prods.length === 1 ? 'Producto del consolidado' : 'Productos del consolidado')
+    : (prods.length === 1 ? 'Producto' : 'Productos');
 
   return `<div class="panel-inner" data-panel="${esc(e.id)}">
     <div class="pblk">
@@ -1601,39 +1604,20 @@ function panelHtml(e){
           </div>`;
         }).join('')}
       </div>
+      <div class="stats">
+        ${esConsolidado
+          ? `<div class="stat" title="${esc(fd.totTip)}"><b data-s="dTot">${fd.tot ?? '—'}</b><small data-s="dTotLbl">${esc(fd.totLbl)}</small></div>`
+          : `<div class="stat" title="${esc(fd.casTip)}"><b data-s="dCas">${fd.cas ?? '—'}</b><small data-s="dCasLbl">${esc(fd.casLbl)}</small></div>
+             <div class="stat" title="${esc(fd.espTip)}"><b data-s="dEsp">${fd.esp ?? '—'}</b><small data-s="dEspLbl">${esc(fd.espLbl)}</small></div>
+             <div class="stat" title="${esc(fd.totTip)}"><b data-s="dTot">${fd.tot ?? '—'}</b><small data-s="dTotLbl">${esc(fd.totLbl)}</small></div>`}
+      </div>
       ${esIncluido ? `<div class="consol-hint">Enviado a VZLA y Recibido en VZLA se toman del envío consolidado.</div>` : ''}
       <div class="aviso" data-warn></div>
     </div>
 
-    ${esIncluido ? '' : `<div class="pblk">
-      <h4>Costos</h4>
-      <div class="fields">
-        <div class="field"><label>Costo de envío ($ BCV)</label>
-          <input type="number" step="0.01" min="0" data-f="costoUsd" value="${e.costoUsd ?? ''}" placeholder="0.00"></div>
-        <div class="field"><label>Fecha de la tasa</label>
-          <input type="date" data-f="fechaTasa" value="${esc(e.fechaTasa || e.fechaCasillero || '')}"></div>
-        <div class="field"><label>Tasa BCV</label>
-          <input type="number" step="0.01" min="0" data-f="tasaBcv" value="${e.tasaBcv == null ? '' : num(e.tasaBcv).toFixed(2)}" placeholder="0.00"></div>
-        <div class="field"><label>Tasa USDT</label>
-          <input type="number" step="0.01" min="0" data-f="tasaUsdt" value="${e.tasaUsdt == null ? '' : num(e.tasaUsdt).toFixed(2)}" placeholder="0.00"></div>
-        <div class="field"><label>&nbsp;</label>
-          <button class="btn sm" data-act="traertas" data-id="${esc(e.id)}" title="Si la fecha cae sábado o domingo, se usan las tasas del lunes siguiente">Traer tasas del día</button></div>
-      </div>
-    </div>`}
-
-    <div class="stats">
-      ${esConsolidado
-        ? `<div class="stat" title="${esc(fd.totTip)}"><b data-s="dTot">${fd.tot ?? '—'}</b><small data-s="dTotLbl">${esc(fd.totLbl)}</small></div>`
-        : `<div class="stat" title="${esc(fd.casTip)}"><b data-s="dCas">${fd.cas ?? '—'}</b><small data-s="dCasLbl">${esc(fd.casLbl)}</small></div>
-           <div class="stat" title="${esc(fd.espTip)}"><b data-s="dEsp">${fd.esp ?? '—'}</b><small data-s="dEspLbl">${esc(fd.espLbl)}</small></div>
-           <div class="stat" title="${esc(fd.totTip)}"><b data-s="dTot">${fd.tot ?? '—'}</b><small data-s="dTotLbl">${esc(fd.totLbl)}</small></div>`}
-      ${esIncluido ? '' : `<div class="stat money"><b data-s="cBs">${cBs!==null?fmtBs(cBs):'—'}</b><small>Costo en bolívares</small></div>
-      <div class="stat money"><b data-s="cUsdt">${cU!==null?fmtUsd(cU):'—'}</b><small>Costo en USDT</small></div>`}
-    </div>
-
     <div class="sec">
       <div class="sec-h">
-        <h4>${esConsolidado ? 'Productos del consolidado' : (prods.length === 1 ? 'Producto' : 'Productos')}</h4>
+        <h4>${tituloProductos}</h4>
         <span class="sec-tools">
           ${esConsolidado ? `<span class="edit-hint">Se editan aquí o en su paquete incluido</span>` : ''}
           <button class="btn sm dark" data-act="add" data-id="${esc(e.id)}">+ Añadir</button>
@@ -1670,12 +1654,32 @@ function panelHtml(e){
         }).join('') : `<div style="padding:14px 2px;color:var(--faint);font-size:13px">Sin productos cargados.</div>`}
       </div>
       <div class="ptotal"><span>Total en productos (USDT)</span><b data-s="total">${fmtUsd(total)}</b></div>
-      ${esIncluido ? '' : `<div class="ptotal"><span>Total de envío (USDT)</span><b data-s="totalEnvio">${cU!==null ? fmtUsd(cU) : '—'}</b></div>
+    </div>
+
+    ${esIncluido ? '' : `<div class="pblk">
+      <h4>Costo de envío</h4>
+      <div class="fields">
+        <div class="field"><label>Costo de envío ($ BCV)</label>
+          <input type="number" step="0.01" min="0" data-f="costoUsd" value="${e.costoUsd ?? ''}" placeholder="0.00"></div>
+        <div class="field"><label>Fecha de la tasa</label>
+          <input type="date" data-f="fechaTasa" value="${esc(e.fechaTasa || e.fechaCasillero || '')}"></div>
+        <div class="field"><label>Tasa BCV</label>
+          <input type="number" step="0.01" min="0" data-f="tasaBcv" value="${e.tasaBcv == null ? '' : num(e.tasaBcv).toFixed(2)}" placeholder="0.00"></div>
+        <div class="field"><label>Tasa USDT</label>
+          <input type="number" step="0.01" min="0" data-f="tasaUsdt" value="${e.tasaUsdt == null ? '' : num(e.tasaUsdt).toFixed(2)}" placeholder="0.00"></div>
+        <div class="field"><label>&nbsp;</label>
+          <button class="btn sm" data-act="traertas" data-id="${esc(e.id)}" title="Si la fecha cae sábado o domingo, se usan las tasas del lunes siguiente">Traer tasas del día</button></div>
+      </div>
+      <div class="stats">
+        <div class="stat money"><b data-s="cBs">${cBs!==null?fmtBs(cBs):'—'}</b><small>Costo en bolívares</small></div>
+        <div class="stat money"><b data-s="cUsdt">${cU!==null?fmtUsd(cU):'—'}</b><small>Costo en USDT</small></div>
+      </div>
+      <div class="ptotal-nota">Envío = <b data-s="porcEnvio">${fmtPct(porc)}</b> del valor de productos</div>
+      <div class="ptotal"><span>Total de envío (USDT)</span><b data-s="totalEnvio">${cU!==null ? fmtUsd(cU) : '—'}</b></div>
       <div class="ptotal"><span>Costo total real (productos + envío)</span><b data-s="totalReal">${fmtUsd(total + (cU || 0))}</b></div>
       <div class="ptotal"><span>Ganancia estimada (según venta)</span><b data-s="ganancia">${
         prods.some(p => num(p.venta) > 0) ? fmtUsd(gananciaEnvio(e)) : '—'}</b></div>
-      <div class="ptotal-nota">Envío = <b data-s="porcEnvio">${fmtPct(porc)}</b> del valor de productos</div>`}
-    </div>
+    </div>`}
 
     ${historialCfg.visible !== false ? `<div class="sec">
       <div class="sec-h"><h4>Historial</h4></div>
@@ -3817,13 +3821,30 @@ let atrasRaf = 0;
 let atrasLimpiezaTimer = null;
 let atrasDir = 1;             // 1 = desde borde izquierdo, -1 = desde borde derecho
 let atrasUsarPuente = false;  // true si el puente nativo responde por frame
+
+function crearPreviaConsolidado(padre){
+  const previa = document.createElement('aside');
+  previa.className = 'sheet atras-previa';
+  previa.setAttribute('aria-hidden', 'true');
+  previa.setAttribute('inert', '');
+  const st = statusOf(padre), tone = STATUS[st] || 'gray';
+  previa.innerHTML = `<div class="sheet-head">
+    <div class="sheet-id"><b>${esc(padre.code || padre.id)}</b><span class="pill st-pill ${tone}">${estadoPillHtml(st, tone)}</span></div>
+    <div class="sheet-tools"><button type="button" class="btn sm" tabindex="-1">Guardar</button><button type="button" class="btn sm plain" tabindex="-1" aria-hidden="true">✕</button></div>
+  </div>
+  <div class="sheet-scroll">${panelHtml(padre)}</div>`;
+  return previa;
+}
+
 function atrasInicioGesto(){
   clearTimeout(atrasLimpiezaTimer);
   if (atrasRaf){ cancelAnimationFrame(atrasRaf); atrasRaf = 0; }
+  if (atrasGesto && atrasGesto.previa) atrasGesto.previa.remove();
+  document.querySelectorAll('.sheet.atras-previa').forEach(x => x.remove());
   if (atrasGesto) atrasRestaurar(atrasGesto);
   document.documentElement.classList.remove('atras-saliendo');
   atrasGesto = null;
-  const hoja = document.querySelector('.sheet');
+  const hoja = document.getElementById('sheet');
   const vol = document.querySelector('.vol-overlay');
   const filtros = document.querySelector('.filtros-overlay.on');
   const buscar = document.querySelector('.search-mini');
@@ -3836,8 +3857,16 @@ function atrasInicioGesto(){
     atrasGesto = { tipo:'vol', el: filtros, modal,
       baseModal: modal ? getComputedStyle(modal).transform : 'none' };
   } else if (sheetId && hoja){
+    // Al volver de un paquete incluido, detrás debe verse la ficha de su
+    // consolidado (la pantalla anterior real), no la lista principal.
+    let previa = null;
+    const padre = sheetBackId ? envioById(sheetBackId) : null;
+    if (padre){
+      previa = crearPreviaConsolidado(padre);
+      hoja.parentNode.insertBefore(previa, hoja);
+    }
     atrasGesto = { tipo:'hoja', el: hoja, bg: document.querySelector('.sheet-bg'),
-      base: getComputedStyle(hoja).transform };
+      base: getComputedStyle(hoja).transform, previa };
   } else if (document.body.classList.contains('buscar-abierto') && buscar){
     atrasGesto = { tipo:'buscar', el: buscar,
       base: getComputedStyle(buscar).transform };
@@ -3878,7 +3907,7 @@ function atrasAplicar(p){
   const x = atrasDir * p * (window.innerWidth + 40);
   if (g.tipo === 'hoja'){
     g.el.style.transform = 'translateX(' + x + 'px)' + (g.base && g.base !== 'none' ? ' ' + g.base : '');
-    if (g.bg) g.bg.style.opacity = String(Math.max(0, 1 - p));
+    if (g.bg && !g.previa) g.bg.style.opacity = String(Math.max(0, 1 - p));
   } else if (g.tipo === 'vol'){
     g.el.style.opacity = String(Math.max(0, 1 - p * 0.85));
     if (g.modal) g.modal.style.transform = 'translateX(' + x + 'px)' +
@@ -3952,6 +3981,7 @@ function atrasLimpiarGesto(){
   const g = atrasGesto;
   atrasGesto = null;
   atrasRestaurar(g);
+  if (g && g.previa) g.previa.remove();
   document.documentElement.classList.remove('atras-arrastrando','atras-saliendo');
 }
 function atrasCancelaGesto(){
