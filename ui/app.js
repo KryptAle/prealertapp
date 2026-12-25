@@ -115,6 +115,7 @@ let query = '';
 const expanded = new Set();
 const checked = new Set();
 let sheetId = null;
+let sheetBackId = null;
 let pasteTarget = null;
 let modoSel = false;
 let pressTimer = null;
@@ -226,7 +227,7 @@ function normalizarBusqueda(s){
 function textoBusquedaEnvio(e){
   return normalizarBusqueda([
     e.id, e.code, e.tracking, ...(e.trackingsConsolidados || []),
-    e.guiaCasillero, e.casillero, e.tienda, e.tipo, e.notas,
+    e.guiaCasillero, e.casillero, ...tiendasDeEnvio(e), e.tipo, e.notas,
     ...(e.productos || []).map(p => p.nombre)
   ].join(' '));
 }
@@ -268,6 +269,27 @@ function faltanLlegadaConsolidado(e){
   return fuentesConsolidadas(e.id).filter(s => !s.fechaCasillero);
 }
 
+function fuentesCasilleroDistinto(e){
+  if (!esEnvioConsolidado(e)) return [];
+  const propio = e.casillero || 'Sin registrar';
+  return fuentesConsolidadas(e.id).filter(s => (s.casillero || 'Sin registrar') !== propio);
+}
+
+function cambiarCasilleroConsolidado(e, valor){
+  if (!e) return false;
+  if (esEnvioConsolidado(e)){
+    e.casillero = valor;
+    for (const s of fuentesConsolidadas(e.id)) s.casillero = valor;
+    return true;
+  }
+  if (!e.consolidadoEn) return false;
+  const dst = envioById(e.consolidadoEn);
+  if (!dst) return false;
+  dst.casillero = valor;
+  for (const s of fuentesConsolidadas(dst.id)) s.casillero = valor;
+  return true;
+}
+
 function recalcularTrackingsConsolidados(dst){
   const vistos = new Set();
   const propio = String(dst.tracking || '').trim();
@@ -307,7 +329,7 @@ function reconciliarConsolidados(){
     const fuentes = fuentesConsolidadas(dst.id);
     if (!fuentes.length) continue;
     const firmaFuente = s => [s.tipo || '', s.fechaEnvio || '', s.fechaEntrega || '', s.costoUsd ?? null, s.tasaBcv ?? null, s.tasaUsdt ?? null, s.fechaTasa || ''];
-    const antes = JSON.stringify([dst.productos || [], dst.fechaPedido || '', dst.fechaCasillero || '', dst.trackingsConsolidados || [], fuentes.map(firmaFuente)]);
+    const antes = JSON.stringify([dst.productos || [], dst.fechaPedido || '', dst.fechaCasillero || '', dst.tienda || '', dst.trackingsConsolidados || [], fuentes.map(firmaFuente)]);
     const productos = [];
     for (const src of fuentes){
       for (const p of src.productos || []){
@@ -327,8 +349,11 @@ function reconciliarConsolidados(){
     // conserva como referencia interna (orden y reportes), sin mostrarse.
     dst.fechaPedido = fuentes.map(e => e.fechaPedido).filter(Boolean).sort()[0] || '';
     dst.fechaCasillero = '';
+    // El marketplace es de cada paquete individual; un consolidado no tiene
+    // una tienda general propia.
+    dst.tienda = '';
     recalcularTrackingsConsolidados(dst);
-    if (antes !== JSON.stringify([dst.productos, dst.fechaPedido, dst.fechaCasillero, dst.trackingsConsolidados, fuentes.map(firmaFuente)])) cambios++;
+    if (antes !== JSON.stringify([dst.productos, dst.fechaPedido, dst.fechaCasillero, dst.tienda, dst.trackingsConsolidados, fuentes.map(firmaFuente)])) cambios++;
   }
   return cambios;
 }
@@ -375,7 +400,7 @@ function crearEnvioConsolidado(fuentes){
   const nuevo = {
     id: newId(), code: nextEnvioCode(), tracking: '', guiaCasillero: '',
     casillero: valorMasComun(lista, 'casillero', 'Sin registrar'),
-    tienda: valorMasComun(lista, 'tienda', 'Sin registrar'),
+    tienda: '',
     tipo: valorMasComun(lista, 'tipo', 'Sin definir'),
     fechaPedido: fechasPedido[0] || '', fechaCasillero: '',
     fechaEnvio: '', fechaEntrega: '', fechaTasa: '',
@@ -889,6 +914,13 @@ function marketplaceHtml(valor){
     : esc(p.nombre);
 }
 
+function tiendasDeEnvio(e){
+  const lista = esEnvioConsolidado(e)
+    ? fuentesConsolidadas(e.id).map(s => s.tienda || 'Sin registrar')
+    : [e.tienda || 'Sin registrar'];
+  return [...new Set(lista)];
+}
+
 function casilleroNombres(){
   const deDir = (state.direcciones || [])
     .filter(d => d && d.nombre)
@@ -1111,7 +1143,7 @@ function visible(){
     else if (e.archivado) return false;
     if (!tabMatch(e, tab)) return false;
     if (fCasillero && (e.casillero||'Sin registrar') !== fCasillero) return false;
-    if (fTienda && (e.tienda||'Sin registrar') !== fTienda) return false;
+    if (fTienda && !tiendasDeEnvio(e).includes(fTienda)) return false;
     if (!pasaFiltros(e)) return false;
     if (!q) return true;
     return textoBusquedaEnvio(e).includes(normalizarBusqueda(q));
@@ -1309,6 +1341,10 @@ function rowHtml(e){
   const isOpen = expanded.has(e.id);
   const isChk = checked.has(e.id);
   const diasB = dCard.n !== null ? (dCard.n + ' d') : '—';
+  const tiendas = tiendasDeEnvio(e);
+  const tiendaResumen = esEnvioConsolidado(e) && tiendas.length > 1
+    ? `<b class="tie-n">${tiendas.length} tiendas</b>`
+    : marketplaceHtml(tiendas[0] || 'Sin registrar');
 
   return `<div class="row-card tone-${tone} ${isOpen?'open':''}" data-id="${esc(e.id)}">
     <div class="row-main">
@@ -1317,7 +1353,7 @@ function rowHtml(e){
       <div class="c-trk">${cTrkHtml(e)}</div>
       <div class="c-imgs">${thumbsHtml(e)}</div>
       <div class="cell c-cas${e.casillero?"":" cell-empty"}" title="${esc(e.casillero||'Sin registrar')}">${casilleroHtml(e.casillero)}</div>
-      <div class="cell c-tie${e.tienda?"":" cell-empty"}" title="${esc(e.tienda||'Sin registrar')}">${marketplaceHtml(e.tienda)}</div>
+      <div class="cell c-tie${tiendas.length?"":" cell-empty"}" title="${esc(tiendas.join(' · ') || 'Sin registrar')}">${tiendaResumen}</div>
         <div class="c-est"><span class="pill st-pill ${tone}" data-cell="estado">${estadoPillHtml(st, tone)}</span>${accionRapida(e)}</div>
       <div class="pkg c-paq"><b data-cell="prods">${prods} producto${prods===1?'':'s'}</b><span data-cell="valor">${fmtUsd(valorEnvio(e))}</span><span class="pkg-pct" data-cell="pctEnvio" title="Costo de envío (USDT) y porcentaje del valor de los productos">${esc(textoEnvioCorto(e))}</span></div>
       <div class="dias c-dia" title="${esc(dCard.tip)}"><b data-cell="dias">${diasB}</b><span data-cell="diasLbl">${esc(dCard.label)}</span></div>
@@ -1472,6 +1508,8 @@ function panelHtml(e){
   const consolidadoVinculado = esConsolidadoVinculado(e);
   const esIncluido = !!e.consolidadoEn;
   const tipoMostrado = esIncluido && consoDest ? (consoDest.tipo || 'Sin definir') : (e.tipo || 'Sin definir');
+  const casillerosDistintos = esConsolidado ? fuentesCasilleroDistinto(e) : [];
+  const casilleroDistintoHijo = esIncluido && consoDest && (e.casillero || 'Sin registrar') !== (consoDest.casillero || 'Sin registrar');
 
   return `<div class="panel-inner" data-panel="${esc(e.id)}">
     <div class="pblk">
@@ -1481,10 +1519,21 @@ function panelHtml(e){
         <p>Puedes seguir editando el consolidado. Cuando lleguen, coloca la fecha en «Llegó al casillero» dentro de cada paquete pendiente.</p>
         <div class="wait-list consol-wait-list">${faltanLlegada.map(s => `<button type="button" class="wait-code" data-act="editar-consolidado" data-id="${esc(s.id)}" title="Abrir ${esc(s.code)}">${esc(s.code)}</button>`).join('')}</div>
       </div>` : ''}
+      ${casillerosDistintos.length ? `<div class="consol-wait" role="alert">
+        <b>Casillero distinto en paquetes incluidos</b>
+        <p>El consolidado usa <b>${esc(e.casillero || 'Sin registrar')}</b>. Cambia el casillero aquí o en un paquete incluido para igualarlos en todos.</p>
+        <div class="wait-list consol-wait-list">${casillerosDistintos.map(s => `<button type="button" class="wait-code" data-act="editar-consolidado" data-id="${esc(s.id)}" title="Abrir ${esc(s.code)}">${esc(s.code)} · ${esc(s.casillero || 'Sin registrar')}</button>`).join('')}</div>
+        <button type="button" class="btn sm" style="margin-top:8px" data-act="igualar-casillero" data-id="${esc(e.id)}">Aplicar el casillero del consolidado a todos</button>
+      </div>` : ''}
       ${e.consolidadoEn ? `<div class="consol-box enlazado">
         <div class="consol-box-h"><b>Incluido en el envío consolidado ${esc(consoDest ? consoDest.code : '')}</b></div>
-        <div class="consol-hint">Edita aquí el tracking, la llegada, los productos y las notas. El tipo de envío, las fechas de salida y recibo, y los costos se controlan desde el consolidado.</div>
+        <div class="consol-hint">Edita aquí el tracking, el marketplace, tu guía del casillero, la llegada, los productos y las notas. El casillero se comparte con el consolidado; el tipo, las fechas de salida y recibo, y los costos se controlan allí.</div>
         <button type="button" class="btn sm" data-act="volver-consolidado" data-id="${esc(e.consolidadoEn)}">← Volver al consolidado</button>
+      </div>` : ''}
+      ${casilleroDistintoHijo ? `<div class="consol-wait" role="alert">
+        <b>Casillero distinto</b>
+        <p>Este paquete usa <b>${esc(e.casillero || 'Sin registrar')}</b>, pero el consolidado usa <b>${esc(consoDest.casillero || 'Sin registrar')}</b>. Cambia el casillero aquí o en el consolidado; se igualará en todos los paquetes incluidos.</p>
+        <button type="button" class="btn sm" style="margin-top:8px" data-act="igualar-casillero" data-id="${esc(e.consolidadoEn)}">Usar el casillero del consolidado</button>
       </div>` : ''}
       ${esConsolidado ? `<div class="consol-box">
         <div class="consol-box-h"><b>Paquetes consolidados</b><span>${fuentesConso.length} paquete${fuentesConso.length === 1 ? '' : 's'} · ${consoTrackings.length} tracking${consoTrackings.length === 1 ? '' : 's'}</span></div>
@@ -1494,12 +1543,14 @@ function panelHtml(e){
           ${fuentesConso.map(s => {
             const sst = statusOf(s), stone = STATUS[sst] || 'gray';
             const scnt = (s.productos || []).length;
+            const distinto = (s.casillero || 'Sin registrar') !== (e.casillero || 'Sin registrar');
             return `<div class="consol-fuente">
               <div class="consol-pk">
                 <div class="consol-pk-top"><b>${esc(s.code)}</b><span class="pill st-pill ${stone} consol-pk-pill">${estadoPillHtml(sst, stone)}</span></div>
                 <small class="consol-pk-trk">${esc(trackingsPaquete(s).join(' · ') || 'Sin tracking')}</small>
                 <small class="consol-pk-meta">${fmtDate(s.fechaPedido)} · ${scnt} producto${scnt === 1 ? '' : 's'} · ${fmtUsd(valorEnvio(s))}</small>
                 <small class="consol-pk-meta">${esc(s.casillero || 'Sin registrar')} · ${esc(s.tienda || 'Sin registrar')}</small>
+                ${distinto ? `<small class="consol-pk-warn">Casillero distinto al del consolidado</small>` : ''}
                 <small class="consol-pk-meta">${s.fechaCasillero ? 'Llegó al casillero ' + fmtDate(s.fechaCasillero) : 'Aún no ha llegado al casillero'}</small>
               </div>
               <span class="consol-acciones">
@@ -1518,8 +1569,8 @@ function panelHtml(e){
           <input class="mono" data-f="guiaCasillero" value="${esc(e.guiaCasillero||'')}" placeholder="Número de guía del casillero" spellcheck="false" autocomplete="off"></div>
         <div class="field"><label>Casillero</label>
           <select data-f="casillero">${casilleroOpciones(e.casillero).map(c => `<option ${c===e.casillero?'selected':''}>${esc(c)}</option>`).join('')}</select></div>
-        <div class="field"><label>Marketplace</label>
-          <select data-f="tienda">${marketplaceOpciones(e.tienda).map(c => `<option ${c===e.tienda?'selected':''}>${esc(c)}</option>`).join('')}</select></div>
+        ${esConsolidado ? '' : `<div class="field"><label>Marketplace</label>
+          <select data-f="tienda">${marketplaceOpciones(e.tienda).map(c => `<option ${c===e.tienda?'selected':''}>${esc(c)}</option>`).join('')}</select></div>`}
         <div class="field"><label>Tipo de envío</label>
           <select data-f="tipo"${esIncluido ? ' disabled aria-disabled="true" title="Se define en el envío consolidado"' : ''}>${TIPOS.map(c => `<option ${c===tipoMostrado?'selected':''}>${esc(c)}</option>`).join('')}</select></div>
         <div class="field"><label>Peso (kg)</label>
@@ -1530,6 +1581,7 @@ function panelHtml(e){
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
           </button></div>
       </div>
+      ${esConsolidado ? `<div class="consol-hint">Peso y volumen se suman de los paquetes como estimación. Puedes cambiarlos por los valores reales.</div>` : ''}
     </div>
 
     <div class="pblk">
@@ -1941,7 +1993,7 @@ function resumenDatos(lista){
     const cm = byCas[kc] || (byCas[kc] = { n:0, valor:0, flete:0, dias:[] });
     cm.n++; cm.valor += valorEnvio(e); cm.flete += (costoUsdt(e) || 0);
     const dc = diasCasillero(e); if (dc != null) cm.dias.push(dc);
-    const km = e.tienda || 'Sin registrar';
+    const km = esEnvioConsolidado(e) ? (tiendasDeEnvio(e).join(' + ') || 'Sin registrar') : (e.tienda || 'Sin registrar');
     const mm = byMk[km] || (byMk[km] = { n:0, valor:0, flete:0 });
     mm.n++; mm.valor += valorEnvio(e); mm.flete += (costoUsdt(e) || 0);
     const st = statusOf(e); byEstado[st] = (byEstado[st] || 0) + 1;
@@ -2303,7 +2355,7 @@ function generarCsvReporte(desde, hasta){
     const hayVenta = (e.productos || []).some(p => num(p.venta) > 0);
     const prods = (e.productos || []).map((p, i) => `${p.nombre || 'Producto'} x${num(p.cant) || 1} valor ${num(p.valor).toFixed(2)} flete ${num(rep[i]).toFixed(2)}` + (num(p.venta) > 0 ? ` venta ${num(p.venta).toFixed(2)}` : '')).join(' | ');
     const fila = [
-      e.code || e.id, e.tracking || '', e.guiaCasillero || '', statusOf(e), e.casillero || '', e.tienda || '', e.tipo || '',
+      e.code || e.id, e.tracking || '', e.guiaCasillero || '', statusOf(e), e.casillero || '', tiendasDeEnvio(e).join(' + '), e.tipo || '',
       e.fechaPedido || '', e.fechaCasillero || '', e.fechaEnvio || '', e.fechaEntrega || '',
       e.peso ?? '', e.volumen ?? '', valorEnvio(e).toFixed(2),
       num(e.costoUsd).toFixed(2), costoUsdt(e) == null ? '' : costoUsdt(e).toFixed(2),
@@ -2558,7 +2610,7 @@ function marketplaceOpciones(actual){
 }
 
 function valoresMarketplace(){
-  const usados = enviosActivos().map(e => e.tienda || 'Sin registrar');
+  const usados = enviosActivos().flatMap(e => tiendasDeEnvio(e));
   return [...new Set(usados.concat(marketplaceOpciones('').filter(v => v !== 'Otra')))].sort((a,b) => a.localeCompare(b));
 }
 
@@ -2760,10 +2812,11 @@ function updateSheetPill(e){
   });
 }
 
-function openSheet(id){
+function openSheet(id, volverA){
   const e = envioById(id);
   if (!e) return;
   sheetId = id;
+  sheetBackId = volverA || null;
   expanded.clear(); expanded.add(id);
   pasteTarget = null;
   hidePrev();
@@ -2784,6 +2837,7 @@ function openSheet(id){
 function closeSheet(){
   if (!sheetId) return;
   sheetId = null;
+  sheetBackId = null;
   expanded.clear();
   pasteTarget = null;
   document.body.classList.remove('sheet-open');
@@ -2792,6 +2846,17 @@ function closeSheet(){
   const body = document.getElementById('sheetBody');
   if (body) body.innerHTML = '';
   renderRows();
+}
+
+function volverAtrasHoja(){
+  if (sheetId && sheetBackId && envioById(sheetBackId)){
+    const anterior = sheetBackId;
+    sheetBackId = null;
+    openSheet(anterior);
+    return true;
+  }
+  closeSheet();
+  return false;
 }
 
 function refreshSheet(){
@@ -3022,10 +3087,19 @@ document.addEventListener('click', async ev => {
   const kind = act.dataset.act;
   const id = act.dataset.id;
   const e = envioById(id);
-  if ((kind === 'editar-consolidado' || kind === 'volver-consolidado') && e){
+  if (kind === 'editar-consolidado' && e){
+    const desde = sheetId && esEnvioConsolidado(envioById(sheetId)) ? sheetId : null;
+    openSheet(e.id, desde);
+  } else if (kind === 'volver-consolidado' && e){
     openSheet(e.id);
   } else if (kind === 'consolidar' && e){
     abrirConsolidar(e.id);
+  } else if (kind === 'igualar-casillero' && e){
+    if (!fuentesCasilleroDistinto(e).length) return;
+    cambiarCasilleroConsolidado(e, e.casillero || 'Sin registrar');
+    registrarHist(e.id, 'Casillero aplicado a todos los paquetes incluidos: ' + (e.casillero || 'Sin registrar'));
+    save(); renderRows(); refreshSheet();
+    toast('Casillero aplicado a todos los paquetes incluidos');
   } else if (kind === 'desconsolidar' && e){
     const src = envioById(act.dataset.src);
     if (!src || src.consolidadoEn !== e.id) return;
@@ -3244,6 +3318,16 @@ document.addEventListener('change', ev => {
     const e = envioById(panel.dataset.panel); if (!e) return;
     if (e.consolidadoEn && inp.dataset.f === 'tipo'){
       inp.value = e.tipo || 'Sin definir';
+      return;
+    }
+    if (inp.dataset.f === 'casillero' && (esEnvioConsolidado(e) || e.consolidadoEn)){
+      const old = e.casillero;
+      if (String(old || '') === String(inp.value || '')) return;
+      const dst = esEnvioConsolidado(e) ? e : envioById(e.consolidadoEn);
+      cambiarCasilleroConsolidado(e, inp.value);
+      registrarHist(dst ? dst.id : e.id, 'Casillero: ' + (inp.value || '—'));
+      save(); renderRows(); refreshSheet(); renderTabs();
+      toast('Casillero actualizado en todo el consolidado');
       return;
     }
     const old = e[inp.dataset.f];
@@ -3908,7 +3992,7 @@ window.__marcarAtrasNativo = marcarAtrasNativo;
 window.__atrasAndroid = function(){
   if (document.querySelector('.filtros-overlay.on')){ cerrarFiltrosMovil(); return 'seleccion'; }
   if (document.querySelector('.vol-overlay')){ cerrarVolModal(); return 'seleccion'; }
-  if (sheetId){ closeSheet(); return 'seleccion'; }
+  if (sheetId){ volverAtrasHoja(); return 'seleccion'; }
   if (document.body.classList.contains('buscar-abierto')){ cerrarBusqueda(); return 'seleccion'; }
   if (checked.size || modoSel){
     checked.clear(); modoSel = false; renderRows();
@@ -3927,7 +4011,7 @@ document.addEventListener('keydown', ev => {
   const ctrl = ev.ctrlKey || ev.metaKey;
   if (ev.key === 'Escape' && document.querySelector('.filtros-overlay.on')){ cerrarFiltrosMovil(); return; }
   if (ev.key === 'Escape' && document.querySelector('.vol-overlay')){ cerrarVolModal(); return; }
-  if (ev.key === 'Escape' && sheetId){ closeSheet(); return; }
+  if (ev.key === 'Escape' && sheetId){ volverAtrasHoja(); return; }
   if (ev.key === 'Escape' && document.body.classList.contains('buscar-abierto')){
     cerrarBusqueda();
     return;
