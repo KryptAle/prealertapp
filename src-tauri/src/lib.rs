@@ -66,14 +66,12 @@ extern "system" {
 /// color personalizado se ignora y queda el modo oscuro normal.
 #[cfg(windows)]
 fn pintar_barra_ventana(window: &tauri::WebviewWindow) {
-    use tauri::raw_window_handle::{HasWindowHandle, RawWindowHandle};
     const DWMWA_USE_IMMERSIVE_DARK_MODE: u32 = 20;
     const DWMWA_BORDER_COLOR: u32 = 34;
     const DWMWA_CAPTION_COLOR: u32 = 35;
     const DWMWA_TEXT_COLOR: u32 = 36;
-    let Ok(handle) = window.window_handle() else { return; };
-    let RawWindowHandle::Win32(h) = handle.as_raw() else { return; };
-    let hwnd = h.hwnd.get();
+    let Ok(hwnd) = window.hwnd() else { return; };
+    let hwnd = hwnd.0 as isize;
     // COLORREF es 0x00BBGGRR. Fondo ciruela, texto crema y borde oro suave.
     let caption: u32 = 0x521E3A;
     let text: u32 = 0xD6F4FF;
