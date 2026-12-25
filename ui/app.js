@@ -235,6 +235,39 @@ function fuentesConsolidadas(dstId){
   return state.envios.filter(e => !e.eliminadoEn && e.consolidadoEn === dstId);
 }
 
+function esConsolidadoVinculado(e){
+  return esEnvioConsolidado(e) && !String(e.tracking || '').trim() && fuentesConsolidadas(e.id).length > 0;
+}
+
+/* Devuelve el paquete incluido y el producto original que corresponde a una
+   fila de la lista agregada del consolidado (id = paquete::producto). */
+function fuenteDeProductoConsolidado(dst, p){
+  const id = String((p && p.id) || '');
+  const sep = id.indexOf('::');
+  if (sep < 1) return null;
+  const src = envioById(id.slice(0, sep));
+  if (!src || src.consolidadoEn !== dst.id) return null;
+  const pid = id.slice(sep + 2);
+  const i = (src.productos || []).findIndex(x => String(x.id || '') === pid);
+  return i >= 0 ? { e: src, i } : null;
+}
+
+function productoEditable(e, i){
+  const p = e && e.productos ? e.productos[i] : null;
+  if (!p) return null;
+  if (!esEnvioConsolidado(e)) return { e, i, p };
+  const ref = fuenteDeProductoConsolidado(e, p);
+  if (ref) return { e: ref.e, i: ref.i, p: ref.e.productos[ref.i] };
+  // Consolidaciones viejas (1.3.29) sin vínculo con los productos originales:
+  // se conservan editables directamente sobre el contenedor.
+  return { e, i, p };
+}
+
+function faltanLlegadaConsolidado(e){
+  if (!esEnvioConsolidado(e)) return [];
+  return fuentesConsolidadas(e.id).filter(s => !s.fechaCasillero);
+}
+
 function recalcularTrackingsConsolidados(dst){
   const vistos = new Set();
   const propio = String(dst.tracking || '').trim();
@@ -326,9 +359,6 @@ function crearEnvioConsolidado(fuentes){
   if (lista.some(e => e.eliminadoEn || e.archivado || e.consolidadoEn || esEnvioConsolidado(e))){
     return { ok:false, error:'Solo se pueden consolidar paquetes individuales activos' };
   }
-  const faltan = lista.filter(e => !e.fechaCasillero);
-  if (faltan.length) return { ok:false, faltan:faltan.map(e => e.code) };
-
   const fechasPedido = lista.map(e => e.fechaPedido).filter(Boolean).sort();
   const sumaCampo = campo => {
     const valores = lista.map(e => num(e[campo])).filter(v => v > 0);
@@ -355,32 +385,13 @@ function crearEnvioConsolidado(fuentes){
   return { ok:true, envio:nuevo };
 }
 
-function avisoEsperaCasillero(faltan){
-  const div = document.createElement('div');
-  div.className = 'overlay';
-  div.innerHTML = `<div class="modal aviso-modal" role="alertdialog" aria-modal="true" aria-labelledby="waitTitle">
-    <h3 id="waitTitle">Todavía falta que lleguen al casillero</h3>
-    <p>Para consolidar, <b>todos</b> los paquetes tienen que haber llegado al casillero.</p>
-    <div class="wait-list">${faltan.map(c => `<span class="wait-code">${esc(c)}</span>`).join('')}</div>
-    <p class="wait-note">Cuando lleguen, coloca su fecha en «Llegó al casillero». Después podrás consolidarlos.</p>
-    <div class="modal-actions"><button class="btn primary" data-wait-ok>Entendido</button></div>
-  </div>`;
-  document.body.appendChild(div);
-  const cerrar = () => div.remove();
-  div.addEventListener('click', ev => {
-    if (ev.target === div || ev.target.closest('[data-wait-ok]')) cerrar();
-  });
-  const ok = div.querySelector('[data-wait-ok]');
-  if (ok) setTimeout(() => ok.focus(), 30);
-}
-
 function confirmarCrearConsolidado(fuentes){
   return new Promise(resolve => {
     const div = document.createElement('div');
     div.className = 'overlay';
     div.innerHTML = `<div class="modal consolidar-confirm" role="dialog" aria-modal="true" aria-labelledby="consTitle">
       <h3 id="consTitle">Crear envío consolidado</h3>
-      <p>Se creará un <b>nuevo envío consolidado</b> con estos ${fuentes.length} paquetes. Los originales quedarán archivados.</p>
+      <p>Se creará un <b>nuevo envío consolidado</b> con estos ${fuentes.length} paquetes. Los originales quedarán incluidos en el nuevo consolidado.</p>
       <div class="confirm-list">${fuentes.map(e => `<span class="confirm-chip">${esc(e.code)}</span>`).join('')}</div>
       <p class="wait-note">Se conservarán todos los trackings para buscar y revisar. Después puedes quitar cualquier paquete del consolidado.</p>
       <div class="modal-actions"><button class="btn" data-confirm-no>Cancelar</button><button class="btn primary" data-confirm-si>Crear consolidado</button></div>
@@ -429,6 +440,35 @@ function confirmarAccion(mensaje, opciones){
   });
 }
 
+/* Para añadir un producto desde la lista agregada del consolidado hay que
+   saber a cuál de los paquetes incluidos pertenece. */
+function elegirPaqueteParaAgregar(dst){
+  const fuentes = fuentesConsolidadas(dst.id);
+  if (!fuentes.length) return Promise.resolve(null);
+  if (fuentes.length === 1) return Promise.resolve(fuentes[0]);
+  return new Promise(resolve => {
+    const div = document.createElement('div');
+    div.className = 'overlay';
+    div.innerHTML = `<div class="modal add-consol-modal" role="dialog" aria-modal="true" aria-labelledby="addPkgTitle">
+      <h3 id="addPkgTitle">Añadir producto al consolidado</h3>
+      <p>¿A qué paquete incluido pertenece el producto nuevo?</p>
+      <div class="add-pkg-list">${fuentes.map(s => `<button type="button" class="add-pkg" data-add-pkg="${esc(s.id)}"><b>${esc(s.code)}</b><small>${esc(trackingsPaquete(s).join(' · ') || 'Sin tracking')}</small></button>`).join('')}</div>
+      <div class="modal-actions"><button type="button" class="btn" data-add-pkg-cancel>Cancelar</button></div>
+    </div>`;
+    let hecho = false;
+    const fin = valor => { if (hecho) return; hecho = true; div.remove(); resolve(valor); };
+    div.addEventListener('click', ev => {
+      if (ev.target === div || ev.target.closest('[data-add-pkg-cancel]')){ fin(null); return; }
+      const b = ev.target.closest('[data-add-pkg]'); if (!b) return;
+      const s = envioById(b.dataset.addPkg);
+      fin(s && s.consolidadoEn === dst.id ? s : null);
+    });
+    document.body.appendChild(div);
+    const primero = div.querySelector('.add-pkg');
+    if (primero) setTimeout(() => primero.focus(), 30);
+  });
+}
+
 /* Las consolidaciones válidas de 1.3.30 usaban uno de los paquetes como
    contenedor. Al pasar al formato de envío consolidado nuevo, se deshacen una
    sola vez (los productos originales de cada paquete siguen intactos). Las
@@ -471,6 +511,7 @@ let historialCfg = (() => {
   if (c && Object.prototype.hasOwnProperty.call(c, 'activo')) return { visible: c.activo !== false };
   return { visible: true };
 })();
+let duplicarCfg = cfgGet('prealertapp.duplicar', false) === true;
 const SYNC_POLL_OPCIONES = [3, 5, 10, 15, 30, 60, 120, 300];
 let syncPollCfg = Number(cfgGet('prealertapp.syncPoll', 3));
 if (!SYNC_POLL_OPCIONES.includes(syncPollCfg)) syncPollCfg = 3;
@@ -732,8 +773,8 @@ function statusOf(e){
   if (e.fechaEntrega) return 'Recibido en VZLA';
   if (e.fechaEnvio) return 'En tránsito a VZLA';
   if (esEnvioConsolidado(e)){
-    return (e.casillero || 'Sin registrar') === 'Sin registrar'
-      ? 'Sin casillero asignado' : 'En casillero';
+    if ((e.casillero || 'Sin registrar') === 'Sin registrar') return 'Sin casillero asignado';
+    return faltanLlegadaConsolidado(e).length ? 'En tránsito al casillero' : 'En casillero';
   }
   if ((e.casillero||'Sin registrar') === 'Sin registrar') return 'Sin casillero asignado';
   if (e.fechaCasillero) return 'En casillero';
@@ -923,6 +964,10 @@ function currentTheme(){ try { return localStorage.getItem(THEME_KEY) || 'dark';
 function applyTheme(t){
   document.documentElement.setAttribute('data-theme', t);
   try { localStorage.setItem(THEME_KEY, t); } catch(e) {}
+  // La barra de título nativa sigue al tema elegido (Windows/Linux).
+  if (TAURI){
+    try { Promise.resolve(TAURI.invoke('set_window_theme', { theme: t })).catch(() => {}); } catch(e) {}
+  }
   const b = $('#themeBtn');
   if (b){ b.innerHTML = t === 'dark' ? ICON_SUN : ICON_MOON; b.title = t === 'dark' ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'; }
   document.querySelectorAll('[data-theme-set]').forEach(x => x.classList.toggle('dark', x.dataset.themeSet === t));
@@ -959,8 +1004,8 @@ function productAt(key){
   const parts = String(key).split(':');
   const e = envioById(parts[0]);
   if (!e || !e.productos) return null;
-  const p = e.productos[Number(parts[1])];
-  return p ? { e, p } : null;
+  const hit = productoEditable(e, Number(parts[1]));
+  return hit ? { e: hit.e, p: hit.p, i: hit.i } : null;
 }
 function leerComoDataUrl(file){
   return new Promise((resolve, reject) => {
@@ -1415,29 +1460,45 @@ function panelHtml(e){
   const fuentesConso = fuentesConsolidadas(e.id);
   const esConsolidado = (e.trackingsConsolidados || []).length > 0 || fuentesConso.length > 0;
   const hitos = hitosRecorrido(e);
+  const faltanLlegada = esConsolidado ? faltanLlegadaConsolidado(e) : [];
+  const consolidadoVinculado = esConsolidadoVinculado(e);
 
   return `<div class="panel-inner" data-panel="${esc(e.id)}">
     <div class="pblk">
       <h4>${esConsolidado ? 'Envío consolidado' : 'Paquete'} <span class="pill st-pill ${tone} p-pill" data-pill-paquete>${estadoPillHtml(st, tone)}</span></h4>
+      ${faltanLlegada.length ? `<div class="consol-wait" role="status">
+        <b>Todavía falta que lleguen al casillero</b>
+        <p>Puedes seguir editando el consolidado. Cuando lleguen, coloca la fecha en «Llegó al casillero» dentro de cada paquete pendiente.</p>
+        <div class="wait-list consol-wait-list">${faltanLlegada.map(s => `<button type="button" class="wait-code" data-act="editar-consolidado" data-id="${esc(s.id)}" title="Abrir ${esc(s.code)}">${esc(s.code)}</button>`).join('')}</div>
+      </div>` : ''}
       ${e.consolidadoEn ? `<div class="consol-box enlazado">
         <div class="consol-box-h"><b>Incluido en el envío consolidado ${esc(consoDest ? consoDest.code : '')}</b></div>
         <div class="consol-hint">Edita aquí este paquete. Los cambios en sus productos o tracking se reflejan automáticamente en el consolidado.</div>
         <button type="button" class="btn sm" data-act="volver-consolidado" data-id="${esc(e.consolidadoEn)}">← Volver al consolidado</button>
       </div>` : ''}
       ${esConsolidado ? `<div class="consol-box">
-        <div class="consol-box-h"><b>Paquete consolidado</b><span>${consoTrackings.length} tracking${consoTrackings.length === 1 ? '' : 's'}</span></div>
+        <div class="consol-box-h"><b>Paquetes consolidados</b><span>${fuentesConso.length} paquete${fuentesConso.length === 1 ? '' : 's'} · ${consoTrackings.length} tracking${consoTrackings.length === 1 ? '' : 's'}</span></div>
         <div class="consol-chips">${consoTrackings.map(t => `<span class="consol-chip"><code>${esc(t)}</code></span>`).join('')}</div>
         ${fuentesConso.length ? `<div class="consol-fuentes">
           <div class="consol-subh">Paquetes incluidos</div>
-          ${fuentesConso.map(s => `<div class="consol-fuente">
-            <span><b>${esc(s.code)}</b><small>${esc(trackingsPaquete(s).join(' · ') || 'Sin tracking')} · ${(s.productos || []).length} producto${(s.productos || []).length === 1 ? '' : 's'}</small></span>
-            <span class="consol-acciones">
-              <button type="button" class="btn sm" data-act="editar-consolidado" data-id="${esc(s.id)}" title="Editar este paquete incluido">Editar</button>
-              <button type="button" class="btn sm" data-act="desconsolidar" data-id="${esc(e.id)}" data-src="${esc(s.id)}" title="Quitar este paquete de la consolidación">Quitar</button>
-            </span>
-          </div>`).join('')}
+          ${fuentesConso.map(s => {
+            const sst = statusOf(s), stone = STATUS[sst] || 'gray';
+            const scnt = (s.productos || []).length;
+            return `<div class="consol-fuente">
+              <div class="consol-pk">
+                <div class="consol-pk-top"><b>${esc(s.code)}</b><span class="pill st-pill ${stone} consol-pk-pill">${estadoPillHtml(sst, stone)}</span></div>
+                <small class="consol-pk-trk">${esc(trackingsPaquete(s).join(' · ') || 'Sin tracking')}</small>
+                <small class="consol-pk-meta">${fmtDate(s.fechaPedido)} · ${scnt} producto${scnt === 1 ? '' : 's'} · ${fmtUsd(valorEnvio(s))}</small>
+                <small class="consol-pk-meta">${esc(s.casillero || 'Sin registrar')} · ${esc(s.tienda || 'Sin registrar')} · ${esc(s.tipo || 'Sin definir')}</small>
+                <small class="consol-pk-meta">${s.fechaCasillero ? 'Llegó al casillero ' + fmtDate(s.fechaCasillero) : 'Aún no ha llegado al casillero'}</small>
+              </div>
+              <span class="consol-acciones">
+                <button type="button" class="btn sm" data-act="editar-consolidado" data-id="${esc(s.id)}" title="Editar este paquete incluido">Editar</button>
+                <button type="button" class="btn sm" data-act="desconsolidar" data-id="${esc(e.id)}" data-src="${esc(s.id)}" title="Quitar este paquete de la consolidación">Quitar</button>
+              </span>
+            </div>`;
+          }).join('')}
         </div>` : ''}
-        <div class="consol-hint">Se conservan los trackings de todos los paquetes consolidados.</div>
       </div>` : ''}
       <div class="fields">
         ${!esConsolidado ? `<div class="field f-wide"><label>Tracking</label>
@@ -1506,35 +1567,38 @@ function panelHtml(e){
     <div class="sec">
       <div class="sec-h">
         <h4>${esConsolidado ? 'Productos del consolidado' : (prods.length === 1 ? 'Producto' : 'Productos')}</h4>
-        ${esConsolidado
-          ? `<span class="ro-hint">Se editan en cada paquete incluido</span>`
-          : `<button class="btn sm dark" data-act="add" data-id="${esc(e.id)}">+ Añadir</button>`}
+        <span class="sec-tools">
+          ${esConsolidado ? `<span class="edit-hint">Se editan aquí o en su paquete incluido</span>` : ''}
+          <button class="btn sm dark" data-act="add" data-id="${esc(e.id)}">+ Añadir</button>
+        </span>
       </div>
       <div class="ph"><span></span><span>Descripción</span><span>USDT</span><span></span></div>
       <div data-prods="${esc(e.id)}">
         ${prods.length ? prods.map((p,i) => {
           const key = e.id + ':' + i;
+          const origenP = esConsolidado ? fuenteDeProductoConsolidado(e, p) : null;
           return `
-          <div class="prod ${esConsolidado ? 'ro' : ''}" data-pi="${i}">
-            <div class="pthumb ${!esConsolidado && pasteTarget===key?'armed':''}" ${esConsolidado ? '' : `data-img="${esc(key)}" tabindex="0"`} title="${esConsolidado ? 'La imagen se edita en el paquete incluido' : 'Clic aquí y pega con Ctrl+V'}">
+          <div class="prod" data-pi="${i}">
+            <div class="pthumb ${pasteTarget===key?'armed':''}" data-img="${esc(key)}" tabindex="0" title="Clic aquí y pega con Ctrl+V">
               ${p.imagen ? `<img src="${p.imagen}" alt="" loading="lazy" decoding="async">` : `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>`}
             </div>
-            <input data-pf="nombre" value="${esc(p.nombre||'')}" placeholder="Nombre del producto" ${esConsolidado ? 'readonly tabindex="-1"' : ''}>
-            <input class="num" data-pf="valor" type="number" step="0.01" min="0" value="${p.valor ?? ''}" placeholder="0.00" ${esConsolidado ? 'readonly tabindex="-1"' : ''}>
-            <button class="del" data-move="${esc(key)}" title="Mover a otro envío" ${esConsolidado ? 'disabled' : ''}>
+            <input data-pf="nombre" value="${esc(p.nombre||'')}" placeholder="Nombre del producto">
+            <input class="num" data-pf="valor" type="number" step="0.01" min="0" value="${p.valor ?? ''}" placeholder="0.00">
+            <button class="del" data-move="${esc(key)}" title="Mover a otro envío">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h13"/><path d="m13 6 6 6-6 6"/></svg>
         </button>
-        <button class="del" data-act="delprod" data-id="${esc(e.id)}" data-del="${i}" title="Quitar" ${esConsolidado ? 'disabled' : ''}>
+        <button class="del" data-act="delprod" data-id="${esc(e.id)}" data-del="${i}" title="Quitar">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
             </button>
             <div class="prod-meta">
               <label>Venta unit. (USDT)
-                <input class="num" data-pf="venta" type="number" step="0.01" min="0" value="${p.venta ?? ''}" placeholder="0.00" ${esConsolidado ? 'readonly tabindex="-1"' : ''}>
+                <input class="num" data-pf="venta" type="number" step="0.01" min="0" value="${p.venta ?? ''}" placeholder="0.00">
               </label>
               <span>Flete: <b data-pc="flete">—</b></span>
               <span>Costo real: <b data-pc="costo">—</b></span>
               <span>Ganancia: <b data-pc="gan">—</b></span>
             </div>
+            ${origenP ? `<div class="prod-track"><span class="pt-code">${esc(origenP.e.code)}</span><span>Tracking: <b>${esc(trackingsPaquete(origenP.e).join(' · ') || 'Sin tracking')}</b></span></div>` : ''}
           </div>`;
         }).join('') : `<div style="padding:14px 2px;color:var(--faint);font-size:13px">Sin productos cargados.</div>`}
       </div>
@@ -1564,8 +1628,8 @@ function panelHtml(e){
         : `<button class="btn sm ${e.prealertado?'':'dark'}" data-pre="${esc(e.id)}">${e.prealertado ? 'Prealertado · quitar' : 'Marcar prealerta'}</button>`) : ''}
       ${!esConsolidado && !e.consolidadoEn ? `<button class="btn sm" data-act="consolidar" data-id="${esc(e.id)}">Consolidar envíos</button>` : ''}
       <div style="flex:1"></div>
-      ${!e.consolidadoEn ? `<button class="btn sm" data-act="dup" data-id="${esc(e.id)}">Duplicar</button>
-      <button class="btn sm danger" data-act="delenv" data-id="${esc(e.id)}">Eliminar envío</button>` : ''}
+      ${duplicarCfg && !e.consolidadoEn ? `<button class="btn sm" data-act="dup" data-id="${esc(e.id)}">Duplicar</button>` : ''}
+      ${!e.consolidadoEn ? `<button class="btn sm danger" data-act="delenv" data-id="${esc(e.id)}">Eliminar envío</button>` : ''}
     </div>
   </div>`;
 }
@@ -1996,6 +2060,7 @@ function pintarAjustes(){
   val('bkCada', backupCfg.cadaDias || 1);
   val('papDias', papeleraCfg.dias);
   chk('histOn', historialCfg.visible !== false);
+  chk('dupOn', duplicarCfg);
   val('sy_poll', String(syncPollCfg));
   val('umbRetraso', umbralesCfg.retraso);
   val('umbAtasco', umbralesCfg.atasco);
@@ -2973,16 +3038,31 @@ document.addEventListener('click', async ev => {
       ofrecerDeshacer(mensaje, snap);
     }
   } else if (kind === 'add' && e){
-    e.productos.push({ id: nextProdId(), nombre:'', valor:null, cant:1, venta:null });
+    const nuevoProducto = { id: nextProdId(), nombre:'', valor:null, cant:1, venta:null };
+    if (esEnvioConsolidado(e) && esConsolidadoVinculado(e)){
+      const fuente = await elegirPaqueteParaAgregar(e);
+      if (!fuente) return;
+      fuente.productos.push(nuevoProducto);
+      registrarHist(fuente.id, 'Producto añadido desde ' + e.code);
+      save(); renderRows(); refreshSheet(); refreshRow(id);
+      const idx = (e.productos || []).findIndex(p => p.id === fuente.id + '::' + nuevoProducto.id);
+      const inp = idx >= 0 ? document.querySelector(`[data-prods="${CSS.escape(id)}"] [data-pi="${idx}"] input[data-pf="nombre"]`) : null;
+      if (inp) inp.focus();
+      return;
+    }
+    e.productos.push(nuevoProducto);
     registrarHist(id, 'Producto añadido');
     save(); renderRows(); refreshSheet(); refreshRow(id);
     const inputs = document.querySelectorAll(`[data-prods="${CSS.escape(id)}"] input[data-pf="nombre"]`);
     if (inputs.length) inputs[inputs.length-1].focus();
   } else if (kind === 'delprod' && e){
     const snap = JSON.stringify(state);
-    const quitado = e.productos[Number(act.dataset.del)];
-    e.productos.splice(Number(act.dataset.del), 1);
-    registrarHist(id, 'Producto quitado' + (quitado && quitado.nombre ? ': ' + quitado.nombre : ''));
+    const objetivo = productoEditable(e, Number(act.dataset.del));
+    if (!objetivo){ toast('No pude ubicar el producto original'); return; }
+    const quitado = objetivo.e.productos[objetivo.i];
+    objetivo.e.productos.splice(objetivo.i, 1);
+    registrarHist(objetivo.e.id, 'Producto quitado' + (quitado && quitado.nombre ? ': ' + quitado.nombre : ''));
+    if (objetivo.e.id !== id) registrarHist(id, 'Producto quitado del consolidado' + (quitado && quitado.nombre ? ': ' + quitado.nombre : ''));
     save(); renderRows(); refreshSheet(); refreshRow(id);
     ofrecerDeshacer('Producto quitado', snap);
   } else if (kind === 'dup' && e){
@@ -3018,8 +3098,6 @@ $('#bulkCons').addEventListener('click', async () => {
     toast('Solo se pueden consolidar paquetes individuales activos');
     return;
   }
-  const faltan = seleccion.filter(e => !e.fechaCasillero).map(e => e.code);
-  if (faltan.length){ avisoEsperaCasillero(faltan); return; }
   const confirmado = await confirmarCrearConsolidado(seleccion);
   if (!confirmado) return;
   const snap = JSON.stringify(state);
@@ -3064,10 +3142,11 @@ document.addEventListener('input', ev => {
 
   const pf = inp.dataset.pf;
   if (pf){
-    if (esEnvioConsolidado(e)) return;
     const prodRow = inp.closest('[data-pi]');
     const i = Number(prodRow.dataset.pi);
-    e.productos[i][pf] = inp.type === 'number' ? (inp.value === '' ? null : num(inp.value)) : inp.value;
+    const objetivo = productoEditable(e, i);
+    if (!objetivo){ toast('No pude ubicar el producto original'); return; }
+    objetivo.e.productos[objetivo.i][pf] = inp.type === 'number' ? (inp.value === '' ? null : num(inp.value)) : inp.value;
     save(); refreshRow(id); return;
   }
   const f = inp.dataset.f;
@@ -3468,7 +3547,6 @@ function abrirConsolidar(id){
   const actual = envioById(id);
   if (!actual) return;
   if (esEnvioConsolidado(actual)){ toast('Este envío ya es un consolidado'); return; }
-  if (!actual.fechaCasillero){ avisoEsperaCasillero([actual.code]); return; }
   const fuentes = enviosActivos().filter(e => e.id !== actual.id && !esEnvioConsolidado(e));
   if (!fuentes.length){ toast('No hay otros paquetes individuales activos para consolidar'); return; }
   const elegidos = new Set();
@@ -3476,7 +3554,7 @@ function abrirConsolidar(id){
   div.className = 'overlay';
   div.innerHTML = `<div class="modal consol-modal" role="dialog" aria-modal="true" aria-label="Consolidar envíos">
     <h3>Consolidar envíos</h3>
-    <p>Se creará un <b>nuevo envío consolidado</b> con <b>${esc(actual.code)}</b> y los paquetes que elijas. Todos deben haber llegado al casillero; los originales quedarán archivados.</p>
+    <p>Se creará un <b>nuevo envío consolidado</b> con <b>${esc(actual.code)}</b> y los paquetes que elijas. Los originales quedarán incluidos en él. Puedes consolidar aunque todavía no hayan llegado al casillero: el consolidado te mostrará el aviso.</p>
     <div class="consol-base"><span><b>${esc(actual.code)}</b> · este envío</span><small>${esc(actual.tracking || 'Sin tracking')} · llegada ${fmtDate(actual.fechaCasillero)}</small></div>
     <div class="field"><label for="conBuscar">Buscar envío</label><input id="conBuscar" type="search" autocomplete="off" placeholder="Código, tracking, casillero, tienda o producto"></div>
     <div class="move-list consol-list" id="conList">${fuentes.map(e => {
@@ -3515,8 +3593,6 @@ function abrirConsolidar(id){
     if (!ev.target.closest('[data-con-go]')) return;
     const lista = [actual, ...[...elegidos].map(x => envioById(x)).filter(Boolean)];
     if (lista.length < 2){ toast('Marca al menos un envío'); return; }
-    const faltan = lista.filter(e => !e.fechaCasillero).map(e => e.code);
-    if (faltan.length){ avisoEsperaCasillero(faltan); return; }
     const snap = JSON.stringify(state);
     const r = crearEnvioConsolidado(lista);
     if (!r.ok){ toast(r.error || 'No se pudo consolidar'); return; }
@@ -3528,16 +3604,24 @@ function abrirConsolidar(id){
 }
 
 function moverProducto(key){
+  const partesOrigen = String(key).split(':');
+  const contenedor = envioById(partesOrigen[0]);
+  if (contenedor && esEnvioConsolidado(contenedor)){
+    const ref = productoEditable(contenedor, Number(partesOrigen[1]));
+    if (!ref) return;
+    key = ref.e.id + ':' + ref.i;
+  }
   const src = envioById(String(key).split(':')[0]);
   if (!src || !src.productos || !src.productos.length) return;
   const destinos = enviosActivos().filter(e => e.id !== src.id && !esEnvioConsolidado(e));
   if (!destinos.length){ toast('No hay otro envío al que moverlo'); return; }
+  const puedeConsolidar = !src.consolidadoEn;
   let marcados = new Set([Number(String(key).split(':')[1])]);
   let antesConsolidar = new Set(marcados);
   const div = document.createElement('div');
   div.className = 'overlay';
   div.innerHTML = '<div class="modal move-modal"><h3>Mover productos</h3>' +
-    '<p>Marca los que quieras pasar, busca el envío de destino y elige si es un movimiento normal o si quieres consolidar ambos paquetes en un envío nuevo.</p>' +
+    '<p>' + (puedeConsolidar ? 'Marca los que quieras pasar, busca el envío de destino y elige si es un movimiento normal o si quieres consolidar ambos paquetes en un envío nuevo.' : 'Marca los que quieras pasar y busca el envío de destino. El paquete pertenece a un consolidado, así que solo se mueven los productos marcados.') + '</p>' +
     '<div class="move-list">' +
       src.productos.map((p, i) =>
         '<label class="pick"><input type="checkbox" data-pick="' + i + '"' + (marcados.has(i) ? ' checked' : '') + '>' +
@@ -3549,7 +3633,7 @@ function moverProducto(key){
     '</select></div>' +
     '<div class="move-opts">' +
       '<label class="mv-opt"><input type="radio" name="mvModo" value="mover" checked><span><b>Mover sin consolidar</b><small>Solo cambia de envío los productos marcados. No toca los trackings.</small></span></label>' +
-      '<label class="mv-opt"><input type="radio" name="mvModo" value="consolidar"><span><b>Consolidar (crear envío nuevo)</b><small>Agrupa este envío y el destino en un consolidado nuevo. Mueve todos los productos, conserva los trackings y archiva ambos originales.</small></span></label>' +
+      (puedeConsolidar ? '<label class="mv-opt"><input type="radio" name="mvModo" value="consolidar"><span><b>Consolidar (crear envío nuevo)</b><small>Agrupa este envío y el destino en un consolidado nuevo. Mueve todos los productos y conserva los trackings.</small></span></label>' : '') +
     '</div>' +
     '<div class="modal-actions"><button class="btn" data-move-cancel>Cancelar</button>' +
     '<button class="btn primary" data-move-go>Mover</button></div></div>';
@@ -3594,8 +3678,6 @@ function moverProducto(key){
     const modo = (div.querySelector('input[name="mvModo"]:checked') || {}).value || 'mover';
     if (modo === 'consolidar'){
       if (esEnvioConsolidado(src)){ toast('Este envío ya es un consolidado; quitale paquetes en vez de volver a consolidarlo'); return; }
-      const faltan = [src, dst].filter(x => !x.fechaCasillero).map(x => x.code);
-      if (faltan.length){ avisoEsperaCasillero(faltan); return; }
       const snap = JSON.stringify(state);
       const r = crearEnvioConsolidado([src, dst]);
       if (!r.ok){ toast(r.error || 'No se pudo consolidar'); return; }
@@ -4386,6 +4468,13 @@ if (typeof document !== 'undefined'){
     cfgSet('prealertapp.historial', { visible: historialCfg.visible });
     if (sheetId){ refreshSheet(); refreshRow(sheetId); }
     toast(historialCfg.visible ? 'Historial visible' : 'Historial oculto; se sigue registrando');
+  });
+  const dupOn = $id('dupOn');
+  if (dupOn) dupOn.addEventListener('change', () => {
+    duplicarCfg = !!dupOn.checked;
+    cfgSet('prealertapp.duplicar', duplicarCfg);
+    if (sheetId){ refreshSheet(); refreshRow(sheetId); }
+    toast(duplicarCfg ? 'Opción Duplicar activada' : 'Opción Duplicar desactivada');
   });
   const syPoll = $id('sy_poll');
   if (syPoll) syPoll.addEventListener('change', ev => {

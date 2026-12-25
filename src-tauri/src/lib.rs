@@ -49,6 +49,23 @@ async fn load_state(app: tauri::AppHandle) -> std::result::Result<Option<model::
     .map_err(|e| format!("tarea de carga: {e}"))?
 }
 
+/// Sincroniza la apariencia del marco nativo con el tema elegido en la app.
+/// En Windows cambia la barra de título y los controles de ventana; en Linux
+/// pide a GTK el modo oscuro/claro (el gestor de ventanas decide si lo dibuja).
+#[tauri::command]
+fn set_window_theme(window: tauri::WebviewWindow, theme: String) -> std::result::Result<(), String> {
+    #[cfg(not(target_os = "android"))]
+    {
+        let t = if theme == "dark" { tauri::Theme::Dark } else { tauri::Theme::Light };
+        window.set_theme(Some(t)).map_err(|e| e.to_string())?;
+    }
+    #[cfg(target_os = "android")]
+    {
+        let _ = (window, theme);
+    }
+    Ok(())
+}
+
 #[tauri::command]
 async fn save_state(
     app: tauri::AppHandle,
@@ -415,6 +432,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             load_state,
+            set_window_theme,
             save_state,
             storage_info,
             app_version,
