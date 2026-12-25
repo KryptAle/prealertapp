@@ -306,12 +306,20 @@ function reconciliarConsolidados(){
     if (dst.eliminadoEn || String(dst.tracking || '').trim()) continue;
     const fuentes = fuentesConsolidadas(dst.id);
     if (!fuentes.length) continue;
-    const antes = JSON.stringify([dst.productos || [], dst.fechaPedido || '', dst.fechaCasillero || '', dst.trackingsConsolidados || []]);
+    const firmaFuente = s => [s.tipo || '', s.fechaEnvio || '', s.fechaEntrega || '', s.costoUsd ?? null, s.tasaBcv ?? null, s.tasaUsdt ?? null, s.fechaTasa || ''];
+    const antes = JSON.stringify([dst.productos || [], dst.fechaPedido || '', dst.fechaCasillero || '', dst.trackingsConsolidados || [], fuentes.map(firmaFuente)]);
     const productos = [];
     for (const src of fuentes){
       for (const p of src.productos || []){
         productos.push({ ...p, id: src.id + '::' + p.id });
       }
+      // El tipo, las fechas de salida/llegada y los costos son del envío
+      // consolidado. Cada paquete incluido los muestra bloqueados y no
+      // conserva un costo individual que pudiera duplicarse.
+      src.tipo = dst.tipo || 'Sin definir';
+      src.fechaEnvio = dst.fechaEnvio || '';
+      src.fechaEntrega = dst.fechaEntrega || '';
+      src.costoUsd = null; src.tasaBcv = null; src.tasaUsdt = null; src.fechaTasa = '';
     }
     dst.productos = productos;
     // El consolidado solo tiene las dos etapas de envío a VZLA. No debe
@@ -320,7 +328,7 @@ function reconciliarConsolidados(){
     dst.fechaPedido = fuentes.map(e => e.fechaPedido).filter(Boolean).sort()[0] || '';
     dst.fechaCasillero = '';
     recalcularTrackingsConsolidados(dst);
-    if (antes !== JSON.stringify([dst.productos, dst.fechaPedido, dst.fechaCasillero, dst.trackingsConsolidados])) cambios++;
+    if (antes !== JSON.stringify([dst.productos, dst.fechaPedido, dst.fechaCasillero, dst.trackingsConsolidados, fuentes.map(firmaFuente)])) cambios++;
   }
   return cambios;
 }
@@ -1462,6 +1470,8 @@ function panelHtml(e){
   const hitos = hitosRecorrido(e);
   const faltanLlegada = esConsolidado ? faltanLlegadaConsolidado(e) : [];
   const consolidadoVinculado = esConsolidadoVinculado(e);
+  const esIncluido = !!e.consolidadoEn;
+  const tipoMostrado = esIncluido && consoDest ? (consoDest.tipo || 'Sin definir') : (e.tipo || 'Sin definir');
 
   return `<div class="panel-inner" data-panel="${esc(e.id)}">
     <div class="pblk">
@@ -1473,7 +1483,7 @@ function panelHtml(e){
       </div>` : ''}
       ${e.consolidadoEn ? `<div class="consol-box enlazado">
         <div class="consol-box-h"><b>Incluido en el envío consolidado ${esc(consoDest ? consoDest.code : '')}</b></div>
-        <div class="consol-hint">Edita aquí este paquete. Los cambios en sus productos o tracking se reflejan automáticamente en el consolidado.</div>
+        <div class="consol-hint">Edita aquí el tracking, la llegada, los productos y las notas. El tipo de envío, las fechas de salida y recibo, y los costos se controlan desde el consolidado.</div>
         <button type="button" class="btn sm" data-act="volver-consolidado" data-id="${esc(e.consolidadoEn)}">← Volver al consolidado</button>
       </div>` : ''}
       ${esConsolidado ? `<div class="consol-box">
@@ -1489,7 +1499,7 @@ function panelHtml(e){
                 <div class="consol-pk-top"><b>${esc(s.code)}</b><span class="pill st-pill ${stone} consol-pk-pill">${estadoPillHtml(sst, stone)}</span></div>
                 <small class="consol-pk-trk">${esc(trackingsPaquete(s).join(' · ') || 'Sin tracking')}</small>
                 <small class="consol-pk-meta">${fmtDate(s.fechaPedido)} · ${scnt} producto${scnt === 1 ? '' : 's'} · ${fmtUsd(valorEnvio(s))}</small>
-                <small class="consol-pk-meta">${esc(s.casillero || 'Sin registrar')} · ${esc(s.tienda || 'Sin registrar')} · ${esc(s.tipo || 'Sin definir')}</small>
+                <small class="consol-pk-meta">${esc(s.casillero || 'Sin registrar')} · ${esc(s.tienda || 'Sin registrar')}</small>
                 <small class="consol-pk-meta">${s.fechaCasillero ? 'Llegó al casillero ' + fmtDate(s.fechaCasillero) : 'Aún no ha llegado al casillero'}</small>
               </div>
               <span class="consol-acciones">
@@ -1511,7 +1521,7 @@ function panelHtml(e){
         <div class="field"><label>Marketplace</label>
           <select data-f="tienda">${marketplaceOpciones(e.tienda).map(c => `<option ${c===e.tienda?'selected':''}>${esc(c)}</option>`).join('')}</select></div>
         <div class="field"><label>Tipo de envío</label>
-          <select data-f="tipo">${TIPOS.map(c => `<option ${c===(e.tipo||'Sin definir')?'selected':''}>${esc(c)}</option>`).join('')}</select></div>
+          <select data-f="tipo"${esIncluido ? ' disabled aria-disabled="true" title="Se define en el envío consolidado"' : ''}>${TIPOS.map(c => `<option ${c===tipoMostrado?'selected':''}>${esc(c)}</option>`).join('')}</select></div>
         <div class="field"><label>Peso (kg)</label>
           <input type="number" step="0.01" min="0" data-f="peso" value="${e.peso ?? ''}" placeholder="0.00"></div>
         <div class="field"><label>Volumen</label>
@@ -1525,20 +1535,25 @@ function panelHtml(e){
     <div class="pblk">
       <h4>Recorrido</h4>
       <div class="recorrido" role="group" aria-label="Etapas del envío">
-        ${hitos.map(([f, etiqueta], i) => `
-          <div class="hito ${e[f] ? 'hecho' : ''} ${i === pasoActual ? 'actual' : ''}" data-hito="${f}"${i === pasoActual ? ' aria-current="step"' : ''}>
-            <div class="hline"><i>${e[f] ? CHECK_ICON : i + 1}</i></div>
+        ${hitos.map(([f, etiqueta], i) => {
+          const fechaBloqueada = esIncluido && (f === 'fechaEnvio' || f === 'fechaEntrega');
+          const valorFecha = fechaBloqueada && consoDest ? (consoDest[f] || '') : (e[f] || '');
+          return `
+          <div class="hito ${valorFecha ? 'hecho' : ''} ${i === pasoActual ? 'actual' : ''}" data-hito="${f}"${i === pasoActual ? ' aria-current="step"' : ''}>
+            <div class="hline"><i>${valorFecha ? CHECK_ICON : i + 1}</i></div>
             <div class="hlbl">${etiqueta}</div>
             <div class="hdate">
-              <input type="date" data-f="${f}" value="${esc(e[f] || '')}">
-              <button type="button" class="hbtn" data-hoy="${f}" title="Poner la fecha de hoy">Hoy</button>
+              <input type="date" data-f="${f}" value="${esc(valorFecha)}"${fechaBloqueada ? ' disabled aria-disabled="true" title="Se define en el envío consolidado"' : ''}>
+              ${fechaBloqueada ? '' : `<button type="button" class="hbtn" data-hoy="${f}" title="Poner la fecha de hoy">Hoy</button>`}
             </div>
-          </div>`).join('')}
+          </div>`;
+        }).join('')}
       </div>
+      ${esIncluido ? `<div class="consol-hint">Enviado a VZLA y Recibido en VZLA se toman del envío consolidado.</div>` : ''}
       <div class="aviso" data-warn></div>
     </div>
 
-    <div class="pblk">
+    ${esIncluido ? '' : `<div class="pblk">
       <h4>Costos</h4>
       <div class="fields">
         <div class="field"><label>Costo de envío ($ BCV)</label>
@@ -1552,7 +1567,7 @@ function panelHtml(e){
         <div class="field"><label>&nbsp;</label>
           <button class="btn sm" data-act="traertas" data-id="${esc(e.id)}" title="Si la fecha cae sábado o domingo, se usan las tasas del lunes siguiente">Traer tasas del día</button></div>
       </div>
-    </div>
+    </div>`}
 
     <div class="stats">
       ${esConsolidado
@@ -1560,8 +1575,8 @@ function panelHtml(e){
         : `<div class="stat" title="${esc(fd.casTip)}"><b data-s="dCas">${fd.cas ?? '—'}</b><small data-s="dCasLbl">${esc(fd.casLbl)}</small></div>
            <div class="stat" title="${esc(fd.espTip)}"><b data-s="dEsp">${fd.esp ?? '—'}</b><small data-s="dEspLbl">${esc(fd.espLbl)}</small></div>
            <div class="stat" title="${esc(fd.totTip)}"><b data-s="dTot">${fd.tot ?? '—'}</b><small data-s="dTotLbl">${esc(fd.totLbl)}</small></div>`}
-      <div class="stat money"><b data-s="cBs">${cBs!==null?fmtBs(cBs):'—'}</b><small>Costo en bolívares</small></div>
-      <div class="stat money"><b data-s="cUsdt">${cU!==null?fmtUsd(cU):'—'}</b><small>Costo en USDT</small></div>
+      ${esIncluido ? '' : `<div class="stat money"><b data-s="cBs">${cBs!==null?fmtBs(cBs):'—'}</b><small>Costo en bolívares</small></div>
+      <div class="stat money"><b data-s="cUsdt">${cU!==null?fmtUsd(cU):'—'}</b><small>Costo en USDT</small></div>`}
     </div>
 
     <div class="sec">
@@ -1594,20 +1609,20 @@ function panelHtml(e){
               <label>Venta unit. (USDT)
                 <input class="num" data-pf="venta" type="number" step="0.01" min="0" value="${p.venta ?? ''}" placeholder="0.00">
               </label>
-              <span>Flete: <b data-pc="flete">—</b></span>
+              ${esIncluido ? '' : `<span>Flete: <b data-pc="flete">—</b></span>
               <span>Costo real: <b data-pc="costo">—</b></span>
-              <span>Ganancia: <b data-pc="gan">—</b></span>
+              <span>Ganancia: <b data-pc="gan">—</b></span>`}
             </div>
             ${origenP ? `<div class="prod-track"><span class="pt-code">${esc(origenP.e.code)}</span><span>Tracking: <b>${esc(trackingsPaquete(origenP.e).join(' · ') || 'Sin tracking')}</b></span></div>` : ''}
           </div>`;
         }).join('') : `<div style="padding:14px 2px;color:var(--faint);font-size:13px">Sin productos cargados.</div>`}
       </div>
       <div class="ptotal"><span>Total en productos (USDT)</span><b data-s="total">${fmtUsd(total)}</b></div>
-      <div class="ptotal"><span>Total de envío (USDT)</span><b data-s="totalEnvio">${cU!==null ? fmtUsd(cU) : '—'}</b></div>
+      ${esIncluido ? '' : `<div class="ptotal"><span>Total de envío (USDT)</span><b data-s="totalEnvio">${cU!==null ? fmtUsd(cU) : '—'}</b></div>
       <div class="ptotal"><span>Costo total real (productos + envío)</span><b data-s="totalReal">${fmtUsd(total + (cU || 0))}</b></div>
       <div class="ptotal"><span>Ganancia estimada (según venta)</span><b data-s="ganancia">${
         prods.some(p => num(p.venta) > 0) ? fmtUsd(gananciaEnvio(e)) : '—'}</b></div>
-      <div class="ptotal-nota">Envío = <b data-s="porcEnvio">${fmtPct(porc)}</b> del valor de productos</div>
+      <div class="ptotal-nota">Envío = <b data-s="porcEnvio">${fmtPct(porc)}</b> del valor de productos</div>`}
     </div>
 
     ${historialCfg.visible !== false ? `<div class="sec">
@@ -3184,13 +3199,18 @@ document.addEventListener('change', ev => {
       registrarHist(e.id, 'Tracking actualizado: ' + (String(e.tracking || '').trim() || 'sin tracking'));
     }
     inp.dataset.prev = e.tracking || '';
-    save(); refreshRow(e.id);
+    save();
+    if (esEnvioConsolidado(e)) refreshSheet(); else refreshRow(e.id);
     return;
   }
   if (inp.matches && inp.matches('input[type="date"][data-f]')){
     const panel = inp.closest('[data-panel]'); if (!panel) return;
     const e = envioById(panel.dataset.panel); if (!e) return;
     const f = inp.dataset.f;
+    if (e.consolidadoEn && (f === 'fechaEnvio' || f === 'fechaEntrega')){
+      inp.value = e[f] || '';
+      return;
+    }
     const old = e[f];
     e[f] = inp.value;
     if (f === 'fechaCasillero' && !e.fechaTasa){
@@ -3201,7 +3221,8 @@ document.addEventListener('change', ev => {
     if (FD_LBL[f] && String(old || '') !== String(e[f] || '')){
       registrarHist(e.id, e[f] ? (FD_LBL[f] + ': ' + fmtDate(e[f])) : (FD_LBL[f] + ' borrado'));
     }
-    save(); refreshRow(e.id);
+    save();
+    if (esEnvioConsolidado(e)) refreshSheet(); else refreshRow(e.id);
     if (f === 'fechaPedido' || f === 'fechaCasillero' || f === 'fechaEnvio' || f === 'fechaEntrega') renderTabs();
     paintRecorrido();
     return;
@@ -3221,6 +3242,10 @@ document.addEventListener('change', ev => {
   if (inp.tagName === 'SELECT' && inp.dataset.f){
     const panel = inp.closest('[data-panel]'); if (!panel) return;
     const e = envioById(panel.dataset.panel); if (!e) return;
+    if (e.consolidadoEn && inp.dataset.f === 'tipo'){
+      inp.value = e.tipo || 'Sin definir';
+      return;
+    }
     const old = e[inp.dataset.f];
     e[inp.dataset.f] = inp.value;
     if (String(old || '') !== String(inp.value || '')){

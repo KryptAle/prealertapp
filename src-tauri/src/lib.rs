@@ -49,8 +49,50 @@ async fn load_state(app: tauri::AppHandle) -> std::result::Result<Option<model::
     .map_err(|e| format!("tarea de carga: {e}"))?
 }
 
+#[cfg(windows)]
+#[link(name = "Dwmapi")]
+extern "system" {
+    fn DwmSetWindowAttribute(
+        hwnd: isize,
+        dw_attribute: u32,
+        pv_attribute: *const core::ffi::c_void,
+        cb_attribute: u32,
+    ) -> i32;
+}
+
+/// Pinta la barra de título nativa de Windows con el plum/oro de la app.
+/// `DWMWA_CAPTION_COLOR`, `DWMWA_TEXT_COLOR` y `DWMWA_BORDER_COLOR` están
+/// disponibles desde Windows 11 (build 22000+); en versiones anteriores el
+/// color personalizado se ignora y queda el modo oscuro normal.
+#[cfg(windows)]
+fn pintar_barra_ventana(window: &tauri::WebviewWindow) {
+    use tauri::raw_window_handle::{HasWindowHandle, RawWindowHandle};
+    const DWMWA_USE_IMMERSIVE_DARK_MODE: u32 = 20;
+    const DWMWA_BORDER_COLOR: u32 = 34;
+    const DWMWA_CAPTION_COLOR: u32 = 35;
+    const DWMWA_TEXT_COLOR: u32 = 36;
+    let Ok(handle) = window.window_handle() else { return; };
+    let RawWindowHandle::Win32(h) = handle.as_raw() else { return; };
+    let hwnd = h.hwnd.get();
+    // COLORREF es 0x00BBGGRR. Fondo ciruela, texto crema y borde oro suave.
+    let caption: u32 = 0x521E3A;
+    let text: u32 = 0xD6F4FF;
+    let border: u32 = 0x874B6E;
+    let oscuro: i32 = 1;
+    unsafe {
+        let _ = DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE,
+            (&oscuro as *const i32).cast(), std::mem::size_of::<i32>() as u32);
+        let _ = DwmSetWindowAttribute(hwnd, DWMWA_BORDER_COLOR,
+            (&border as *const u32).cast(), std::mem::size_of::<u32>() as u32);
+        let _ = DwmSetWindowAttribute(hwnd, DWMWA_CAPTION_COLOR,
+            (&caption as *const u32).cast(), std::mem::size_of::<u32>() as u32);
+        let _ = DwmSetWindowAttribute(hwnd, DWMWA_TEXT_COLOR,
+            (&text as *const u32).cast(), std::mem::size_of::<u32>() as u32);
+    }
+}
+
 /// Sincroniza la apariencia del marco nativo con el tema elegido en la app.
-/// En Windows cambia la barra de título y los controles de ventana; en Linux
+/// En Windows pinta la barra de título con los colores de la app; en Linux
 /// pide a GTK el modo oscuro/claro (el gestor de ventanas decide si lo dibuja).
 #[tauri::command]
 fn set_window_theme(window: tauri::WebviewWindow, theme: String) -> std::result::Result<(), String> {
@@ -58,6 +100,8 @@ fn set_window_theme(window: tauri::WebviewWindow, theme: String) -> std::result:
     {
         let t = if theme == "dark" { tauri::Theme::Dark } else { tauri::Theme::Light };
         window.set_theme(Some(t)).map_err(|e| e.to_string())?;
+        #[cfg(windows)]
+        pintar_barra_ventana(&window);
     }
     #[cfg(target_os = "android")]
     {
