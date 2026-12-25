@@ -62,7 +62,9 @@ CREATE TABLE IF NOT EXISTS envios (
     updated_seq     INTEGER NOT NULL DEFAULT 0,
     deleted         INTEGER NOT NULL DEFAULT 0,
     fecha_tasa      TEXT NOT NULL DEFAULT '',
-    volumen_detalle TEXT
+    volumen_detalle TEXT,
+    trackings_consolidados TEXT NOT NULL DEFAULT '[]',
+    consolidado_en  TEXT NOT NULL DEFAULT ''
 );
 
 CREATE TABLE IF NOT EXISTS productos (
@@ -168,6 +170,14 @@ fn migrate(conn: &Connection) -> Result<()> {
         [],
     );
     let _ = conn.execute("ALTER TABLE envios ADD COLUMN volumen_detalle TEXT", []);
+    let _ = conn.execute(
+        "ALTER TABLE envios ADD COLUMN trackings_consolidados TEXT NOT NULL DEFAULT '[]'",
+        [],
+    );
+    let _ = conn.execute(
+        "ALTER TABLE envios ADD COLUMN consolidado_en TEXT NOT NULL DEFAULT ''",
+        [],
+    );
     let _ = conn.execute("ALTER TABLE productos ADD COLUMN venta REAL", []);
     Ok(())
 }
@@ -244,6 +254,37 @@ fn envio_fingerprint(e: &Envio) -> String {
         format!("{:?}", e.peso),
         format!("{:?}", e.volumen),
         format!("{:?}", e.volumen_detalle),
+        format!("{:?}", e.trackings_consolidados),
+        e.consolidado_en.clone(),
+        format!("{:?}", e.costo_usd),
+        format!("{:?}", e.tasa_bcv),
+        format!("{:?}", e.tasa_usdt),
+        e.notas.clone(),
+        e.prealertado.to_string(),
+        e.prealerta_fecha.clone(),
+        e.archivado.to_string(),
+        e.eliminado_en.clone(),
+    ])
+}
+
+/// Huella de 1.3.28, sin los dos campos nuevos de consolidación. Permite
+/// actualizar la huella almacenada sin marcar como editados todos los envíos.
+fn envio_fingerprint_v128(e: &Envio) -> String {
+    fingerprint(&[
+        e.code.clone(),
+        e.tracking.clone(),
+        e.guia_casillero.clone(),
+        e.casillero.clone(),
+        e.tienda.clone(),
+        e.tipo.clone(),
+        e.fecha_pedido.clone(),
+        e.fecha_casillero.clone(),
+        e.fecha_envio.clone(),
+        e.fecha_entrega.clone(),
+        e.fecha_tasa.clone(),
+        format!("{:?}", e.peso),
+        format!("{:?}", e.volumen),
+        format!("{:?}", e.volumen_detalle),
         format!("{:?}", e.costo_usd),
         format!("{:?}", e.tasa_bcv),
         format!("{:?}", e.tasa_usdt),
@@ -267,6 +308,15 @@ fn parse_volumen_detalle(raw: Option<String>) -> Option<VolumenDetalle> {
             serde_json::from_str(&s).ok()
         }
     })
+}
+
+fn trackings_consolidados_json(v: &[String]) -> String {
+    serde_json::to_string(v).unwrap_or_else(|_| "[]".into())
+}
+
+fn parse_trackings_consolidados(raw: Option<String>) -> Vec<String> {
+    raw.and_then(|s| serde_json::from_str::<Vec<String>>(&s).ok())
+        .unwrap_or_default()
 }
 
 fn producto_fingerprint(p: &Producto, hash: Option<&str>) -> String {
@@ -312,8 +362,20 @@ pub fn save_state(conn: &mut Connection, blobs_dir: &Path, doc: &AppStateDoc) ->
         }
 
         let fp = envio_fingerprint(e);
-        let cambio = fp_envios.get(&e.id).map(|s| s.as_str()) != Some(fp.as_str());
-        if cambio {
+        let previo = fp_envios.get(&e.id).cloned();
+        let cambio = previo.as_deref() != Some(fp.as_str());
+        let solo_migracion_anterior = cambio
+            && e.trackings_consolidados.is_empty()
+            && e.consolidado_en.is_empty()
+            && previo.as_deref() == Some(envio_fingerprint_v128(e).as_str());
+        if solo_migracion_anterior {
+            // Sólo cambió el formato de la huella: no tocar versión ni fecha.
+            tx.execute(
+                "UPDATE envios SET fingerprint = ?1 WHERE id = ?2",
+                params![fp, e.id],
+            )?;
+            fp_envios.insert(e.id.clone(), fp.clone());
+        } else if cambio {
             fp_envios.insert(e.id.clone(), fp.clone());
             tx.execute(
                 "INSERT INTO envios (
@@ -322,9 +384,10 @@ pub fn save_state(conn: &mut Connection, blobs_dir: &Path, doc: &AppStateDoc) ->
                     peso, volumen, costo_usd, tasa_bcv, tasa_usdt, notas,
                     prealertado, prealerta_fecha,
                     fingerprint, updated_at, updated_seq, archivado, eliminado_en, guia_casillero,
-                    fecha_tasa, volumen_detalle, deleted
+                    fecha_tasa, volumen_detalle, trackings_consolidados, consolidado_en, deleted
                  ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10,
-                           ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25, ?26, 0)
+                           ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25, ?26,
+                           ?27, ?28, 0)
                  ON CONFLICT(id) DO UPDATE SET
                     code = excluded.code, tracking = excluded.tracking,
                     casillero = excluded.casillero, tienda = excluded.tienda,
@@ -343,6 +406,8 @@ pub fn save_state(conn: &mut Connection, blobs_dir: &Path, doc: &AppStateDoc) ->
                     guia_casillero = excluded.guia_casillero,
                     fecha_tasa = excluded.fecha_tasa,
                     volumen_detalle = excluded.volumen_detalle,
+                    trackings_consolidados = excluded.trackings_consolidados,
+                    consolidado_en = excluded.consolidado_en,
                     fingerprint = excluded.fingerprint,
                     updated_at = excluded.updated_at,
                     updated_seq = excluded.updated_seq,
@@ -373,7 +438,9 @@ pub fn save_state(conn: &mut Connection, blobs_dir: &Path, doc: &AppStateDoc) ->
                     e.eliminado_en,
                     e.guia_casillero,
                     e.fecha_tasa,
-                    volumen_detalle_json(&e.volumen_detalle)
+                    volumen_detalle_json(&e.volumen_detalle),
+                    trackings_consolidados_json(&e.trackings_consolidados),
+                    e.consolidado_en
                 ],
             )?;
             cambios += 1;
@@ -673,7 +740,7 @@ pub fn load_state(conn: &Connection, blobs_dir: &Path) -> Result<Option<AppState
                     fecha_pedido, fecha_casillero, fecha_envio, fecha_entrega,
                     peso, volumen, costo_usd, tasa_bcv, tasa_usdt, notas,
                     prealertado, prealerta_fecha, archivado, eliminado_en, guia_casillero,
-                    fecha_tasa, volumen_detalle
+                    fecha_tasa, volumen_detalle, trackings_consolidados, consolidado_en
              FROM envios
              WHERE deleted = 0
              ORDER BY fecha_pedido DESC, code DESC",
@@ -703,6 +770,8 @@ pub fn load_state(conn: &Connection, blobs_dir: &Path) -> Result<Option<AppState
                 guia_casillero: r.get(20)?,
                 fecha_tasa: r.get(21)?,
                 volumen_detalle: parse_volumen_detalle(r.get(22)?),
+                trackings_consolidados: parse_trackings_consolidados(r.get(23)?),
+                consolidado_en: r.get(24)?,
                 productos: Vec::new(),
             })
         })?;
@@ -863,7 +932,7 @@ pub fn export_ops(conn: &Connection, after_seq: i64, limit: usize) -> Result<Vec
                     fecha_envio, fecha_entrega, peso, volumen, costo_usd, tasa_bcv, tasa_usdt, notas,
                     prealertado, prealerta_fecha, fingerprint, updated_at, updated_seq,
                     device_id, deleted, archivado, eliminado_en, guia_casillero,
-                    fecha_tasa, volumen_detalle
+                    fecha_tasa, volumen_detalle, trackings_consolidados, consolidado_en
              FROM envios WHERE updated_seq > ?1 ORDER BY updated_seq LIMIT ?2",
         )?;
         let rows = stmt.query_map(params![after_seq, lim], |r| {
@@ -892,6 +961,8 @@ pub fn export_ops(conn: &Connection, after_seq: i64, limit: usize) -> Result<Vec
                 guia_casillero: r.get(25)?,
                 fecha_tasa: r.get(26)?,
                 volumen_detalle: parse_volumen_detalle(r.get(27)?),
+                trackings_consolidados: parse_trackings_consolidados(r.get(28)?),
+                consolidado_en: r.get(29)?,
             };
             Ok(RemoteOp {
                 entity: Entity::Envio,
@@ -1071,8 +1142,8 @@ pub fn apply_ops(conn: &mut Connection, ops: &[RemoteOp]) -> Result<MergeReport>
                       fecha_envio, fecha_entrega, peso, volumen, costo_usd, tasa_bcv, tasa_usdt, notas,
                       prealertado, prealerta_fecha, fingerprint, updated_at, updated_seq,
                       device_id, deleted, archivado, eliminado_en, guia_casillero,
-                      fecha_tasa, volumen_detalle)
-                     VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19,?20,?21,?22,?23,?24,?25,?26,?27,?28)",
+                      fecha_tasa, volumen_detalle, trackings_consolidados, consolidado_en)
+                     VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19,?20,?21,?22,?23,?24,?25,?26,?27,?28,?29,?30)",
                     params![
                         d.id, d.code, d.tracking, d.casillero, d.tienda, d.tipo,
                         d.fecha_pedido, d.fecha_casillero, d.fecha_envio, d.fecha_entrega,
@@ -1084,7 +1155,9 @@ pub fn apply_ops(conn: &mut Connection, ops: &[RemoteOp]) -> Result<MergeReport>
                         d.eliminado_en,
                         d.guia_casillero,
                         d.fecha_tasa,
-                        volumen_detalle_json(&d.volumen_detalle)
+                        volumen_detalle_json(&d.volumen_detalle),
+                        trackings_consolidados_json(&d.trackings_consolidados),
+                        d.consolidado_en
                     ],
                 )?;
             }

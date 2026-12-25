@@ -67,6 +67,8 @@ pub struct Envio {
     pub peso: Option<f64>,
     pub volumen: Option<f64>,
     pub volumen_detalle: Option<VolumenDetalle>,
+    pub trackings_consolidados: Vec<String>,
+    pub consolidado_en: String,
     pub costo_usd: Option<f64>,
     pub tasa_bcv: Option<f64>,
     pub tasa_usdt: Option<f64>,
