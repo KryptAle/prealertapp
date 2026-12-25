@@ -253,14 +253,43 @@ function recalcularTrackingsConsolidados(dst){
 function consolidarEnvioEn(src, dst){
   if (!src || !dst || src.id === dst.id) return false;
   // Los productos originales quedan en el envío archivado. En el consolidado
-  // se guarda una copia con id propio para poder devolverla si se desconsolida.
-  const copias = (src.productos || []).map(p => ({ ...p, id: src.id + '::' + nextProdId() }));
+  // se guarda una copia con id derivado para poder actualizarla o devolverla.
+  const copias = (src.productos || []).map(p => ({ ...p, id: src.id + '::' + p.id }));
   dst.productos = (dst.productos || []).concat(copias);
   src.archivado = true;
   src.consolidadoEn = dst.id;
   recalcularTrackingsConsolidados(dst);
   expanded.delete(src.id); checked.delete(src.id);
   return true;
+}
+
+/* El envío consolidado es la vista viva de sus paquetes incluidos: se
+   reconstruye desde ellos antes de pintar o guardar, para que agregar, editar
+   o quitar un producto (o cambiar un tracking) en un paquete se refleje al
+   instante en el consolidado. */
+function reconciliarConsolidados(){
+  let cambios = 0;
+  for (const dst of state.envios){
+    if (dst.eliminadoEn || String(dst.tracking || '').trim()) continue;
+    const fuentes = fuentesConsolidadas(dst.id);
+    if (!fuentes.length) continue;
+    const antes = JSON.stringify([dst.productos || [], dst.fechaPedido || '', dst.fechaCasillero || '', dst.trackingsConsolidados || []]);
+    const productos = [];
+    for (const src of fuentes){
+      for (const p of src.productos || []){
+        productos.push({ ...p, id: src.id + '::' + p.id });
+      }
+    }
+    dst.productos = productos;
+    // El consolidado solo tiene las dos etapas de envío a VZLA. No debe
+    // depender de la fecha de llegada al casillero. La fecha de pedido se
+    // conserva como referencia interna (orden y reportes), sin mostrarse.
+    dst.fechaPedido = fuentes.map(e => e.fechaPedido).filter(Boolean).sort()[0] || '';
+    dst.fechaCasillero = '';
+    recalcularTrackingsConsolidados(dst);
+    if (antes !== JSON.stringify([dst.productos, dst.fechaPedido, dst.fechaCasillero, dst.trackingsConsolidados])) cambios++;
+  }
+  return cambios;
 }
 
 function quitarEnvioConsolidado(src, dst){
@@ -293,7 +322,7 @@ function crearEnvioConsolidado(fuentes){
     if (!e || ids.has(e.id)) continue;
     ids.add(e.id); lista.push(e);
   }
-  if (lista.length < 2) return { ok:false, error:'Necesitás al menos dos paquetes para consolidar' };
+  if (lista.length < 2) return { ok:false, error:'Necesitas al menos dos paquetes para consolidar' };
   if (lista.some(e => e.eliminadoEn || e.archivado || e.consolidadoEn || esEnvioConsolidado(e))){
     return { ok:false, error:'Solo se pueden consolidar paquetes individuales activos' };
   }
@@ -301,7 +330,6 @@ function crearEnvioConsolidado(fuentes){
   if (faltan.length) return { ok:false, faltan:faltan.map(e => e.code) };
 
   const fechasPedido = lista.map(e => e.fechaPedido).filter(Boolean).sort();
-  const fechasCasillero = lista.map(e => e.fechaCasillero).filter(Boolean).sort();
   const sumaCampo = campo => {
     const valores = lista.map(e => num(e[campo])).filter(v => v > 0);
     return valores.length ? Math.round(valores.reduce((a, b) => a + b, 0) * 1e6) / 1e6 : null;
@@ -311,8 +339,7 @@ function crearEnvioConsolidado(fuentes){
     casillero: valorMasComun(lista, 'casillero', 'Sin registrar'),
     tienda: valorMasComun(lista, 'tienda', 'Sin registrar'),
     tipo: valorMasComun(lista, 'tipo', 'Sin definir'),
-    fechaPedido: fechasPedido[0] || '',
-    fechaCasillero: fechasCasillero[fechasCasillero.length - 1] || '',
+    fechaPedido: fechasPedido[0] || '', fechaCasillero: '',
     fechaEnvio: '', fechaEntrega: '', fechaTasa: '',
     peso: sumaCampo('peso'), volumen: sumaCampo('volumen'), volumenDetalle: null, costoUsd: sumaCampo('costoUsd'),
     tasaBcv: null, tasaUsdt: null, notas: '', imagen: '',
@@ -335,7 +362,7 @@ function avisoEsperaCasillero(faltan){
     <h3 id="waitTitle">Todavía falta que lleguen al casillero</h3>
     <p>Para consolidar, <b>todos</b> los paquetes tienen que haber llegado al casillero.</p>
     <div class="wait-list">${faltan.map(c => `<span class="wait-code">${esc(c)}</span>`).join('')}</div>
-    <p class="wait-note">Cuando lleguen, poné su fecha en «Llegó al casillero». Después vas a poder consolidarlos.</p>
+    <p class="wait-note">Cuando lleguen, coloca su fecha en «Llegó al casillero». Después podrás consolidarlos.</p>
     <div class="modal-actions"><button class="btn primary" data-wait-ok>Entendido</button></div>
   </div>`;
   document.body.appendChild(div);
@@ -355,7 +382,7 @@ function confirmarCrearConsolidado(fuentes){
       <h3 id="consTitle">Crear envío consolidado</h3>
       <p>Se creará un <b>nuevo envío consolidado</b> con estos ${fuentes.length} paquetes. Los originales quedarán archivados.</p>
       <div class="confirm-list">${fuentes.map(e => `<span class="confirm-chip">${esc(e.code)}</span>`).join('')}</div>
-      <p class="wait-note">Se conservarán todos los trackings para buscar y revisar. Después podés quitar cualquier paquete del consolidado.</p>
+      <p class="wait-note">Se conservarán todos los trackings para buscar y revisar. Después puedes quitar cualquier paquete del consolidado.</p>
       <div class="modal-actions"><button class="btn" data-confirm-no>Cancelar</button><button class="btn primary" data-confirm-si>Crear consolidado</button></div>
     </div>`;
     let hecho = false;
@@ -364,6 +391,38 @@ function confirmarCrearConsolidado(fuentes){
       if (ev.target === div || ev.target.closest('[data-confirm-no]')) terminar(false);
       else if (ev.target.closest('[data-confirm-si]')) terminar(true);
     });
+    document.body.appendChild(div);
+    const si = div.querySelector('[data-confirm-si]');
+    if (si) setTimeout(() => si.focus(), 30);
+  });
+}
+
+/* Confirmación propia: los diálogos nativos del WebView no devuelven una
+   respuesta fiable (Aceptar y Cancelar terminaban con el mismo resultado). */
+function confirmarAccion(mensaje, opciones){
+  const o = opciones || {};
+  return new Promise(resolve => {
+    const div = document.createElement('div');
+    div.className = 'overlay';
+    div.innerHTML = `<div class="modal confirm-modal" role="alertdialog" aria-modal="true" aria-label="${esc(o.titulo || 'Confirmar acción')}">
+      <h3>${esc(o.titulo || 'Confirmar acción')}</h3>
+      <p>${esc(mensaje)}</p>
+      <div class="modal-actions"><button class="btn" data-confirm-no>${esc(o.cancelar || 'Cancelar')}</button><button class="btn ${o.peligro ? 'danger' : 'primary'}" data-confirm-si>${esc(o.aceptar || 'Aceptar')}</button></div>
+    </div>`;
+    let hecho = false;
+    const teclas = ev => {
+      if (ev.key === 'Escape'){ ev.preventDefault(); terminar(false); }
+    };
+    const terminar = valor => {
+      if (hecho) return;
+      hecho = true; document.removeEventListener('keydown', teclas);
+      div.remove(); resolve(valor);
+    };
+    div.addEventListener('click', ev => {
+      if (ev.target === div || ev.target.closest('[data-confirm-no]')) terminar(false);
+      else if (ev.target.closest('[data-confirm-si]')) terminar(true);
+    });
+    document.addEventListener('keydown', teclas);
     document.body.appendChild(div);
     const si = div.querySelector('[data-confirm-si]');
     if (si) setTimeout(() => si.focus(), 30);
@@ -501,6 +560,10 @@ function gananciaEnvio(e){
 function erroresFechas(e){
   const out = [];
   const p = dparse(e.fechaPedido), c = dparse(e.fechaCasillero), v = dparse(e.fechaEnvio), k = dparse(e.fechaEntrega);
+  if (esEnvioConsolidado(e)){
+    if (v && k && k < v) out.push('La entrega es anterior al envío a VZLA.');
+    return out;
+  }
   if (p && c && c < p) out.push('La llegada al casillero es anterior al pedido.');
   if (p && v && v < p) out.push('El envío a VZLA es anterior al pedido.');
   if (c && v && v < c) out.push('El envío a VZLA es anterior a la llegada al casillero.');
@@ -564,6 +627,7 @@ let rowCacheVer = 0;
 function invalidarFilas(){ rowCacheVer++; rowCache.clear(); }
 
 function save(){
+  reconciliarConsolidados();
   invalidarFilas();
   stateVersion++;
   dirty = true;
@@ -699,6 +763,11 @@ function diasTotal(e){
 function diasTarjeta(e){
   const p = dparse(e.fechaPedido), c = dparse(e.fechaCasillero), v = dparse(e.fechaEnvio), k = dparse(e.fechaEntrega);
   const hoy = today();
+  if (esEnvioConsolidado(e)){
+    if (v && k) return { n: daysBetween(v,k), label: 'hasta recibido', tip: 'Días desde el envío a VZLA hasta recibido en VZLA' };
+    if (v) return { n: daysBetween(v,hoy), label: 'en tránsito', tip: 'Días desde que salió hacia VZLA (aún no llega)' };
+    return { n: null, label: '', tip: 'Aún no se ha enviado a VZLA' };
+  }
   if (!p) return { n: null, label: '', tip: 'Sin fecha de pedido' };
   if (k) return { n: daysBetween(p,k), label: 'hasta recibido', tip: 'Total: días desde el pedido hasta recibido en VZLA' };
   if (v) return { n: daysBetween(v,hoy), label: 'en tránsito', tip: 'Días desde que salió hacia VZLA (aún no llega)' };
@@ -708,6 +777,11 @@ function diasTarjeta(e){
 function fasesDias(e){
   const p = dparse(e.fechaPedido), c = dparse(e.fechaCasillero), v = dparse(e.fechaEnvio), k = dparse(e.fechaEntrega);
   const hoy = today();
+  if (esEnvioConsolidado(e)){
+    const tot = v ? (k ? daysBetween(v,k) : daysBetween(v,hoy)) : null;
+    return { cas:null, casLbl:'', esp:null, espLbl:'', tot, totLbl:'Días en tránsito',
+      casTip:'', espTip:'', totTip:'Días que estuvo o lleva en tránsito desde que salió hacia VZLA' };
+  }
   const yaSalio = !!(v || k); // si ya salió/recibió sin fecha de casillero, no está "esperando"
   const cas = p ? (c ? daysBetween(p,c) : (yaSalio ? null : daysBetween(p,hoy))) : null;
   const casLbl = (c || yaSalio) ? 'Días al casillero' : 'Esperando al casillero';
@@ -979,6 +1053,7 @@ function visible(){
   const q = query.trim().toLowerCase();
   let list = state.envios.filter(e => {
     if (e.eliminadoEn) return false;
+    if (e.consolidadoEn) return false; // los incluidos viven dentro de su consolidado
     if (view === 'archivados') { if (!e.archivado) return false; }
     else if (e.archivado) return false;
     if (!tabMatch(e, tab)) return false;
@@ -1000,7 +1075,7 @@ function visible(){
 /* ---------------- render ---------------- */
 function renderTabs(){
   $('#tabs').innerHTML = TABS.map(t => {
-    const universo = state.envios.filter(e => !e.eliminadoEn && (view === 'archivados' ? e.archivado : !e.archivado));
+    const universo = state.envios.filter(e => !e.eliminadoEn && !e.consolidadoEn && (view === 'archivados' ? e.archivado : !e.archivado));
     const n = t.id === 'all' ? universo.length : universo.filter(e => tabMatch(e,t.id)).length;
     return `<button class="tab ${tab===t.id?'on':''}" data-tab="${t.id}">
       ${t.label}<span class="badge${t.id==='all'?'':' '+t.tone}">${n}</span></button>`;
@@ -1343,10 +1418,11 @@ function panelHtml(e){
 
   return `<div class="panel-inner" data-panel="${esc(e.id)}">
     <div class="pblk">
-      <h4>Paquete <span class="pill st-pill ${tone} p-pill" data-pill-paquete>${estadoPillHtml(st, tone)}</span></h4>
+      <h4>${esConsolidado ? 'Envío consolidado' : 'Paquete'} <span class="pill st-pill ${tone} p-pill" data-pill-paquete>${estadoPillHtml(st, tone)}</span></h4>
       ${e.consolidadoEn ? `<div class="consol-box enlazado">
-        <div class="consol-box-h"><b>Consolidado en ${esc(consoDest ? consoDest.code : 'otro envío')}</b><span>Archivado como parte del consolidado</span></div>
-        <div class="consol-hint">Sus productos y sus trackings se conservan en el paquete consolidado.</div>
+        <div class="consol-box-h"><b>Incluido en el envío consolidado ${esc(consoDest ? consoDest.code : '')}</b></div>
+        <div class="consol-hint">Edita aquí este paquete. Los cambios en sus productos o tracking se reflejan automáticamente en el consolidado.</div>
+        <button type="button" class="btn sm" data-act="volver-consolidado" data-id="${esc(e.consolidadoEn)}">← Volver al consolidado</button>
       </div>` : ''}
       ${esConsolidado ? `<div class="consol-box">
         <div class="consol-box-h"><b>Paquete consolidado</b><span>${consoTrackings.length} tracking${consoTrackings.length === 1 ? '' : 's'}</span></div>
@@ -1354,8 +1430,11 @@ function panelHtml(e){
         ${fuentesConso.length ? `<div class="consol-fuentes">
           <div class="consol-subh">Paquetes incluidos</div>
           ${fuentesConso.map(s => `<div class="consol-fuente">
-            <span><b>${esc(s.code)}</b><small>${esc(trackingsPaquete(s).join(' · ') || 'Sin tracking')}</small></span>
-            <button type="button" class="btn sm" data-act="desconsolidar" data-id="${esc(e.id)}" data-src="${esc(s.id)}" title="Quitar este paquete de la consolidación">Quitar</button>
+            <span><b>${esc(s.code)}</b><small>${esc(trackingsPaquete(s).join(' · ') || 'Sin tracking')} · ${(s.productos || []).length} producto${(s.productos || []).length === 1 ? '' : 's'}</small></span>
+            <span class="consol-acciones">
+              <button type="button" class="btn sm" data-act="editar-consolidado" data-id="${esc(s.id)}" title="Editar este paquete incluido">Editar</button>
+              <button type="button" class="btn sm" data-act="desconsolidar" data-id="${esc(e.id)}" data-src="${esc(s.id)}" title="Quitar este paquete de la consolidación">Quitar</button>
+            </span>
           </div>`).join('')}
         </div>` : ''}
         <div class="consol-hint">Se conservan los trackings de todos los paquetes consolidados.</div>
@@ -1415,38 +1494,42 @@ function panelHtml(e){
     </div>
 
     <div class="stats">
-      <div class="stat" title="${esc(fd.casTip)}"><b data-s="dCas">${fd.cas ?? '—'}</b><small data-s="dCasLbl">${esc(fd.casLbl)}</small></div>
-      <div class="stat" title="${esc(fd.espTip)}"><b data-s="dEsp">${fd.esp ?? '—'}</b><small data-s="dEspLbl">${esc(fd.espLbl)}</small></div>
-      <div class="stat" title="${esc(fd.totTip)}"><b data-s="dTot">${fd.tot ?? '—'}</b><small data-s="dTotLbl">${esc(fd.totLbl)}</small></div>
+      ${esConsolidado
+        ? `<div class="stat" title="${esc(fd.totTip)}"><b data-s="dTot">${fd.tot ?? '—'}</b><small data-s="dTotLbl">${esc(fd.totLbl)}</small></div>`
+        : `<div class="stat" title="${esc(fd.casTip)}"><b data-s="dCas">${fd.cas ?? '—'}</b><small data-s="dCasLbl">${esc(fd.casLbl)}</small></div>
+           <div class="stat" title="${esc(fd.espTip)}"><b data-s="dEsp">${fd.esp ?? '—'}</b><small data-s="dEspLbl">${esc(fd.espLbl)}</small></div>
+           <div class="stat" title="${esc(fd.totTip)}"><b data-s="dTot">${fd.tot ?? '—'}</b><small data-s="dTotLbl">${esc(fd.totLbl)}</small></div>`}
       <div class="stat money"><b data-s="cBs">${cBs!==null?fmtBs(cBs):'—'}</b><small>Costo en bolívares</small></div>
       <div class="stat money"><b data-s="cUsdt">${cU!==null?fmtUsd(cU):'—'}</b><small>Costo en USDT</small></div>
     </div>
 
     <div class="sec">
       <div class="sec-h">
-        <h4>${prods.length === 1 ? 'Producto' : 'Productos'}</h4>
-        <button class="btn sm dark" data-act="add" data-id="${esc(e.id)}">+ Añadir</button>
+        <h4>${esConsolidado ? 'Productos del consolidado' : (prods.length === 1 ? 'Producto' : 'Productos')}</h4>
+        ${esConsolidado
+          ? `<span class="ro-hint">Se editan en cada paquete incluido</span>`
+          : `<button class="btn sm dark" data-act="add" data-id="${esc(e.id)}">+ Añadir</button>`}
       </div>
       <div class="ph"><span></span><span>Descripción</span><span>USDT</span><span></span></div>
       <div data-prods="${esc(e.id)}">
         ${prods.length ? prods.map((p,i) => {
           const key = e.id + ':' + i;
           return `
-          <div class="prod" data-pi="${i}">
-            <div class="pthumb ${pasteTarget===key?'armed':''}" data-img="${esc(key)}" tabindex="0" title="Clic aquí y pega con Ctrl+V">
+          <div class="prod ${esConsolidado ? 'ro' : ''}" data-pi="${i}">
+            <div class="pthumb ${!esConsolidado && pasteTarget===key?'armed':''}" ${esConsolidado ? '' : `data-img="${esc(key)}" tabindex="0"`} title="${esConsolidado ? 'La imagen se edita en el paquete incluido' : 'Clic aquí y pega con Ctrl+V'}">
               ${p.imagen ? `<img src="${p.imagen}" alt="" loading="lazy" decoding="async">` : `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>`}
             </div>
-            <input data-pf="nombre" value="${esc(p.nombre||'')}" placeholder="Nombre del producto">
-            <input class="num" data-pf="valor" type="number" step="0.01" min="0" value="${p.valor ?? ''}" placeholder="0.00">
-            <button class="del" data-move="${esc(key)}" title="Mover a otro envío">
+            <input data-pf="nombre" value="${esc(p.nombre||'')}" placeholder="Nombre del producto" ${esConsolidado ? 'readonly tabindex="-1"' : ''}>
+            <input class="num" data-pf="valor" type="number" step="0.01" min="0" value="${p.valor ?? ''}" placeholder="0.00" ${esConsolidado ? 'readonly tabindex="-1"' : ''}>
+            <button class="del" data-move="${esc(key)}" title="Mover a otro envío" ${esConsolidado ? 'disabled' : ''}>
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h13"/><path d="m13 6 6 6-6 6"/></svg>
         </button>
-        <button class="del" data-act="delprod" data-id="${esc(e.id)}" data-del="${i}" title="Quitar">
+        <button class="del" data-act="delprod" data-id="${esc(e.id)}" data-del="${i}" title="Quitar" ${esConsolidado ? 'disabled' : ''}>
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
             </button>
             <div class="prod-meta">
               <label>Venta unit. (USDT)
-                <input class="num" data-pf="venta" type="number" step="0.01" min="0" value="${p.venta ?? ''}" placeholder="0.00">
+                <input class="num" data-pf="venta" type="number" step="0.01" min="0" value="${p.venta ?? ''}" placeholder="0.00" ${esConsolidado ? 'readonly tabindex="-1"' : ''}>
               </label>
               <span>Flete: <b data-pc="flete">—</b></span>
               <span>Costo real: <b data-pc="costo">—</b></span>
@@ -1481,8 +1564,8 @@ function panelHtml(e){
         : `<button class="btn sm ${e.prealertado?'':'dark'}" data-pre="${esc(e.id)}">${e.prealertado ? 'Prealertado · quitar' : 'Marcar prealerta'}</button>`) : ''}
       ${!esConsolidado && !e.consolidadoEn ? `<button class="btn sm" data-act="consolidar" data-id="${esc(e.id)}">Consolidar envíos</button>` : ''}
       <div style="flex:1"></div>
-      <button class="btn sm" data-act="dup" data-id="${esc(e.id)}">Duplicar</button>
-      <button class="btn sm danger" data-act="delenv" data-id="${esc(e.id)}">Eliminar envío</button>
+      ${!e.consolidadoEn ? `<button class="btn sm" data-act="dup" data-id="${esc(e.id)}">Duplicar</button>
+      <button class="btn sm danger" data-act="delenv" data-id="${esc(e.id)}">Eliminar envío</button>` : ''}
     </div>
   </div>`;
 }
@@ -1562,7 +1645,7 @@ function actualizarBotonFiltros(){
 }
 function renderFiltrosMovil(){
   const host = document.getElementById('filtrosBody'); if (!host) return;
-  const universo = state.envios.filter(e => !e.eliminadoEn && (view === 'archivados' ? e.archivado : !e.archivado));
+  const universo = state.envios.filter(e => !e.eliminadoEn && !e.consolidadoEn && (view === 'archivados' ? e.archivado : !e.archivado));
   const chips = TABS.map(t => {
     const n = t.id === 'all' ? universo.length : universo.filter(e => tabMatch(e, t.id)).length;
     return `<button type="button" class="fchip ${tab===t.id?'on':''}" data-mftab="${t.id}">${t.label}<span class="mf-count">${n}</span></button>`;
@@ -1767,10 +1850,11 @@ function resumenDatos(lista){
   const byMes = {}, byCas = {}, byMk = {}, byEstado = {};
   for (const e of activos){
     const p = dparse(e.fechaPedido), c = dparse(e.fechaCasillero), v = dparse(e.fechaEnvio), k = dparse(e.fechaEntrega);
-    if (p && c) etapas.p_c.push(daysBetween(p, c));
-    if (c && v) etapas.c_v.push(daysBetween(c, v));
+    const esCon = esEnvioConsolidado(e);
+    if (!esCon && p && c) etapas.p_c.push(daysBetween(p, c));
+    if (!esCon && c && v) etapas.c_v.push(daysBetween(c, v));
     if (v && k) etapas.v_k.push(daysBetween(v, k));
-    if (p && k) etapas.p_k.push(daysBetween(p, k));
+    if (!esCon && p && k) etapas.p_k.push(daysBetween(p, k));
     const mes = (e.fechaPedido || '').slice(0, 7) || 'Sin fecha';
     const m = byMes[mes] || (byMes[mes] = { n:0, productos:0, valor:0, flete:0 });
     m.n++; m.productos += (e.productos||[]).length; m.valor += valorEnvio(e); m.flete += (costoUsdt(e) || 0);
@@ -1787,7 +1871,9 @@ function resumenDatos(lista){
   const atascados = activos
     .filter(e => statusOf(e) !== 'Recibido en VZLA')
     .map(e => {
-      const ult = [e.fechaPedido, e.fechaCasillero, e.fechaEnvio].filter(Boolean).sort().pop();
+      const ult = esEnvioConsolidado(e)
+        ? e.fechaEnvio
+        : [e.fechaPedido, e.fechaCasillero, e.fechaEnvio].filter(Boolean).sort().pop();
       const dias = ult ? daysBetween(dparse(ult), today()) : null;
       return { e, dias };
     })
@@ -1868,7 +1954,7 @@ function renderResumen(){
     if (atTitle) atTitle.textContent = 'Envíos atascados (+' + R.umbralAtasco + ' días sin movimiento)';
     at.innerHTML = R.atascados.length ? R.atascados.slice(0, 12).map(x => `
       <div class="lista-item">
-        <div class="li-txt"><b>${esc(x.e.code || x.e.id)} · ${esc(x.e.tracking || 'sin tracking')}</b>
+        <div class="li-txt"><b>${esc(x.e.code || x.e.id)} · ${esc(esEnvioConsolidado(x.e) ? (x.e.guiaCasillero ? 'Guía ' + x.e.guiaCasillero : 'Sin guía del casillero') : (x.e.tracking || 'sin tracking'))}</b>
           <span>${esc(statusOf(x.e))} · ${esc(x.e.casillero || 'Sin registrar')} · ${x.dias} d sin movimiento</span></div>
         <button class="btn sm" data-abrir-envio="${esc(x.e.id)}">Abrir</button>
       </div>`).join('') + (R.atascados.length > 12 ? `<div class="vacio-lista">+${R.atascados.length - 12} más</div>` : '')
@@ -1925,7 +2011,7 @@ function pintarPapelera(){
   if (cnt) cnt.textContent = arr.length ? arr.length + ' envío(s)' : 'vacía';
   if (!arr.length){ host.innerHTML = '<div class="vacio-lista">La papelera está vacía.</div>'; return; }
   host.innerHTML = arr.map(e => `<div class="lista-item"><div class="li-txt">
-      <b>${esc(e.code || e.id)} · ${esc(e.tracking || 'sin tracking')}</b>
+      <b>${esc(e.code || e.id)} · ${esc(esEnvioConsolidado(e) ? (e.guiaCasillero ? 'Guía ' + e.guiaCasillero : 'Sin guía del casillero') : (e.tracking || 'sin tracking'))}</b>
       <span>${esc(e.casillero || 'Sin registrar')} · en papelera desde ${esc(fmtTimestamp(e.eliminadoEn))}</span></div>
       <div class="li-actions">
         <button class="btn sm" data-restaurar="${esc(e.id)}">Restaurar</button>
@@ -1936,11 +2022,13 @@ function purgarPapelera(silencioso){
   const dias = Math.max(1, Math.floor(num(papeleraCfg.dias) || 30));
   const limite = Date.now() - dias * 86400000;
   const antes = state.envios.length;
-  state.envios = state.envios.filter(e => {
-    if (!e.eliminadoEn) return true;
+  const purgados = new Set();
+  for (const e of state.envios){
+    if (!e.eliminadoEn) continue;
     const t = Date.parse(e.eliminadoEn);
-    return !(isFinite(t) && t < limite);
-  });
+    if (isFinite(t) && t < limite) purgados.add(e.id);
+  }
+  state.envios = state.envios.filter(e => !purgados.has(e.id) && !(e.consolidadoEn && purgados.has(e.consolidadoEn)));
   if (state.envios.length !== antes){ save(); if (!silencioso) toast('Papelera depurada (' + dias + ' días)'); }
 }
 function restaurarDePapelera(id){
@@ -1949,17 +2037,19 @@ function restaurarDePapelera(id){
   registrarHist(id, 'Restaurado de la papelera');
   save(); render(); toast('Envío restaurado a Envíos');
 }
-function borrarDefinitivo(id){
-  if (!confirm('¿Borrar definitivamente este envío y sus productos? No se podrá deshacer.')) return;
-  state.envios = state.envios.filter(e => e.id !== id);
-  expanded.delete(id); checked.delete(id);
-  if (sheetId === id) closeSheet();
+async function borrarDefinitivo(id){
+  if (!await confirmarAccion('¿Borrar definitivamente este envío y sus productos? No se podrá deshacer.', { titulo:'Borrar definitivamente', aceptar:'Borrar', peligro:true })) return;
+  const borrar = new Set([id, ...fuentesConsolidadas(id).map(e => e.id)]);
+  state.envios = state.envios.filter(e => !borrar.has(e.id));
+  for (const x of borrar){ expanded.delete(x); checked.delete(x); }
+  if (sheetId && borrar.has(sheetId)) closeSheet();
   save(); render(); toast('Envío borrado definitivamente');
 }
-function vaciarPapelera(){
+async function vaciarPapelera(){
   const n = enviosPapelera().length; if (!n) return;
-  if (!confirm('¿Vaciar la papelera? Se borrarán ' + n + ' envío(s) definitivamente.')) return;
-  state.envios = state.envios.filter(e => !e.eliminadoEn);
+  if (!await confirmarAccion('¿Vaciar la papelera? Se borrarán ' + n + ' envío(s) definitivamente.', { titulo:'Vaciar papelera', aceptar:'Vaciar', peligro:true })) return;
+  const enPapelera = new Set(state.envios.filter(e => e.eliminadoEn).map(e => e.id));
+  state.envios = state.envios.filter(e => !e.eliminadoEn && !(e.consolidadoEn && enPapelera.has(e.consolidadoEn)));
   save(); render(); toast('Papelera vaciada');
 }
 
@@ -2008,7 +2098,7 @@ async function hacerBackup(manual){
   } catch (e) { if (manual) toast('No se pudo crear la copia: ' + (e.message || e)); return false; }
 }
 async function restaurarBackup(name){
-  if (!confirm('¿Restaurar la copia ' + name + '? Reemplaza los datos actuales.')) return;
+  if (!await confirmarAccion('¿Restaurar la copia ' + name + '? Reemplaza los datos actuales.', { titulo:'Restaurar copia', aceptar:'Restaurar', peligro:true })) return;
   try {
     const raw = await TAURI.invoke('backup_read', { name });
     const d = JSON.parse(raw);
@@ -2019,7 +2109,7 @@ async function restaurarBackup(name){
   } catch (e) { toast('No se pudo restaurar: ' + (e.message || e)); }
 }
 async function borrarBackup(name){
-  if (!confirm('¿Borrar la copia ' + name + '?')) return;
+  if (!await confirmarAccion('¿Borrar la copia ' + name + '?', { titulo:'Borrar copia', aceptar:'Borrar', peligro:true })) return;
   try { bkLista = await TAURI.invoke('backup_delete', { name }); pintarBackups(); toast('Copia borrada'); }
   catch (e) { toast('No se pudo borrar: ' + (e.message || e)); }
 }
@@ -2037,7 +2127,7 @@ function programarBackupAutomatico(){
 
 function textoAvisos(){
   const activos = enviosActivos().filter(e => !e.archivado);
-  const sinTrk = avisosCfg.sinTracking !== false ? activos.filter(e => !String(e.tracking || '').trim()).length : 0;
+  const sinTrk = avisosCfg.sinTracking !== false ? activos.filter(e => !esEnvioConsolidado(e) && !String(e.tracking || '').trim()).length : 0;
   const sinPre = avisosCfg.sinPrealerta !== false ? activos.filter(e => String(e.tracking || '').trim() && !e.prealertado && !recibido(e)).length : 0;
   const dias = Math.max(1, num(avisosCfg.dias) || 15);
   const enCas = avisosCfg.enCasillero !== false ? activos.filter(e => e.fechaCasillero && !e.fechaEntrega &&
@@ -2472,6 +2562,7 @@ function newCasillero(){
 }
 
 function render(){
+  reconciliarConsolidados();
   document.body.classList.toggle('vista-envios', view === 'envios' || view === 'archivados');
   if (!(view === 'envios' || view === 'archivados')) document.body.classList.remove('buscar-abierto');
   if (sheetId && (view !== 'envios' && view !== 'archivados')) closeSheet();
@@ -2729,13 +2820,12 @@ document.addEventListener('click', ev => {
     const snap = JSON.stringify(state);
     e[f] = hoyLocal();
     if (f === 'fechaCasillero' && !e.fechaTasa) e.fechaTasa = e.fechaCasillero;
-    if (!e.fechaPedido) e.fechaPedido = hoyLocal();
+    if (!esEnvioConsolidado(e) && !e.fechaPedido) e.fechaPedido = hoyLocal();
     registrarHist(e.id, (FD_LBL[f] || f) + ': ' + fmtDate(e[f]) + ' (Hoy)');
     save();
     refreshSheet();
     refreshRow(e.id);
     renderTabs();
-    if (f === 'fechaCasillero' && !e.tasaBcv && !e.tasaUsdt) traerTasas(e.id, false);
     ofrecerDeshacer('Fecha de hoy marcada', snap);
     return;
   }
@@ -2846,13 +2936,15 @@ function showPrev(id, card){
    se abre una ventana flotante al pasar el mouse. */
 
 /* acciones del panel (dentro de la hoja) */
-document.addEventListener('click', ev => {
+document.addEventListener('click', async ev => {
   const act = ev.target.closest('[data-act]');
   if (!act) return;
   const kind = act.dataset.act;
   const id = act.dataset.id;
   const e = envioById(id);
-  if (kind === 'consolidar' && e){
+  if ((kind === 'editar-consolidado' || kind === 'volver-consolidado') && e){
+    openSheet(e.id);
+  } else if (kind === 'consolidar' && e){
     abrirConsolidar(e.id);
   } else if (kind === 'desconsolidar' && e){
     const src = envioById(act.dataset.src);
@@ -2861,7 +2953,7 @@ document.addEventListener('click', ev => {
     const tieneCopias = (e.productos || []).some(p => String(p.id || '').startsWith(marca));
     const grupoNuevo = (e.productos || []).some(p => String(p.id || '').includes('::'));
     if (!tieneCopias && !grupoNuevo && !(src.productos || []).length){
-      if (!confirm('Este envío se consolidó con la versión 1.3.29, que no guardó qué productos le correspondían. Se quitará del consolidado y volverá a Envíos, pero sus productos quedarán en el consolidado. Después podés pasarlos con «Mover productos». ¿Continuar?')) return;
+      if (!await confirmarAccion('Este envío se consolidó con la versión 1.3.29, que no guardó qué productos le correspondían. Se quitará del consolidado y volverá a Envíos, pero sus productos quedarán en el consolidado. Después puedes pasarlos con «Mover productos».', { titulo:'Quitar de consolidado anterior', aceptar:'Quitar', peligro:true })) return;
     }
     const snap = JSON.stringify(state);
     const contenedorNuevo = !String(e.tracking || '').trim() && esEnvioConsolidado(e);
@@ -2907,7 +2999,7 @@ document.addEventListener('click', ev => {
     openSheet(copy.id);
     ofrecerDeshacer('Envío duplicado', snap);
   } else if (kind === 'delenv' && e){
-    if (!confirm('¿Mover el envío ' + (e.code || id) + ' a la papelera? Podrás restaurarlo en Ajustes.')) return;
+    if (!await confirmarAccion('¿Mover el envío ' + (e.code || id) + ' a la papelera? Podrás restaurarlo en Ajustes.', { titulo:'Mover a la papelera', aceptar:'Mover a la papelera', peligro:true })) return;
     const snap = JSON.stringify(state);
     e.eliminadoEn = new Date().toISOString();
     registrarHist(id, 'Enviado a la papelera');
@@ -2937,21 +3029,21 @@ $('#bulkCons').addEventListener('click', async () => {
   save(); render(); openSheet(r.envio.id);
   ofrecerDeshacer('Consolidados ' + seleccion.length + ' paquetes en ' + r.envio.code, snap);
 });
-$('#bulkArch').addEventListener('click', () => {
+$('#bulkArch').addEventListener('click', async () => {
   if (!checked.size) return;
   const snap = JSON.stringify(state);
   const seleccion = state.envios.filter(e => checked.has(e.id));
   const archivar = seleccion.some(e => !e.archivado);
-  if (archivar && !confirm('¿Archivar ' + seleccion.length + ' envío(s)? Podrás verlos en Archivados.')) return;
+  if (archivar && !await confirmarAccion('¿Archivar ' + seleccion.length + ' envío(s)? Podrás verlos en Archivados.', { titulo:'Archivar envíos', aceptar:'Archivar' })) return;
   seleccion.forEach(e => { e.archivado = archivar; registrarHist(e.id, archivar ? 'Archivado' : 'Devuelto a Envíos'); });
   const n = seleccion.length;
   checked.clear();
   save(); render();
   ofrecerDeshacer(archivar ? n + ' archivado(s)' : n + ' devuelto(s) a Envíos', snap);
 });
-$('#bulkDel').addEventListener('click', () => {
+$('#bulkDel').addEventListener('click', async () => {
   if (!checked.size) return;
-  if (!confirm('¿Mover ' + checked.size + ' envío(s) a la papelera? Podrás restaurarlos en Ajustes.')) return;
+  if (!await confirmarAccion('¿Mover ' + checked.size + ' envío(s) a la papelera? Podrás restaurarlos en Ajustes.', { titulo:'Mover a la papelera', aceptar:'Mover a la papelera', peligro:true })) return;
   const snap = JSON.stringify(state);
   const ahora = new Date().toISOString();
   state.envios.forEach(e => {
@@ -2972,6 +3064,7 @@ document.addEventListener('input', ev => {
 
   const pf = inp.dataset.pf;
   if (pf){
+    if (esEnvioConsolidado(e)) return;
     const prodRow = inp.closest('[data-pi]');
     const i = Number(prodRow.dataset.pi);
     e.productos[i][pf] = inp.type === 'number' ? (inp.value === '' ? null : num(inp.value)) : inp.value;
@@ -2992,8 +3085,6 @@ document.addEventListener('input', ev => {
     // Solo las fechas cambian el estado y con él los contadores de pestañas.
     if (f === 'fechaPedido' || f === 'fechaCasillero' || f === 'fechaEnvio' || f === 'fechaEntrega') renderTabs();
     paintRecorrido();
-    // Al fijar la llegada al casillero se piden las tasas de ese día si faltan.
-    if (f === 'fechaCasillero' && !e.tasaBcv && !e.tasaUsdt) traerTasas(e.id, false);
   }
 });
 document.addEventListener('change', ev => {
@@ -3034,7 +3125,6 @@ document.addEventListener('change', ev => {
     save(); refreshRow(e.id);
     if (f === 'fechaPedido' || f === 'fechaCasillero' || f === 'fechaEnvio' || f === 'fechaEntrega') renderTabs();
     paintRecorrido();
-    if (f === 'fechaCasillero' && inp.value && !e.tasaBcv && !e.tasaUsdt) traerTasas(e.id, false);
     return;
   }
   if (inp.dataset && inp.dataset.pf === 'venta'){
@@ -3208,7 +3298,7 @@ $('#dirGrid').addEventListener('input', ev => {
   d.filas[i][inp.dataset.f] = inp.value;
   save();
 });
-$('#dirGrid').addEventListener('click', ev => {
+$('#dirGrid').addEventListener('click', async ev => {
   const add = ev.target.closest('[data-addrow]');
   if (add){
     const d = (state.direcciones || []).find(x => x.id === add.dataset.addrow);
@@ -3225,7 +3315,7 @@ $('#dirGrid').addEventListener('click', ev => {
   if (delCard){
     const d = (state.direcciones || []).find(x => x.id === delCard.dataset.delcard);
     if (!d) return;
-    if (!confirm('¿Eliminar el casillero "' + (d.nombre || 'sin nombre') + '"? Se perderán sus datos.')) return;
+    if (!await confirmarAccion('¿Eliminar el casillero "' + (d.nombre || 'sin nombre') + '"? Se perderán sus datos.', { titulo:'Eliminar casillero', aceptar:'Eliminar', peligro:true })) return;
     state.direcciones = state.direcciones.filter(x => x.id !== d.id);
     save(); renderCasilleros(); toast('Casillero eliminado');
     return;
@@ -3366,9 +3456,9 @@ $('#qClear').addEventListener('click', () => {
     else return;
     save();
   });
-  grid.addEventListener('click', ev => {
+  grid.addEventListener('click', async ev => {
     const b = ev.target.closest('[data-mkdel]'); if (!b) return;
-    if (!confirm('¿Quitar este marketplace?')) return;
+    if (!await confirmarAccion('¿Quitar este marketplace?', { titulo:'Quitar marketplace', aceptar:'Quitar', peligro:true })) return;
     state.marketplaces = (state.marketplaces || []).filter(x => x.id !== b.dataset.mkdel);
     save(); render();
   });
@@ -3447,7 +3537,7 @@ function moverProducto(key){
   const div = document.createElement('div');
   div.className = 'overlay';
   div.innerHTML = '<div class="modal move-modal"><h3>Mover productos</h3>' +
-    '<p>Marca los que quieras pasar, busca el envío de destino y elegí si es un movimiento normal o si querés consolidar ambos paquetes en un envío nuevo.</p>' +
+    '<p>Marca los que quieras pasar, busca el envío de destino y elige si es un movimiento normal o si quieres consolidar ambos paquetes en un envío nuevo.</p>' +
     '<div class="move-list">' +
       src.productos.map((p, i) =>
         '<label class="pick"><input type="checkbox" data-pick="' + i + '"' + (marcados.has(i) ? ' checked' : '') + '>' +
@@ -4185,7 +4275,7 @@ if (typeof document !== 'undefined'){
       try {
         const d = JSON.parse(await json.text());
         if (!d || !Array.isArray(d.envios)) throw new Error('El archivo no tiene envíos');
-        if (!confirm('¿Importar ' + json.name + '? Reemplaza los datos actuales.')) return;
+        if (!await confirmarAccion('¿Importar ' + json.name + '? Reemplaza los datos actuales.', { titulo:'Importar datos', aceptar:'Importar', peligro:true })) return;
         state = normalize(d); expanded.clear(); checked.clear(); invalidarFilas();
         save(); render(); toast('Datos importados');
       } catch (err) { toast('No se pudo importar: ' + (err.message || err)); }
@@ -4348,7 +4438,8 @@ async function boot(){
     // Sin datos guardados se empieza vacío: la app es para datos reales.
     state = normalize(saved || { envios: [], direcciones: [] });
     const revertidos = revertirConsolidadosViejos();
-    if (migrarVolumenLocal() || revertidos) save();
+    const reconciliados = reconciliarConsolidados();
+    if (migrarVolumenLocal() || revertidos || reconciliados) save();
     invalidarFilas();
     purgarPapelera(true);
     try { pendingSync = localStorage.getItem('prealertapp.pending') === '1'; } catch (e) {}
