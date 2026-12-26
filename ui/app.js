@@ -216,6 +216,33 @@ function trackingsPaquete(e){
   return out;
 }
 
+function puedeAbrirParcels(e){
+  return !!(e && !esEnvioConsolidado(e) && !e.fechaCasillero && !e.fechaEnvio && !e.fechaEntrega && String(e.tracking || '').trim());
+}
+
+function urlParcels(e){
+  const t = String((e && e.tracking) || '').trim();
+  return t ? 'https://parcelsapp.com/en/tracking/' + encodeURIComponent(t) : '';
+}
+
+function abrirEnParcels(e){
+  const url = urlParcels(e);
+  if (!url){ toast('Añade el tracking para poder consultar en ParcelsApp'); return; }
+  try {
+    if (window.prealertBack && typeof window.prealertBack.abrirUrl === 'function'){
+      window.prealertBack.abrirUrl(url);
+      return;
+    }
+  } catch (err) {}
+  if (TAURI){
+    Promise.resolve(TAURI.invoke('abrir_url_externa', { url })).catch(() => {
+      toast('No se pudo abrir ParcelsApp en el navegador');
+    });
+    return;
+  }
+  window.open(url, '_blank', 'noopener');
+}
+
 function esEnvioConsolidado(e){
   return !!(e && ((e.trackingsConsolidados || []).length || fuentesConsolidadas(e.id).length));
 }
@@ -851,10 +878,16 @@ function diasTarjeta(e){
 function fasesDias(e){
   const p = dparse(e.fechaPedido), c = dparse(e.fechaCasillero), v = dparse(e.fechaEnvio), k = dparse(e.fechaEntrega);
   const hoy = today();
+  const desdePedido = p ? (k ? daysBetween(p, k) : daysBetween(p, hoy)) : null;
+  const desdePedidoLbl = 'Días desde el pedido';
+  const desdePedidoTip = k
+    ? 'Días totales desde el pedido hasta recibido en VZLA'
+    : 'Días transcurridos desde el pedido hasta hoy (aún no se ha recibido en VZLA)';
   if (esEnvioConsolidado(e)){
     const tot = v ? (k ? daysBetween(v,k) : daysBetween(v,hoy)) : null;
     return { cas:null, casLbl:'', esp:null, espLbl:'', tot, totLbl:'Días en tránsito',
-      casTip:'', espTip:'', totTip:'Días que estuvo o lleva en tránsito desde que salió hacia VZLA' };
+      casTip:'', espTip:'', totTip:'Días que estuvo o lleva en tránsito desde que salió hacia VZLA',
+      desdePedido, desdePedidoLbl, desdePedidoTip };
   }
   const yaSalio = !!(v || k); // si ya salió/recibió sin fecha de casillero, no está "esperando"
   const cas = p ? (c ? daysBetween(p,c) : (yaSalio ? null : daysBetween(p,hoy))) : null;
@@ -868,7 +901,8 @@ function fasesDias(e){
     casTip: c ? 'Días desde el pedido hasta que llegó al casillero'
               : 'Días desde el pedido esperando que llegue al casillero',
     espTip: 'Días que estuvo o lleva en el casillero (desde que llegó hasta que salió hacia VZLA)',
-    totTip: 'Días que estuvo o lleva en tránsito desde que salió hacia VZLA'
+    totTip: 'Días que estuvo o lleva en tránsito desde que salió hacia VZLA',
+    desdePedido, desdePedidoLbl, desdePedidoTip
   };
 }
 function valorEnvio(e){ return (e.productos||[]).reduce((a,p) => a + num(p.valor) * (num(p.cant)||1), 0); }
@@ -1557,6 +1591,7 @@ function panelHtml(e){
                 <small class="consol-pk-meta">${s.fechaCasillero ? 'Llegó al casillero ' + fmtDate(s.fechaCasillero) : 'Aún no ha llegado al casillero'}</small>
               </div>
               <span class="consol-acciones">
+                ${puedeAbrirParcels(s) ? `<button type="button" class="btn sm" data-act="rastrear" data-id="${esc(s.id)}" title="Consultar ${esc(s.tracking)} en ParcelsApp">ParcelsApp ↗</button>` : ''}
                 <button type="button" class="btn sm" data-act="editar-consolidado" data-id="${esc(s.id)}" title="Editar este paquete incluido">Editar</button>
                 <button type="button" class="btn sm" data-act="desconsolidar" data-id="${esc(e.id)}" data-src="${esc(s.id)}" title="Quitar este paquete de la consolidación">Quitar</button>
               </span>
@@ -1566,7 +1601,10 @@ function panelHtml(e){
       </div>` : ''}
       <div class="fields">
         ${!esConsolidado ? `<div class="field f-wide"><label>Tracking</label>
-          <input class="mono" data-f="tracking" value="${esc(e.tracking||'')}" placeholder="Número de guía del courier" spellcheck="false" autocomplete="off">
+          <div class="tracking-line">
+            <input class="mono" data-f="tracking" value="${esc(e.tracking||'')}" placeholder="Número de guía del courier" spellcheck="false" autocomplete="off">
+            ${puedeAbrirParcels(e) ? `<button type="button" class="btn sm parcels-btn" data-act="rastrear" data-id="${esc(e.id)}" title="Abrir este tracking en ParcelsApp">Rastrear en ParcelsApp ↗</button>` : ''}
+          </div>
           <div class="aviso" data-trk-warn></div></div>` : ''}
         <div class="field f-wide"><label>Guía del casillero</label>
           <input class="mono" data-f="guiaCasillero" value="${esc(e.guiaCasillero||'')}" placeholder="Número de guía del casillero" spellcheck="false" autocomplete="off"></div>
@@ -1610,6 +1648,7 @@ function panelHtml(e){
           : `<div class="stat" title="${esc(fd.casTip)}"><b data-s="dCas">${fd.cas ?? '—'}</b><small data-s="dCasLbl">${esc(fd.casLbl)}</small></div>
              <div class="stat" title="${esc(fd.espTip)}"><b data-s="dEsp">${fd.esp ?? '—'}</b><small data-s="dEspLbl">${esc(fd.espLbl)}</small></div>
              <div class="stat" title="${esc(fd.totTip)}"><b data-s="dTot">${fd.tot ?? '—'}</b><small data-s="dTotLbl">${esc(fd.totLbl)}</small></div>`}
+        <div class="stat" title="${esc(fd.desdePedidoTip)}"><b data-s="dDesdePedido">${fd.desdePedido ?? '—'}</b><small data-s="dDesdePedidoLbl">${esc(fd.desdePedidoLbl)}</small></div>
       </div>
       ${esIncluido ? `<div class="consol-hint">Enviado a VZLA y Recibido en VZLA se toman del envío consolidado.</div>` : ''}
       <div class="aviso" data-warn></div>
@@ -1623,7 +1662,7 @@ function panelHtml(e){
           <button class="btn sm dark" data-act="add" data-id="${esc(e.id)}">+ Añadir</button>
         </span>
       </div>
-      <div class="ph"><span></span><span>Descripción</span><span>USDT</span><span></span></div>
+      <div class="ph"><span></span><span>Descripción</span><span>USDT</span><span></span><span></span></div>
       <div data-prods="${esc(e.id)}">
         ${prods.length ? prods.map((p,i) => {
           const key = e.id + ':' + i;
@@ -1656,8 +1695,11 @@ function panelHtml(e){
       <div class="ptotal"><span>Total en productos (USDT)</span><b data-s="total">${fmtUsd(total)}</b></div>
     </div>
 
-    ${esIncluido ? '' : `<div class="pblk">
-      <h4>Costo de envío</h4>
+    ${esIncluido ? '' : `<div class="sec costos-sec">
+      <div class="sec-h">
+        <h4>Costo de envío</h4>
+        <button class="btn sm" data-act="traertas" data-id="${esc(e.id)}" title="Si la fecha cae sábado o domingo, se usan las tasas del lunes siguiente">Traer tasas del día</button>
+      </div>
       <div class="fields">
         <div class="field"><label>Costo de envío ($ BCV)</label>
           <input type="number" step="0.01" min="0" data-f="costoUsd" value="${e.costoUsd ?? ''}" placeholder="0.00"></div>
@@ -1667,14 +1709,12 @@ function panelHtml(e){
           <input type="number" step="0.01" min="0" data-f="tasaBcv" value="${e.tasaBcv == null ? '' : num(e.tasaBcv).toFixed(2)}" placeholder="0.00"></div>
         <div class="field"><label>Tasa USDT</label>
           <input type="number" step="0.01" min="0" data-f="tasaUsdt" value="${e.tasaUsdt == null ? '' : num(e.tasaUsdt).toFixed(2)}" placeholder="0.00"></div>
-        <div class="field"><label>&nbsp;</label>
-          <button class="btn sm" data-act="traertas" data-id="${esc(e.id)}" title="Si la fecha cae sábado o domingo, se usan las tasas del lunes siguiente">Traer tasas del día</button></div>
       </div>
-      <div class="stats">
+      <div class="stats cost-stats">
         <div class="stat money"><b data-s="cBs">${cBs!==null?fmtBs(cBs):'—'}</b><small>Costo en bolívares</small></div>
         <div class="stat money"><b data-s="cUsdt">${cU!==null?fmtUsd(cU):'—'}</b><small>Costo en USDT</small></div>
+        <div class="stat money" title="Porcentaje del costo de envío respecto al valor de los productos"><b data-s="porcEnvio">${fmtPct(porc)}</b><small>Envío = % del valor de productos</small></div>
       </div>
-      <div class="ptotal-nota">Envío = <b data-s="porcEnvio">${fmtPct(porc)}</b> del valor de productos</div>
       <div class="ptotal"><span>Total de envío (USDT)</span><b data-s="totalEnvio">${cU!==null ? fmtUsd(cU) : '—'}</b></div>
       <div class="ptotal"><span>Costo total real (productos + envío)</span><b data-s="totalReal">${fmtUsd(total + (cU || 0))}</b></div>
       <div class="ptotal"><span>Ganancia estimada (según venta)</span><b data-s="ganancia">${
@@ -2762,6 +2802,7 @@ function refreshRow(id){
     set('dCas', fd.cas ?? '—'); set('dCasLbl', fd.casLbl);
     set('dEsp', fd.esp ?? '—'); set('dEspLbl', fd.espLbl);
     set('dTot', fd.tot ?? '—'); set('dTotLbl', fd.totLbl);
+    set('dDesdePedido', fd.desdePedido ?? '—'); set('dDesdePedidoLbl', fd.desdePedidoLbl);
     const cBs = costoBs(e), cU = costoUsdt(e);
     set('cBs', cBs !== null ? fmtBs(cBs) : '—');
     set('cUsdt', cU !== null ? fmtUsd(cU) : '—');
@@ -2947,7 +2988,11 @@ $('#listHead').addEventListener('change', ev => {
 
 /* un solo manejador: checkbox, fila completa o hoja del envío */
 document.addEventListener('click', ev => {
-  if (ev.target.closest('#sheetBg') || ev.target.closest('#sheetClose')){ closeSheet(); return; }
+  if (ev.target.closest('#sheetBg') || ev.target.closest('#sheetClose')){
+    closeSheet();
+    void flushSave();
+    return;
+  }
   if (ev.target.closest('#sheetSave')){
     // Guardar confirma el guardado sin cerrar; la X (o Escape) es la que cierra.
     flushSave().then(() => toast('Guardado'));
@@ -3096,6 +3141,8 @@ document.addEventListener('click', async ev => {
     openSheet(e.id, desde);
   } else if (kind === 'volver-consolidado' && e){
     openSheet(e.id);
+  } else if (kind === 'rastrear' && e){
+    abrirEnParcels(e);
   } else if (kind === 'consolidar' && e){
     abrirConsolidar(e.id);
   } else if (kind === 'igualar-casillero' && e){
@@ -3278,7 +3325,7 @@ document.addEventListener('change', ev => {
     }
     inp.dataset.prev = e.tracking || '';
     save();
-    if (esEnvioConsolidado(e)) refreshSheet(); else refreshRow(e.id);
+    refreshSheet();
     return;
   }
   if (inp.matches && inp.matches('input[type="date"][data-f]')){
@@ -3300,7 +3347,7 @@ document.addEventListener('change', ev => {
       registrarHist(e.id, e[f] ? (FD_LBL[f] + ': ' + fmtDate(e[f])) : (FD_LBL[f] + ' borrado'));
     }
     save();
-    if (esEnvioConsolidado(e)) refreshSheet(); else refreshRow(e.id);
+    refreshSheet();
     if (f === 'fechaPedido' || f === 'fechaCasillero' || f === 'fechaEnvio' || f === 'fechaEntrega') renderTabs();
     paintRecorrido();
     return;

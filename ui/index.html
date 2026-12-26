@@ -227,6 +227,9 @@
   .fields{flex:1;min-width:320px;display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px 14px}
   .fields .f-wide{grid-column:1 / -1}
   .field input.mono{font-family:ui-monospace,"Cascadia Mono","SFMono-Regular",Consolas,monospace;font-weight:600;letter-spacing:-.01em}
+  .tracking-line{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .tracking-line input{flex:1 1 180px;min-width:0}
+  .tracking-line .parcels-btn{flex:0 0 auto;white-space:nowrap}
   .field{display:flex;flex-direction:column;gap:5px;min-width:0}
   .field label{font-size:10.5px;font-weight:700;color:var(--muted);letter-spacing:.04em;text-transform:uppercase;white-space:nowrap}
   .field input,.field select,.field textarea{height:36px;padding:0 10px;border-radius:9px;border:1px solid var(--line);background:var(--card);outline:none;transition:.15s;width:100%}
@@ -258,10 +261,11 @@
   .del{width:28px;height:28px;border-radius:8px;border:1px solid transparent;background:transparent;color:#9AA1AE;cursor:pointer;display:grid;place-items:center;opacity:0;transition:.15s}
   .prod:hover .del{opacity:1}
   .del:hover{background:var(--red-bg);color:var(--red);border-color:#F3C9C6}
-  .ph{display:grid;grid-template-columns:46px 1fr 110px 30px;gap:7px;padding-bottom:4px;font-size:10px;font-weight:700;color:var(--faint);letter-spacing:.05em;text-transform:uppercase}
-  .ph span:nth-child(3){text-align:right}
+  .ph{display:grid;grid-template-columns:46px 1fr 110px 28px 28px;gap:7px;padding-bottom:4px;font-size:10px;font-weight:700;color:var(--faint);letter-spacing:.05em;text-transform:uppercase}
+  .ph span:nth-child(2){padding-left:8px}
+  .ph span:nth-child(3){text-align:right;padding-right:8px}
   /* el importe se alinea con la columna USDT: 30px del botón borrar + 7px de gap */
-  .ptotal{display:flex;justify-content:space-between;align-items:center;margin-top:10px;padding-top:10px;padding-right:37px;border-top:1px solid var(--line2);font-size:12.5px;color:var(--muted)}
+  .ptotal{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:10px;padding-top:10px;padding-right:70px;border-top:1px solid var(--line2);font-size:12.5px;color:var(--muted)}
   .ptotal b{color:var(--ink);font-size:14px;font-variant-numeric:tabular-nums}
   .p-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;padding-top:14px;border-top:1px solid var(--line2)}
 
@@ -512,8 +516,8 @@
     .pthumb{width:38px;height:38px}
     .prod .del{opacity:1 !important}
     .row-card .row-main{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
-    .ptotal{padding-right:34px}
-    .ph{grid-template-columns:40px 1fr 82px 28px}
+    .ptotal{padding-right:62px}
+    .ph{grid-template-columns:40px 1fr 72px 26px 26px;gap:5px}
     .p-actions{flex-wrap:wrap}
 
     .dir-grid{grid-template-columns:1fr}
@@ -846,7 +850,7 @@
   .aviso{display:none;margin-top:8px;padding:8px 10px;border-radius:9px;border:1px solid #E4B7B7;background:#FBECEC;color:#9B2C2C;font-size:12.5px;line-height:1.35}
   .aviso.on{display:block}
   html[data-theme="dark"] .aviso{border-color:#5A2E32;background:#2A1A1D;color:#FFB4B4}
-  .prod-meta{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:0 0 6px 46px;font-size:11.5px;color:var(--muted)}
+  .prod-meta{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:0 0 6px 53px;font-size:11.5px;color:var(--muted)}
   .prod-meta label{display:flex;align-items:center;gap:6px;white-space:nowrap}
   .prod-meta input{width:92px;height:30px;padding:0 7px}
   .prod-meta b{color:var(--ink);font-variant-numeric:tabular-nums;font-weight:650}
@@ -1092,7 +1096,8 @@
   .confirm-modal p{white-space:pre-line}
   .sec-tools{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap;min-width:0}
   .edit-hint{font-size:10.5px;color:var(--muted);font-style:italic;line-height:1.35;text-align:right}
-  .prod-track{grid-column:1/-1;display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;padding:0 0 6px 46px;font-size:10.5px;color:var(--muted)}
+  .prod-track{grid-column:1/-1;display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;padding:0 0 6px 53px;font-size:10.5px;color:var(--muted)}
+  @media (max-width:780px){ .prod-track{padding-left:45px} }
   .prod-track b{color:var(--ink);font:650 10.5px/1.35 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
   .pt-code{display:inline-flex;padding:1px 7px;border:1px solid var(--line);border-radius:999px;background:var(--panel-bg);
     color:var(--accent);font:750 9.5px/1.45 ui-monospace,Consolas,monospace}
@@ -1113,6 +1118,17 @@
   .panel-inner > .sec > .sec-h{padding-bottom:8px;margin-bottom:10px;border-bottom:1px solid var(--line2)}
   .panel-inner > .stats{margin-top:0;padding-top:14px;border-top:1px solid var(--line)}
   .panel-inner > .p-actions{margin-top:12px;padding:12px 15px;border:1px solid var(--line);border-radius:14px;background:var(--panel-bg)}
+  .costos-sec .sec-h{flex-wrap:wrap}
+  .costos-sec .sec-h .btn{height:30px;padding:0 10px}
+  .costos-sec .cost-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+  .costos-sec .cost-stats .stat{min-width:0}
+  .costos-sec .cost-stats .stat small{line-height:1.35;letter-spacing:.02em}
+  .costos-sec .ptotal{padding-right:0;gap:12px}
+  .costos-sec .ptotal b{white-space:nowrap}
+  @media (max-width:780px){
+    .consol-fuente{flex-wrap:wrap}
+    .consol-fuente > .consol-acciones{flex:1 1 100%;flex-wrap:wrap;justify-content:flex-end;margin-left:0}
+  }
   @media (max-width:780px){
     .panel-inner > .pblk,.panel-inner > .sec,.panel-inner > .stats{padding:12px 11px;margin-bottom:10px;border-radius:12px}
     .panel-inner > .p-actions{padding:11px 12px}
@@ -1490,8 +1506,8 @@
 <span class="pill st-pill gray" id="sheetPill"></span>
     </div>
     <div class="sheet-tools">
-      <button class="btn sm" id="sheetSave">Guardar</button>
-      <button class="btn sm plain" id="sheetClose" title="Cerrar" aria-label="Cerrar">✕</button>
+      <button class="btn sm" id="sheetSave" title="Guardar ahora, sin cerrar la ficha">Guardar</button>
+      <button class="btn sm plain" id="sheetClose" title="Cerrar la ficha (los cambios ya se guardan automáticamente)" aria-label="Cerrar">✕</button>
     </div>
   </div>
   <div class="sheet-scroll" id="sheetBody"></div>

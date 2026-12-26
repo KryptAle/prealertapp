@@ -108,6 +108,46 @@ fn set_window_theme(window: tauri::WebviewWindow, theme: String) -> std::result:
     Ok(())
 }
 
+/// Abre un enlace de seguimiento de ParcelsApp en el navegador predeterminado
+/// del equipo. En Android se usa el puente nativo con ACTION_VIEW.
+#[tauri::command]
+fn abrir_url_externa(url: String) -> std::result::Result<(), String> {
+    if !url.starts_with("https://parcelsapp.com/")
+        || url.len() > 2048
+        || url.chars().any(|c| c.is_whitespace() || c.is_control())
+    {
+        return Err("Solo se permite abrir enlaces de rastreo de ParcelsApp".to_string());
+    }
+    #[cfg(target_os = "windows")]
+    {
+        std::process::Command::new("rundll32.exe")
+            .args(["url.dll,FileProtocolHandler", url.as_str()])
+            .spawn()
+            .map(|_| ())
+            .map_err(|e| format!("No se pudo abrir el navegador: {e}"))
+    }
+    #[cfg(target_os = "macos")]
+    {
+        std::process::Command::new("open")
+            .arg(&url)
+            .spawn()
+            .map(|_| ())
+            .map_err(|e| format!("No se pudo abrir el navegador: {e}"))
+    }
+    #[cfg(all(unix, not(target_os = "macos"), not(target_os = "android")))]
+    {
+        std::process::Command::new("xdg-open")
+            .arg(&url)
+            .spawn()
+            .map(|_| ())
+            .map_err(|e| format!("No se pudo abrir el navegador: {e}"))
+    }
+    #[cfg(target_os = "android")]
+    {
+        Err("Abre el enlace desde el puente de Android".to_string())
+    }
+}
+
 #[tauri::command]
 async fn save_state(
     app: tauri::AppHandle,
@@ -475,6 +515,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             load_state,
             set_window_theme,
+            abrir_url_externa,
             save_state,
             storage_info,
             app_version,
