@@ -64,7 +64,10 @@ CREATE TABLE IF NOT EXISTS envios (
     fecha_tasa      TEXT NOT NULL DEFAULT '',
     volumen_detalle TEXT,
     trackings_consolidados TEXT NOT NULL DEFAULT '[]',
-    consolidado_en  TEXT NOT NULL DEFAULT ''
+    consolidado_en  TEXT NOT NULL DEFAULT '',
+    pagado          INTEGER NOT NULL DEFAULT 0,
+    pago_referencia TEXT NOT NULL DEFAULT '',
+    pago_captura    TEXT NOT NULL DEFAULT ''
 );
 
 CREATE TABLE IF NOT EXISTS productos (
@@ -74,6 +77,7 @@ CREATE TABLE IF NOT EXISTS productos (
     valor       REAL,
     cant        REAL,
     venta       REAL,
+    estado_llegada TEXT NOT NULL DEFAULT '',
     orden       INTEGER NOT NULL DEFAULT 0,
     imagen_hash TEXT,
     fingerprint TEXT NOT NULL DEFAULT '',
@@ -179,6 +183,22 @@ fn migrate(conn: &Connection) -> Result<()> {
         [],
     );
     let _ = conn.execute("ALTER TABLE productos ADD COLUMN venta REAL", []);
+    let _ = conn.execute(
+        "ALTER TABLE envios ADD COLUMN pagado INTEGER NOT NULL DEFAULT 0",
+        [],
+    );
+    let _ = conn.execute(
+        "ALTER TABLE envios ADD COLUMN pago_referencia TEXT NOT NULL DEFAULT ''",
+        [],
+    );
+    let _ = conn.execute(
+        "ALTER TABLE envios ADD COLUMN pago_captura TEXT NOT NULL DEFAULT ''",
+        [],
+    );
+    let _ = conn.execute(
+        "ALTER TABLE productos ADD COLUMN estado_llegada TEXT NOT NULL DEFAULT ''",
+        [],
+    );
     Ok(())
 }
 
@@ -238,8 +258,8 @@ fn fingerprint(parts: &[String]) -> String {
     hex(&h.finalize())
 }
 
-fn envio_fingerprint(e: &Envio) -> String {
-    fingerprint(&[
+fn envio_campos_base(e: &Envio) -> Vec<String> {
+    vec![
         e.code.clone(),
         e.tracking.clone(),
         e.guia_casillero.clone(),
@@ -264,7 +284,23 @@ fn envio_fingerprint(e: &Envio) -> String {
         e.prealerta_fecha.clone(),
         e.archivado.to_string(),
         e.eliminado_en.clone(),
-    ])
+    ]
+}
+
+fn envio_fingerprint(e: &Envio) -> String {
+    let mut campos = envio_campos_base(e);
+    campos.extend([
+        e.pagado.to_string(),
+        e.pago_referencia.clone(),
+        e.pago_captura.clone(),
+    ]);
+    fingerprint(&campos)
+}
+
+/// Huella de 1.3.37, sin los campos de pago: permite adoptar el formato nuevo
+/// sin marcar todos los envíos como editados ni pisar cambios de otro equipo.
+fn envio_fingerprint_v137(e: &Envio) -> String {
+    fingerprint(&envio_campos_base(e))
 }
 
 /// Huella de 1.3.28, sin los dos campos nuevos de consolidación. Permite
@@ -320,13 +356,24 @@ fn parse_trackings_consolidados(raw: Option<String>) -> Vec<String> {
 }
 
 fn producto_fingerprint(p: &Producto, hash: Option<&str>) -> String {
-    fingerprint(&[
+    let mut campos = producto_campos_base(p, hash);
+    campos.push(p.estado_llegada.clone());
+    fingerprint(&campos)
+}
+
+fn producto_campos_base(p: &Producto, hash: Option<&str>) -> Vec<String> {
+    vec![
         p.nombre.clone(),
         format!("{:?}", p.valor),
         format!("{:?}", p.cant),
         format!("{:?}", p.venta),
         hash.unwrap_or("").to_string(),
-    ])
+    ]
+}
+
+/// Huella de 1.3.37, sin la verificación por producto.
+fn producto_fingerprint_v137(p: &Producto, hash: Option<&str>) -> String {
+    fingerprint(&producto_campos_base(p, hash))
 }
 
 fn fila_fingerprint(f: &Fila) -> String {
@@ -364,10 +411,12 @@ pub fn save_state(conn: &mut Connection, blobs_dir: &Path, doc: &AppStateDoc) ->
         let fp = envio_fingerprint(e);
         let previo = fp_envios.get(&e.id).cloned();
         let cambio = previo.as_deref() != Some(fp.as_str());
-        let solo_migracion_anterior = cambio
-            && e.trackings_consolidados.is_empty()
-            && e.consolidado_en.is_empty()
-            && previo.as_deref() == Some(envio_fingerprint_v128(e).as_str());
+        let pago_sin_datos = !e.pagado && e.pago_referencia.is_empty() && e.pago_captura.is_empty();
+        let solo_migracion_anterior = cambio && pago_sin_datos
+            && (previo.as_deref() == Some(envio_fingerprint_v137(e).as_str())
+                || (e.trackings_consolidados.is_empty()
+                    && e.consolidado_en.is_empty()
+                    && previo.as_deref() == Some(envio_fingerprint_v128(e).as_str())));
         if solo_migracion_anterior {
             // Sólo cambió el formato de la huella: no tocar versión ni fecha.
             tx.execute(
@@ -384,10 +433,11 @@ pub fn save_state(conn: &mut Connection, blobs_dir: &Path, doc: &AppStateDoc) ->
                     peso, volumen, costo_usd, tasa_bcv, tasa_usdt, notas,
                     prealertado, prealerta_fecha,
                     fingerprint, updated_at, updated_seq, archivado, eliminado_en, guia_casillero,
-                    fecha_tasa, volumen_detalle, trackings_consolidados, consolidado_en, deleted
+                    fecha_tasa, volumen_detalle, trackings_consolidados, consolidado_en,
+                    pagado, pago_referencia, pago_captura, deleted
                  ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10,
                            ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25, ?26,
-                           ?27, ?28, 0)
+                           ?27, ?28, ?29, ?30, ?31, 0)
                  ON CONFLICT(id) DO UPDATE SET
                     code = excluded.code, tracking = excluded.tracking,
                     casillero = excluded.casillero, tienda = excluded.tienda,
@@ -408,6 +458,9 @@ pub fn save_state(conn: &mut Connection, blobs_dir: &Path, doc: &AppStateDoc) ->
                     volumen_detalle = excluded.volumen_detalle,
                     trackings_consolidados = excluded.trackings_consolidados,
                     consolidado_en = excluded.consolidado_en,
+                    pagado = excluded.pagado,
+                    pago_referencia = excluded.pago_referencia,
+                    pago_captura = excluded.pago_captura,
                     fingerprint = excluded.fingerprint,
                     updated_at = excluded.updated_at,
                     updated_seq = excluded.updated_seq,
@@ -440,7 +493,10 @@ pub fn save_state(conn: &mut Connection, blobs_dir: &Path, doc: &AppStateDoc) ->
                     e.fecha_tasa,
                     volumen_detalle_json(&e.volumen_detalle),
                     trackings_consolidados_json(&e.trackings_consolidados),
-                    e.consolidado_en
+                    e.consolidado_en,
+                    i64::from(e.pagado),
+                    e.pago_referencia,
+                    e.pago_captura
                 ],
             )?;
             cambios += 1;
@@ -471,14 +527,24 @@ pub fn save_state(conn: &mut Connection, blobs_dir: &Path, doc: &AppStateDoc) ->
 
             let pfp = producto_fingerprint(p, hash.as_deref());
             let cambio = fp_productos.get(&p.id).map(|s| s.as_str()) != Some(pfp.as_str());
-            if cambio {
+            let solo_migracion_anterior = cambio && p.estado_llegada.is_empty()
+                && fp_productos.get(&p.id).map(|s| s.as_str())
+                    == Some(producto_fingerprint_v137(p, hash.as_deref()).as_str());
+            if solo_migracion_anterior {
+                // Sólo cambió el formato de la huella: no tocar versión ni fecha.
+                tx.execute(
+                    "UPDATE productos SET fingerprint = ?1 WHERE id = ?2",
+                    params![pfp, p.id],
+                )?;
+                fp_productos.insert(p.id.clone(), pfp.clone());
+            } else if cambio {
                 fp_productos.insert(p.id.clone(), pfp.clone());
                 hashes_imagen.insert(p.id.clone(), hash.clone());
                 tx.execute(
                     "INSERT INTO productos (
                         id, envio_id, nombre, valor, cant, venta, orden, imagen_hash,
-                        fingerprint, updated_at, updated_seq, deleted
-                     ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, 0)
+                        fingerprint, updated_at, updated_seq, estado_llegada, deleted
+                     ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, 0)
                      ON CONFLICT(id) DO UPDATE SET
                         envio_id = excluded.envio_id, nombre = excluded.nombre,
                         valor = excluded.valor, cant = excluded.cant, venta = excluded.venta,
@@ -486,6 +552,7 @@ pub fn save_state(conn: &mut Connection, blobs_dir: &Path, doc: &AppStateDoc) ->
                         fingerprint = excluded.fingerprint,
                         updated_at = excluded.updated_at,
                         updated_seq = excluded.updated_seq,
+                        estado_llegada = excluded.estado_llegada,
                         deleted = 0",
                     params![
                         p.id,
@@ -498,7 +565,8 @@ pub fn save_state(conn: &mut Connection, blobs_dir: &Path, doc: &AppStateDoc) ->
                         hash,
                         pfp,
                         now,
-                        seq
+                        seq,
+                        p.estado_llegada
                     ],
                 )?;
                 cambios += 1;
@@ -740,7 +808,8 @@ pub fn load_state(conn: &Connection, blobs_dir: &Path) -> Result<Option<AppState
                     fecha_pedido, fecha_casillero, fecha_envio, fecha_entrega,
                     peso, volumen, costo_usd, tasa_bcv, tasa_usdt, notas,
                     prealertado, prealerta_fecha, archivado, eliminado_en, guia_casillero,
-                    fecha_tasa, volumen_detalle, trackings_consolidados, consolidado_en
+                    fecha_tasa, volumen_detalle, trackings_consolidados, consolidado_en,
+                    pagado, pago_referencia, pago_captura
              FROM envios
              WHERE deleted = 0
              ORDER BY fecha_pedido DESC, code DESC",
@@ -772,6 +841,9 @@ pub fn load_state(conn: &Connection, blobs_dir: &Path) -> Result<Option<AppState
                 volumen_detalle: parse_volumen_detalle(r.get(22)?),
                 trackings_consolidados: parse_trackings_consolidados(r.get(23)?),
                 consolidado_en: r.get(24)?,
+                pagado: r.get::<_, i64>(25)? != 0,
+                pago_referencia: r.get(26)?,
+                pago_captura: r.get(27)?,
                 productos: Vec::new(),
             })
         })?;
@@ -787,7 +859,7 @@ pub fn load_state(conn: &Connection, blobs_dir: &Path) -> Result<Option<AppState
 
     {
         let mut stmt = conn.prepare(
-            "SELECT envio_id, id, nombre, valor, cant, venta, imagen_hash
+            "SELECT envio_id, id, nombre, valor, cant, venta, imagen_hash, estado_llegada
              FROM productos WHERE deleted = 0
              ORDER BY envio_id, orden",
         )?;
@@ -800,10 +872,11 @@ pub fn load_state(conn: &Connection, blobs_dir: &Path) -> Result<Option<AppState
                 r.get::<_, Option<f64>>(4)?,
                 r.get::<_, Option<f64>>(5)?,
                 r.get::<_, Option<String>>(6)?,
+                r.get::<_, String>(7)?,
             ))
         })?;
         for row in rows {
-            let (envio_id, id, nombre, valor, cant, venta, hash) = row?;
+            let (envio_id, id, nombre, valor, cant, venta, hash, estado_llegada) = row?;
             // El tipo se busca en la tabla local; si el blob llegó de otro equipo
             // todavía no está ahí, así que se deduce de los bytes.
             let imagen = hash
@@ -823,6 +896,7 @@ pub fn load_state(conn: &Connection, blobs_dir: &Path) -> Result<Option<AppState
                     cant,
                     venta,
                     imagen,
+                    estado_llegada,
                 });
             }
         }
@@ -932,7 +1006,8 @@ pub fn export_ops(conn: &Connection, after_seq: i64, limit: usize) -> Result<Vec
                     fecha_envio, fecha_entrega, peso, volumen, costo_usd, tasa_bcv, tasa_usdt, notas,
                     prealertado, prealerta_fecha, fingerprint, updated_at, updated_seq,
                     device_id, deleted, archivado, eliminado_en, guia_casillero,
-                    fecha_tasa, volumen_detalle, trackings_consolidados, consolidado_en
+                    fecha_tasa, volumen_detalle, trackings_consolidados, consolidado_en,
+                    pagado, pago_referencia, pago_captura
              FROM envios WHERE updated_seq > ?1 ORDER BY updated_seq LIMIT ?2",
         )?;
         let rows = stmt.query_map(params![after_seq, lim], |r| {
@@ -963,6 +1038,9 @@ pub fn export_ops(conn: &Connection, after_seq: i64, limit: usize) -> Result<Vec
                 volumen_detalle: parse_volumen_detalle(r.get(27)?),
                 trackings_consolidados: parse_trackings_consolidados(r.get(28)?),
                 consolidado_en: r.get(29)?,
+                pagado: r.get::<_, i64>(30)? != 0,
+                pago_referencia: r.get(31)?,
+                pago_captura: r.get(32)?,
             };
             Ok(RemoteOp {
                 entity: Entity::Envio,
@@ -983,6 +1061,7 @@ pub fn export_ops(conn: &Connection, after_seq: i64, limit: usize) -> Result<Vec
         let mut stmt = conn.prepare(
             "SELECT id, envio_id, nombre, valor, cant, venta, orden, imagen_hash, fingerprint,
                     updated_at, updated_seq, device_id, deleted
+                    , estado_llegada
              FROM productos WHERE updated_seq > ?1 ORDER BY updated_seq LIMIT ?2",
         )?;
         let rows = stmt.query_map(params![after_seq, lim], |r| {
@@ -996,6 +1075,7 @@ pub fn export_ops(conn: &Connection, after_seq: i64, limit: usize) -> Result<Vec
                 orden: r.get(6)?,
                 imagen_hash: r.get(7)?,
                 fingerprint: r.get(8)?,
+                estado_llegada: r.get(13)?,
             };
             Ok(RemoteOp {
                 entity: Entity::Producto,
@@ -1142,8 +1222,9 @@ pub fn apply_ops(conn: &mut Connection, ops: &[RemoteOp]) -> Result<MergeReport>
                       fecha_envio, fecha_entrega, peso, volumen, costo_usd, tasa_bcv, tasa_usdt, notas,
                       prealertado, prealerta_fecha, fingerprint, updated_at, updated_seq,
                       device_id, deleted, archivado, eliminado_en, guia_casillero,
-                      fecha_tasa, volumen_detalle, trackings_consolidados, consolidado_en)
-                     VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19,?20,?21,?22,?23,?24,?25,?26,?27,?28,?29,?30)",
+                      fecha_tasa, volumen_detalle, trackings_consolidados, consolidado_en,
+                      pagado, pago_referencia, pago_captura)
+                     VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19,?20,?21,?22,?23,?24,?25,?26,?27,?28,?29,?30,?31,?32,?33)",
                     params![
                         d.id, d.code, d.tracking, d.casillero, d.tienda, d.tipo,
                         d.fecha_pedido, d.fecha_casillero, d.fecha_envio, d.fecha_entrega,
@@ -1157,7 +1238,10 @@ pub fn apply_ops(conn: &mut Connection, ops: &[RemoteOp]) -> Result<MergeReport>
                         d.fecha_tasa,
                         volumen_detalle_json(&d.volumen_detalle),
                         trackings_consolidados_json(&d.trackings_consolidados),
-                        d.consolidado_en
+                        d.consolidado_en,
+                        i64::from(d.pagado),
+                        d.pago_referencia,
+                        d.pago_captura
                     ],
                 )?;
             }
@@ -1166,12 +1250,12 @@ pub fn apply_ops(conn: &mut Connection, ops: &[RemoteOp]) -> Result<MergeReport>
                 tx.execute(
                     "INSERT OR REPLACE INTO productos
                      (id, envio_id, nombre, valor, cant, venta, orden, imagen_hash, fingerprint,
-                      updated_at, updated_seq, device_id, deleted)
-                     VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13)",
+                      updated_at, updated_seq, device_id, deleted, estado_llegada)
+                     VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14)",
                     params![
                         d.id, d.envio_id, d.nombre, d.valor, d.cant, d.venta, d.orden, d.imagen_hash,
                         d.fingerprint, op.updated_at, op.updated_seq, op.device_id,
-                        i64::from(op.deleted)
+                        i64::from(op.deleted), d.estado_llegada
                     ],
                 )?;
             }

@@ -93,6 +93,9 @@ pub struct EnvioRow {
     pub archivado: bool,
     pub eliminado_en: String,
     pub fingerprint: String,
+    pub pagado: bool,
+    pub pago_referencia: String,
+    pub pago_captura: String,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -107,6 +110,7 @@ pub struct ProductoRow {
     pub orden: i64,
     pub imagen_hash: Option<String>,
     pub fingerprint: String,
+    pub estado_llegada: String,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]

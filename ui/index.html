@@ -854,6 +854,13 @@
   .prod-meta label{display:flex;align-items:center;gap:6px;white-space:nowrap}
   .prod-meta input{width:92px;height:30px;padding:0 7px}
   .prod-meta b{color:var(--ink);font-variant-numeric:tabular-nums;font-weight:650}
+  .prod-verif{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:0 0 7px 53px;font-size:10.5px;color:var(--muted)}
+  .pv-lbl{font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--faint);margin-right:2px}
+  .pvbtn{border:1px solid var(--line);background:transparent;color:var(--muted);border-radius:999px;padding:4px 10px;font:650 10.5px/1.25 system-ui,sans-serif;cursor:pointer}
+  .pvbtn:hover{border-color:var(--muted)}
+  .pvbtn.on.si{background:var(--green-bg);border-color:var(--green);color:var(--green)}
+  .pvbtn.on.no{background:var(--red-bg);border-color:var(--red);color:var(--red)}
+  .pvbtn.on.sin{background:var(--accent-soft);border-color:var(--line);color:var(--ink)}
   .hist-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:7px;max-height:220px;overflow:auto}
   .hist-list li{display:flex;gap:10px;font-size:12.5px;line-height:1.35}
   .hist-list time{flex:0 0 auto;color:var(--faint);font-variant-numeric:tabular-nums;font-size:11.5px;min-width:112px}
@@ -1125,6 +1132,18 @@
   .costos-sec .cost-stats .stat small{line-height:1.35;letter-spacing:.02em}
   .costos-sec .ptotal{padding-right:0;gap:12px}
   .costos-sec .ptotal b{white-space:nowrap}
+  .pago-bloque{margin-top:16px;padding-top:14px;border-top:1px solid var(--line2)}
+  .pago-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+  .pago-title b{display:block;font-size:12px;color:var(--ink)}
+  .pago-title small{display:block;margin-top:2px;color:var(--muted);font-size:10.5px}
+  .pago-toggle{border:1px solid var(--line);border-radius:999px;padding:7px 15px;font:750 12px/1.2 system-ui,sans-serif;cursor:pointer}
+  .pago-toggle.pendiente{background:var(--amber-bg);border-color:var(--amber);color:var(--amber)}
+  .pago-toggle.pagado{background:var(--green-bg);border-color:var(--green);color:var(--green)}
+  .pago-fields{margin-top:12px;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .pago-cap-line{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .pago-mini{width:56px;height:42px;object-fit:cover;border-radius:8px;border:1px solid var(--line);background:#fff}
+  @media (max-width:780px){ .prod-verif{padding-left:0} }
+  @media (max-width:520px){ .pago-fields{grid-template-columns:1fr} }
   @media (max-width:780px){
     .consol-fuente{flex-wrap:wrap}
     .consol-fuente > .consol-acciones{flex:1 1 100%;flex-wrap:wrap;justify-content:flex-end;margin-left:0}
@@ -1544,6 +1563,7 @@
   </div>
 </div>
 <script src="./app.js"></script>
-  <input type="file" id="imgPicker" accept="image/*" style="display:none">
+<input type="file" id="imgPicker" accept="image/*" style="display:none">
+<input type="file" id="pagoPicker" accept="image/*" style="display:none">
 </body>
 </html>

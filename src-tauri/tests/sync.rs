@@ -53,6 +53,7 @@ fn envio(id: &str, code: &str, notas: &str) -> model::Envio {
             cant: Some(1.0),
             venta: None,
             imagen: String::new(),
+            estado_llegada: String::new(),
         }],
         ..Default::default()
     }
@@ -229,4 +230,27 @@ fn el_cursor_evita_reenviar_todo() {
     let despues = db::export_ops(&a.conn, max_seq, 1000).unwrap();
     assert_eq!(despues.len(), 1, "solo el envío tocado");
     assert_eq!(despues[0].id, "e1");
+}
+
+#[test]
+fn sincroniza_pago_y_verificacion_por_producto() {
+    let mut a = setup();
+    let mut b = setup();
+    let dir = std::env::temp_dir().join(format!("prealertapp-folder3-{}", uuid::Uuid::new_v4()));
+    let tr = transport::Folder::new(&dir);
+    let frase = "frase-pago-verificacion";
+    let mut e = envio("e1", "ENV-001", "");
+    e.pagado = true;
+    e.pago_referencia = "REF-9".into();
+    e.pago_captura = "data:image/png;base64,AAAA".into();
+    e.productos[0].estado_llegada = "llego".into();
+    db::save_state(&mut a.conn, &a.dir, &doc(vec![e])).unwrap();
+
+    sync::sync_now(&tr, &mut a.conn, &a.dir, frase).unwrap();
+    sync::sync_now(&tr, &mut b.conn, &b.dir, frase).unwrap();
+    let en_b = db::load_state(&b.conn, &b.dir).unwrap().unwrap();
+    assert!(en_b.envios[0].pagado);
+    assert_eq!(en_b.envios[0].pago_referencia, "REF-9");
+    assert_eq!(en_b.envios[0].pago_captura, "data:image/png;base64,AAAA");
+    assert_eq!(en_b.envios[0].productos[0].estado_llegada, "llego");
 }

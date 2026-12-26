@@ -48,6 +48,7 @@ fn doc() -> model::AppStateDoc {
                     cant: Some(1.0),
                     venta: None,
                     imagen: PNG_1PX.into(),
+                    estado_llegada: String::new(),
                 },
                 model::Producto {
                     id: "p2".into(),
@@ -56,6 +57,7 @@ fn doc() -> model::AppStateDoc {
                     cant: Some(1.0),
                     venta: None,
                     imagen: String::new(),
+                    estado_llegada: String::new(),
                 },
             ],
             ..Default::default()
@@ -205,4 +207,26 @@ fn el_device_id_es_estable() {
     let b = db::device_id(&c.conn).unwrap();
     assert_eq!(a, b);
     assert!(a.len() >= 32);
+}
+
+#[test]
+fn guarda_pago_y_verificacion_por_producto() {
+    let mut c = setup();
+    let mut d = doc();
+    d.envios[0].pagado = true;
+    d.envios[0].pago_referencia = "REF-123".into();
+    d.envios[0].pago_captura = "data:image/png;base64,AAAA".into();
+    d.envios[0].productos[0].estado_llegada = "llego".into();
+    d.envios[0].productos[1].estado_llegada = "no-llego".into();
+
+    db::save_state(&mut c.conn, &c.dir, &d).unwrap();
+    let back = db::load_state(&c.conn, &c.dir).unwrap().unwrap();
+    assert!(back.envios[0].pagado);
+    assert_eq!(back.envios[0].pago_referencia, "REF-123");
+    assert_eq!(back.envios[0].pago_captura, "data:image/png;base64,AAAA");
+    assert_eq!(back.envios[0].productos[0].estado_llegada, "llego");
+    assert_eq!(back.envios[0].productos[1].estado_llegada, "no-llego");
+
+    let segundo = db::save_state(&mut c.conn, &c.dir, &back).unwrap();
+    assert_eq!(segundo.cambios, 0, "la nueva huella debe ser estable");
 }

@@ -188,8 +188,12 @@ function normalize(d){
     for (const p of e.productos){
       if (!p.id) p.id = newId();
       if (p.venta === undefined) p.venta = null;
+      if (p.estadoLlegada !== 'llego' && p.estadoLlegada !== 'no-llego') p.estadoLlegada = '';
     }
     if (e.prealertado == null) e.prealertado = false;
+    if (typeof e.pagado !== 'boolean') e.pagado = !!e.pagado;
+    if (typeof e.pagoReferencia !== 'string') e.pagoReferencia = '';
+    if (typeof e.pagoCaptura !== 'string') e.pagoCaptura = '';
     if (typeof e.guiaCasillero !== 'string') e.guiaCasillero = '';
     if (!e.tipo) e.tipo = 'Sin definir';
     if (e.volumen === undefined) e.volumen = null;
@@ -434,7 +438,8 @@ function crearEnvioConsolidado(fuentes){
     peso: sumaCampo('peso'), volumen: sumaCampo('volumen'), volumenDetalle: null, costoUsd: sumaCampo('costoUsd'),
     tasaBcv: null, tasaUsdt: null, notas: '', imagen: '',
     prealertado: false, prealertaFecha: '', archivado: false, eliminadoEn: '',
-    productos: [], trackingsConsolidados: [], consolidadoEn: ''
+    productos: [], trackingsConsolidados: [], consolidadoEn: '',
+    pagado: false, pagoReferencia: '', pagoCaptura: ''
   };
   state.envios.push(nuevo);
   for (const src of lista){
@@ -923,6 +928,42 @@ function fmtPct(v){
   if (v === null || v === undefined || !isFinite(v)) return '—';
   return v.toLocaleString('es-VE', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' %';
 }
+
+function pagoHabilitado(e){
+  if (!e || e.consolidadoEn) return false; // los incluidos no tienen pago propio
+  const yaLlego = s => !!(s && (s.fechaCasillero || s.fechaEnvio || s.fechaEntrega));
+  if (esEnvioConsolidado(e)){
+    const fuentes = fuentesConsolidadas(e.id);
+    return fuentes.length > 0 && fuentes.every(yaLlego);
+  }
+  return yaLlego(e);
+}
+
+function pagoBloqueHtml(e){
+  const pagado = !!e.pagado;
+  const cap = e.pagoCaptura || '';
+  return `<div class="pago-bloque ${pagado ? 'pagado' : 'pendiente'}">
+    <div class="pago-head">
+      <div class="pago-title"><b>Pago del envío</b><small>${pagado ? 'Marcado como pagado' : 'Aún por pagar'}</small></div>
+      <button type="button" class="pago-toggle ${pagado ? 'pagado' : 'pendiente'}" data-act="pago-toggle" data-id="${esc(e.id)}" title="${pagado ? 'Toca para volver a por pagar' : 'Toca para marcar como pagado'}">${pagado ? '✓ Pagado' : 'Por pagar'}</button>
+    </div>
+    <div class="fields pago-fields">
+      <div class="field"><label>Número de referencia (opcional)</label>
+        <input data-f="pagoReferencia" value="${esc(e.pagoReferencia || '')}" placeholder="Ej.: 0012345678" maxlength="120" spellcheck="false" autocomplete="off"></div>
+      <div class="field pago-cap">
+        <label>Captura del pago (opcional)</label>
+        <div class="pago-cap-line">
+          ${cap ? `<img class="pago-mini" src="${esc(cap)}" alt="Captura del pago">` : ''}
+          <button type="button" class="btn sm" data-act="pago-captura" data-id="${esc(e.id)}">${cap ? 'Cambiar captura' : 'Adjuntar captura'}</button>
+          ${cap ? `<button type="button" class="btn sm plain" data-act="pago-captura-quitar" data-id="${esc(e.id)}" title="Quitar captura de pago">Quitar</button>` : ''}
+        </div>
+      </div>
+    </div>
+  </div>`;
+}
+
+const ESTADOS_LLEGADA = [['', 'Sin verificar'], ['llego', 'Llegó'], ['no-llego', 'No llegó']];
+
 function textoEnvioCorto(e){
   const c = costoUsdt(e);
   return c === null ? 'Envío —' : 'Envío ' + fmtUsd(c) + ' (' + fmtPct(porcentajeEnvio(e)) + ')';
@@ -1049,7 +1090,9 @@ function applyTheme(t){
 function toggleTheme(){ applyTheme(currentTheme() === 'dark' ? 'light' : 'dark'); }
 
 /* ---------------- imágenes ---------------- */
-function shrinkImage(file){
+function shrinkImage(file, maxLado, calidad){
+  const limite = maxLado || imgMaxCfg;
+  const q = calidad || 0.75;
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onerror = reject;
@@ -1060,13 +1103,13 @@ function shrinkImage(file){
         try {
           const w = img.width || img.naturalWidth;
           const h = img.height || img.naturalHeight;
-          const scale = Math.min(1, imgMaxCfg / Math.max(w, h));
+          const scale = Math.min(1, limite / Math.max(w, h));
           const canvas = document.createElement('canvas');
           canvas.width = Math.max(1, Math.round(w * scale));
           canvas.height = Math.max(1, Math.round(h * scale));
           const ctx = canvas.getContext('2d');
           ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-          resolve(canvas.toDataURL('image/jpeg', 0.75));
+          resolve(canvas.toDataURL('image/jpeg', q));
         } catch (err) { reject(err); }
       };
       img.src = reader.result;
@@ -1111,6 +1154,27 @@ async function setImage(key, file){
   renderRows();
   refreshSheet();
   toast('Imagen puesta · ' + (hit.p.nombre ? hit.p.nombre.slice(0, 28) : 'producto'));
+}
+
+async function setPagoCaptura(id, file){
+  const e = envioById(id);
+  if (!e) return;
+  try {
+    // Un comprobante necesita más resolución que la miniatura de un producto.
+    e.pagoCaptura = await shrinkImage(file, 1200, 0.82);
+  } catch (err) {
+    if (file.size <= 3 * 1024 * 1024) {
+      try { e.pagoCaptura = await leerComoDataUrl(file); }
+      catch (e2) { toast('No se pudo leer la captura'); return; }
+    } else {
+      toast('Captura no compatible o demasiado grande (' + Math.round(file.size / 1024) + ' KB)');
+      return;
+    }
+  }
+  registrarHist(e.id, 'Captura de pago adjuntada');
+  save();
+  refreshSheet();
+  toast('Captura de pago adjuntada');
 }
 
 // Cualquier error no previsto se ve en pantalla en vez de morir en la consola.
@@ -1688,6 +1752,10 @@ function panelHtml(e){
               <span>Costo real: <b data-pc="costo">—</b></span>
               <span>Ganancia: <b data-pc="gan">—</b></span>`}
             </div>
+            ${e.fechaEntrega ? `<div class="prod-verif" role="group" aria-label="Verificación de llegada del producto">
+              <span class="pv-lbl">Verificación</span>
+              ${ESTADOS_LLEGADA.map(([v, lbl]) => `<button type="button" class="pvbtn ${v === 'llego' ? 'si' : v === 'no-llego' ? 'no' : 'sin'} ${(p.estadoLlegada || '') === v ? 'on' : ''}" data-verif-prod="${i}" data-verif-val="${v}" aria-pressed="${(p.estadoLlegada || '') === v}">${lbl}</button>`).join('')}
+            </div>` : ''}
             ${origenP ? `<div class="prod-track"><span class="pt-code">${esc(origenP.e.code)}</span><span>Tracking: <b>${esc(trackingsPaquete(origenP.e).join(' · ') || 'Sin tracking')}</b></span></div>` : ''}
           </div>`;
         }).join('') : `<div style="padding:14px 2px;color:var(--faint);font-size:13px">Sin productos cargados.</div>`}
@@ -1719,6 +1787,7 @@ function panelHtml(e){
       <div class="ptotal"><span>Costo total real (productos + envío)</span><b data-s="totalReal">${fmtUsd(total + (cU || 0))}</b></div>
       <div class="ptotal"><span>Ganancia estimada (según venta)</span><b data-s="ganancia">${
         prods.some(p => num(p.venta) > 0) ? fmtUsd(gananciaEnvio(e)) : '—'}</b></div>
+      ${pagoHabilitado(e) ? pagoBloqueHtml(e) : ''}
     </div>`}
 
     ${historialCfg.visible !== false ? `<div class="sec">
@@ -3033,6 +3102,21 @@ document.addEventListener('click', ev => {
     return;
   }
   if (ignorarClick){ ignorarClick = false; return; }
+  const vf = ev.target.closest('[data-verif-prod]');
+  if (vf){
+    const panel = vf.closest('[data-panel]'); if (!panel) return;
+    const e = envioById(panel.dataset.panel); if (!e) return;
+    const hit = productoEditable(e, Number(vf.dataset.verifProd)); if (!hit) return;
+    const valor = vf.dataset.verifVal || '';
+    if (valor !== '' && valor !== 'llego' && valor !== 'no-llego') return;
+    if ((hit.p.estadoLlegada || '') === valor) return;
+    hit.p.estadoLlegada = valor;
+    const lbl = valor === 'llego' ? 'Llegó' : valor === 'no-llego' ? 'No llegó' : 'Sin verificar';
+    registrarHist(hit.e.id, 'Producto ' + (hit.p.nombre || 'sin nombre') + ': ' + lbl);
+    save();
+    refreshSheet();
+    return;
+  }
   const tt = ev.target.closest('[data-act="traertas"]');
   if (tt){ ev.stopPropagation(); traerTasas(tt.dataset.id, true); return; }
   const qk = ev.target.closest('[data-quick]');
@@ -3085,9 +3169,15 @@ function isTouch(){
 // buscarlo al cargar devolvía null y el evento nunca se enganchaba.
 document.addEventListener('change', async ev => {
   const picker = ev.target;
-  if (!picker || picker.id !== 'imgPicker') return;
+  if (!picker || (picker.id !== 'imgPicker' && picker.id !== 'pagoPicker')) return;
   const file = picker.files && picker.files[0];
+  const esPago = picker.id === 'pagoPicker';
+  const pagoId = picker.dataset.id || '';
   picker.value = '';
+  if (esPago){
+    if (file) await setPagoCaptura(pagoId, file);
+    return;
+  }
   const key = picker.dataset.key || pasteTarget;
   if (!file) return;
   if (!key) { toast('No sé a qué producto va la imagen'); return; }
@@ -3143,6 +3233,22 @@ document.addEventListener('click', async ev => {
     openSheet(e.id);
   } else if (kind === 'rastrear' && e){
     abrirEnParcels(e);
+  } else if (kind === 'pago-toggle' && e){
+    if (!pagoHabilitado(e)) return;
+    e.pagado = !e.pagado;
+    registrarHist(e.id, e.pagado ? 'Pago marcado como pagado' : 'Pago marcado como por pagar');
+    save(); refreshSheet();
+    toast(e.pagado ? 'Pago marcado como pagado' : 'Pago marcado como por pagar');
+  } else if (kind === 'pago-captura' && e){
+    if (!pagoHabilitado(e)) return;
+    const picker = document.getElementById('pagoPicker');
+    if (picker){ picker.dataset.id = e.id; picker.click(); }
+  } else if (kind === 'pago-captura-quitar' && e){
+    if (!e.pagoCaptura) return;
+    e.pagoCaptura = '';
+    registrarHist(e.id, 'Captura de pago quitada');
+    save(); refreshSheet();
+    toast('Captura de pago quitada');
   } else if (kind === 'consolidar' && e){
     abrirConsolidar(e.id);
   } else if (kind === 'igualar-casillero' && e){
@@ -3178,7 +3284,7 @@ document.addEventListener('click', async ev => {
       ofrecerDeshacer(mensaje, snap);
     }
   } else if (kind === 'add' && e){
-    const nuevoProducto = { id: nextProdId(), nombre:'', valor:null, cant:1, venta:null };
+    const nuevoProducto = { id: nextProdId(), nombre:'', valor:null, cant:1, venta:null, estadoLlegada:'' };
     if (esEnvioConsolidado(e) && esConsolidadoVinculado(e)){
       const fuente = await elegirPaqueteParaAgregar(e);
       if (!fuente) return;
@@ -3211,7 +3317,8 @@ document.addEventListener('click', async ev => {
     copy.id = newId(); copy.code = nextEnvioCode(); copy.tracking = '';
     copy.fechaCasillero = ''; copy.fechaEnvio = ''; copy.fechaEntrega = '';
     copy.trackingsConsolidados = []; copy.consolidadoEn = '';
-    copy.productos = (copy.productos||[]).map(p => ({ ...p, id: nextProdId() }));
+    copy.pagado = false; copy.pagoReferencia = ''; copy.pagoCaptura = '';
+    copy.productos = (copy.productos||[]).map(p => ({ ...p, id: nextProdId(), estadoLlegada: '' }));
     state.envios.push(copy);
     registrarHist(copy.id, 'Envío duplicado de ' + (e.code || e.id));
     pasteTarget = null;
@@ -3418,7 +3525,8 @@ function crearNuevo(){
     tasaBcv: null,
     tasaUsdt: null,
     tipo: last && last.tipo ? last.tipo : 'Sin definir',
-    imagen:'', notas:'', productos:[]
+    imagen:'', notas:'', productos:[],
+    pagado:false, pagoReferencia:'', pagoCaptura:''
   };
   state.envios.push(e);
   registrarHist(e.id, 'Envío creado');

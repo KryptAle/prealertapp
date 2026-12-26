@@ -36,6 +36,7 @@ pub struct Producto {
     pub cant: Option<f64>,
     pub venta: Option<f64>,
     pub imagen: String,
+    pub estado_llegada: String,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -78,6 +79,9 @@ pub struct Envio {
     pub archivado: bool,
     pub eliminado_en: String,
     pub productos: Vec<Producto>,
+    pub pagado: bool,
+    pub pago_referencia: String,
+    pub pago_captura: String,
 }
 
 /// Una tienda online.
